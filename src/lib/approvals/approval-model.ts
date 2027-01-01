@@ -28,8 +28,12 @@ import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
 // ---------- Loại mục ----------
 
-/** Thứ tự nhóm trong danh sách: Báo giá · Phụ lục · Kế hoạch · Ngân sách · Việc · Duyệt code (OGS-323). */
-export const APPROVAL_KINDS = ["quote", "annex", "plan", "budget", "task", "code"] as const;
+/**
+ * Thứ tự nhóm trong danh sách: Báo giá · Phụ lục · Kế hoạch · Ngân sách · Việc · Phiếu OT · Chỉnh công (OGS-423) · Duyệt code (OGS-323).
+ * OGS-423: phiếu OT / đề nghị chỉnh công hiện cho ĐÚNG người đến lượt duyệt (quản lý trực tiếp theo hồ sơ, Nhân sự, CEO) — kể cả người
+ * không có hàng chờ Duyệt kết quả khác (ai có ít nhất 1 dòng thì thấy nút). Luật ai duyệt: ot-server / attendance-correction-server.
+ */
+export const APPROVAL_KINDS = ["quote", "annex", "plan", "budget", "task", "ot", "correction", "code"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 /** Loại duyệt của 1 dòng (OGS-323 spec mục 6): Duyệt code (PR của Agent AI) / Duyệt kết quả (mọi nguồn còn lại). */

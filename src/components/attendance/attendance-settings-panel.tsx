@@ -33,9 +33,11 @@ import {
 
 // Tab "Cài đặt chấm công" của trang Chấm công & OT (OGS-246) — cạnh tab Báo cáo; ai xem được Báo cáo thì xem được tab này. CEO, Nhân sự,
 // Tài chính & Nhân sự sửa được (máy chủ cũng chặn lệnh ghi — /api/v1/attendance/settings, /api/v1/attendance/holidays); người khác chỉ xem.
-//  - Khối Quy tắc: thứ làm việc trong tuần, giờ vào ca, số phút trễ, phép năm → Lưu. Lưu lỗi: hiện thông báo, giữ nguyên chữ đã nhập.
+//  - Khối Quy tắc: thứ làm việc trong tuần, giờ vào ca, giờ ra ca (OGS-423 — mặc định 18:00, OUT trước giờ này là Về sớm), số phút trễ,
+//    phép năm → Lưu. Lưu lỗi: hiện thông báo, giữ nguyên chữ đã nhập.
 //  - Khối Ngày nghỉ lễ: lọc năm, bảng Ngày · Tên · Trạng thái · Ghi chú (thêm / sửa / xoá). Chưa xác nhận = nhãn vàng (không trừ công
 //    chuẩn). Dưới bảng: "Công chuẩn tháng MM/YYYY = N" (chỉ đọc) để Nhân sự đối chiếu.
+//  - OGS-423: khối Quy tắc OT chỉ để xem — 3 loại ngày (ngày thường, T7 CN, lễ), duyệt 3 cấp, không có tiền.
 
 const SETTINGS_URL = "/api/v1/attendance/settings";
 const HOLIDAYS_URL = "/api/v1/attendance/holidays";
@@ -43,6 +45,7 @@ const HOLIDAYS_URL = "/api/v1/attendance/holidays";
 interface RulesForm {
   work_weekdays: number[];
   shift_start: string;
+  shift_end: string;
   late_grace_minutes: string;
   annual_leave_days: string;
 }
@@ -50,6 +53,8 @@ interface RulesForm {
 const formOf = (s: AttendanceSettingsApi): RulesForm => ({
   work_weekdays: [...s.work_weekdays],
   shift_start: s.shift_start,
+  // API cũ chưa có giờ ra ca → 18:00.
+  shift_end: s.shift_end ?? "18:00",
   late_grace_minutes: String(s.late_grace_minutes),
   annual_leave_days: String(s.annual_leave_days),
 });
@@ -66,6 +71,7 @@ export function AttendanceSettingsPanel({ currentYear }: { currentYear: number }
   return (
     <div data-attendance-settings>
       <RulesSection />
+      <OtRulesSection />
       <HolidaySection currentYear={currentYear} />
     </div>
   );
@@ -117,6 +123,7 @@ function RulesSection() {
       body: {
         work_weekdays: parsed.value.workWeekdays,
         shift_start: formatShiftClock(parsed.value.shiftStartMin),
+        shift_end: parsed.value.shiftEndMin === undefined ? undefined : formatShiftClock(parsed.value.shiftEndMin),
         late_grace_minutes: parsed.value.graceMinutes,
         annual_leave_days: parsed.value.annualLeaveDays,
       },
@@ -163,7 +170,7 @@ function RulesSection() {
             <p className="mt-1 text-[12px] text-slate-500">{t("rules.workdaysHint")}</p>
           </fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <label className="block min-w-0" htmlFor={`${ids}-shift`}>
               <span className="mb-1 block text-[12px] font-medium text-slate-600">{t("rules.shiftStart")}</span>
               <input
@@ -173,6 +180,18 @@ function RulesSection() {
                 disabled={!canEdit || saving}
                 value={form.shift_start}
                 onChange={(e) => setForm({ ...form, shift_start: e.target.value })}
+                className={OS_INPUT_CLASS}
+              />
+            </label>
+            <label className="block min-w-0" htmlFor={`${ids}-shift-end`}>
+              <span className="mb-1 block text-[12px] font-medium text-slate-600">{t("rules.shiftEnd")}</span>
+              <input
+                id={`${ids}-shift-end`}
+                type="time"
+                required
+                disabled={!canEdit || saving}
+                value={form.shift_end}
+                onChange={(e) => setForm({ ...form, shift_end: e.target.value })}
                 className={OS_INPUT_CLASS}
               />
             </label>
@@ -209,6 +228,7 @@ function RulesSection() {
           </div>
           <ul className="space-y-0.5 text-[12px] text-slate-500">
             {lateAfter && <li data-late-after>{t("rules.lateHint", { time: lateAfter })}</li>}
+            {form.shift_end && <li data-early-before>{t("rules.earlyHint", { time: form.shift_end })}</li>}
             <li>{t("rules.annualLeaveHint")}</li>
             {!data.saved && <li>{t("rules.notSaved")}</li>}
           </ul>
@@ -228,6 +248,32 @@ function RulesSection() {
       ) : (
         <ScreenLoading rows={3} />
       )}
+    </SectionCard>
+  );
+}
+
+// ---------- Quy tắc OT (chỉ xem — OGS-423) ----------
+
+function OtRulesSection() {
+  const t = useTranslations("components.attendance.settings");
+  const types = ["weekday", "weekend", "holiday"] as const;
+  return (
+    <SectionCard title={t("otRules.title")} subtitle={t("otRules.subtitle")}>
+      <div data-ot-rules className="space-y-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {types.map((type) => (
+            <li key={type} className="min-w-0 rounded-lg border border-os-line px-3 py-2">
+              <p className="text-[13px] font-semibold text-os-ink">{t(`otRules.type.${type}`)}</p>
+              <p className="mt-0.5 text-[12px] text-slate-600">{t(`otRules.typeHint.${type}`)}</p>
+            </li>
+          ))}
+        </ul>
+        <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-slate-600">
+          <li>{t("otRules.flow")}</li>
+          <li>{t("otRules.hours")}</li>
+          <li>{t("otRules.noMoney")}</li>
+        </ul>
+      </div>
     </SectionCard>
   );
 }

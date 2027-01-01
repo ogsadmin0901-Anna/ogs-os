@@ -134,13 +134,22 @@ const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | 
   settings: ["ceo", "ppl"],
 };
 
-export function attendanceTabAllowed(tab: AttendanceTab, role: V63RoleInput): boolean {
-  const roles = ATTENDANCE_TAB_ROLES[tab];
-  return roles === null || roles.some((r) => v63HasRole(role, r));
+/** Sự kiện ngoài vai (OGS-423): là quản lý trực tiếp HỢP LỆ của ít nhất 1 người theo hồ sơ (Employee.managerId). */
+export interface AttendanceTabFacts {
+  directManager?: boolean;
 }
 
-export function visibleAttendanceTabs(role: V63RoleInput): AttendanceTab[] {
-  return ATTENDANCE_TABS.filter((t) => attendanceTabAllowed(t, role));
+/**
+ * OGS-423 (D6): quản lý trực tiếp theo hồ sơ thấy Duyệt OT + Báo cáo (chỉ người mình quản lý — API lọc ở máy chủ) dù không giữ vai Quản lý.
+ */
+export function attendanceTabAllowed(tab: AttendanceTab, role: V63RoleInput, facts: AttendanceTabFacts = {}): boolean {
+  const roles = ATTENDANCE_TAB_ROLES[tab];
+  if (roles === null || roles.some((r) => v63HasRole(role, r))) return true;
+  return !!facts.directManager && (tab === "ot-approve" || tab === "report");
+}
+
+export function visibleAttendanceTabs(role: V63RoleInput, facts: AttendanceTabFacts = {}): AttendanceTab[] {
+  return ATTENDANCE_TABS.filter((t) => attendanceTabAllowed(t, role, facts));
 }
 
 /** ?tab= → tab. Lạ / trống → mine. (Quyền kiểm riêng bằng attendanceTabAllowed.) */

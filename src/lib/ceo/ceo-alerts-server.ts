@@ -122,8 +122,9 @@ async function loadApprovalFacts(session: AuthSession): Promise<ApprovalWaitFact
   for (const item of list.items) {
     if (item.level !== APPROVAL_LEVEL_CEO) continue;
     const parsed = parseApprovalItemId(item.id);
-    // OGS-323: listMyApprovals không gồm Duyệt code — chặn thêm cho chắc (cảnh báo CEO giữ nguồn như trước).
-    if (!parsed || parsed.kind === "code") continue;
+    // OGS-323: listMyApprovals không gồm Duyệt code — chặn thêm cho chắc (cảnh báo CEO giữ nguồn như trước). OGS-423: phiếu OT / chỉnh
+    // công không vào cảnh báo CEO (giữ nguồn như trước).
+    if (!parsed || parsed.kind === "code" || parsed.kind === "ot" || parsed.kind === "correction") continue;
     out.push({
       kind: parsed.kind,
       id: parsed.sourceId,

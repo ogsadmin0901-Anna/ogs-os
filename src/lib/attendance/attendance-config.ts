@@ -14,7 +14,7 @@ type SettingsClient = Pick<typeof db, "attendanceSetting">;
 export async function loadAttendanceSettings(client: SettingsClient = db): Promise<{ settings: AttendanceSettings; saved: boolean }> {
   const row = await client.attendanceSetting.findUnique({
     where: { id: ATTENDANCE_SETTINGS_ID },
-    select: { workWeekdays: true, shiftStartMin: true, lateGraceMinutes: true, annualLeaveDays: true },
+    select: { workWeekdays: true, shiftStartMin: true, lateGraceMinutes: true, shiftEndMin: true, annualLeaveDays: true },
   });
   return { settings: settingsOf(row, lateConfigFromEnv(process.env)), saved: row !== null };
 }

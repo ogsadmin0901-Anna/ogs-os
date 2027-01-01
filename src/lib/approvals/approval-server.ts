@@ -21,6 +21,10 @@ import { approveAnnexFor } from "@/lib/annexes/annex-server";
 import { annexStoredStatuses } from "@/lib/annexes/annex-model";
 import { approveBudgetFor, approvePlanFor, returnBudgetFor, returnPlanFor } from "@/lib/budgets/budget-server";
 import { BUDGET_MSG, budgetNotFound } from "@/lib/budgets/budget-model";
+import { OtError } from "@/lib/attendance/ot-model";
+import { decideOt, listPendingOt, otActorOf } from "@/lib/attendance/ot-server";
+import { decideCorrection, listPendingCorrections } from "@/lib/attendance/attendance-correction-server";
+import { attendanceApprovalItems } from "@/lib/approvals/approval-attendance-model";
 import {
   APPROVAL_NOTICE,
   RETURN_LOG,
@@ -32,6 +36,7 @@ import {
   approvalList,
   approvalNoReturnStep,
   approvalStale,
+  ApprovalError,
   approvalViewerOf,
   budgetWaitStatus,
   budgetWaitsFor,
@@ -385,6 +390,31 @@ async function readCodeReviews(session: AuthSession): Promise<ApprovalItem[]> {
   );
 }
 
+/**
+ * OGS-423 — phiếu OT + đề nghị chỉnh công đang chờ ĐÚNG người xem (cùng nguồn màn Duyệt OT: listPendingOt / listPendingCorrections —
+ * quản lý trực tiếp theo hồ sơ, Nhân sự, CEO). Không phải người duyệt nào → không có dòng. Bot → không có dòng.
+ */
+async function readAttendance(session: AuthSession): Promise<ApprovalItem[]> {
+  if (session.user.role === "SYSTEM") return [];
+  const actor = await otActorOf(session.user.id);
+  const ot = await listPendingOt(actor).catch((err: unknown) => {
+    if (err instanceof OtError && err.status === 403) return { items: [] };
+    throw err;
+  });
+  const corrections = await listPendingCorrections(actor);
+  return attendanceApprovalItems(ot.items, corrections.items);
+}
+
+/** Lỗi nghiệp vụ OT / chỉnh công → lỗi của lớp gộp (đúng mã HTTP, giữ câu báo). */
+async function asApprovalError<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof OtError) throw err.code === "forbidden" ? approvalForbidden() : new ApprovalError(err.message, err.status);
+    throw err;
+  }
+}
+
 // ---------- GET /approvals/mine ----------
 
 /** Dòng Duyệt kết quả (5 nguồn của OGS-179) của người xem có hàng chờ duyệt. */
@@ -410,7 +440,11 @@ export async function listMyPendingReviews(
 ): Promise<{ count: number; items: ApprovalItem[] }> {
   const viewer = approvalViewerOfSession(session);
   if (!viewer && (!opts.includeCodeReview || session.user.role === "SYSTEM")) throw approvalForbidden();
-  const groups = await Promise.all([viewer ? readResultReviews(session, viewer) : [], opts.includeCodeReview ? readCodeReviews(session) : []]);
+  const groups = await Promise.all([
+    viewer ? readResultReviews(session, viewer) : [],
+    readAttendance(session),
+    opts.includeCodeReview ? readCodeReviews(session) : [],
+  ]);
   return approvalList(groups.flat());
 }
 
@@ -468,6 +502,14 @@ export async function approveApprovalFor(session: AuthSession, rawId: unknown): 
     const target = codeTargetOrThrow(sourceId);
     await approveCode(target);
     return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
+  // OGS-423: phiếu OT / đề nghị chỉnh công — hàm duyệt của nguồn tự kiểm người bấm có đúng cấp không (quản lý trực tiếp / Nhân sự / CEO).
+  if (kind === "ot" || kind === "correction") {
+    const actor = await otActorOf(session.user.id);
+    const status = await asApprovalError(async () =>
+      kind === "ot" ? (await decideOt(actor, { ids: [sourceId], decision: "approve" })).status : (await decideCorrection(actor, sourceId, { decision: "approve" })).status,
+    );
+    return { id: approvalItemId(kind, sourceId), kind, status };
   }
   const viewer = viewerOrThrow(session);
   const id = approvalItemId(kind, sourceId);
@@ -530,6 +572,16 @@ export async function requestChangesFor(session: AuthSession, rawId: unknown, bo
     const target = codeTargetOrThrow(sourceId);
     await requestCodeChanges({ ...target, note: reason });
     return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
+  // OGS-423: Trả sửa phiếu OT (về người gửi sửa và gửi lại) / Từ chối đề nghị chỉnh công — lý do bắt buộc, ghi vào lịch sử + báo người gửi.
+  if (kind === "ot" || kind === "correction") {
+    const actor = await otActorOf(session.user.id);
+    const status = await asApprovalError(async () =>
+      kind === "ot"
+        ? (await decideOt(actor, { ids: [sourceId], decision: "return", reason })).status
+        : (await decideCorrection(actor, sourceId, { decision: "reject", reason })).status,
+    );
+    return { id: approvalItemId(kind, sourceId), kind, status };
   }
   const viewer = viewerOrThrow(session);
   if (!canRequestChangesAt(viewer, kind)) throw approvalNoReturnStep();

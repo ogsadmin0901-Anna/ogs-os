@@ -2621,6 +2621,7 @@ model User {
   attendanceLogs             AttendanceLog[]          @relation("AttendanceLogUser")
   attendanceReminders        AttendanceReminder[]     @relation("AttendanceReminderUser")
   otRequests                 OtRequest[]              @relation("OtRequestUser")
+  attendanceCorrections      AttendanceCorrection[]   @relation("AttendanceCorrectionUser")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated          FinCostCenter[]         @relation("FinCostCenterCreator")
@@ -8142,6 +8143,8 @@ model OtRequest {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   approvals OtApproval[]
+  /// Bằng chứng (OGS-423, không bắt buộc, 0–5 file ảnh / PDF).
+  evidence  AttendanceEvidence[]
 
   @@unique([userId, otDate, fromTime])
   @@index([status, otDate])
@@ -8187,6 +8190,79 @@ model AttendancePeriod {
   @@map("attendance_periods")
 }
 
+/// Đề nghị chỉnh công (OGS-423): nhân viên xin sửa giờ vào / ra của 1 ngày đã qua, kèm lý do + 1–5 file bằng chứng. Duyệt 2 cấp: quản lý
+/// trực tiếp (Employee.managerId) → Nhân sự (vai ppl / finppl). status: pending_mgr | pending_hr | approved | rejected (CHECK ở
+/// prisma/sql/2027-01-01-ogs423-attendance-corrections.sql). original_*: giờ trên attendance_logs lúc gửi (null = ngày đó chưa chấm).
+/// Nhân sự duyệt xong → ghi giờ đề nghị vào attendance_logs (giờ gốc vẫn nằm ở đây + lịch sử). *_approver_id không khoá ngoại.
+/// Luật: src/lib/attendance/attendance-correction-model.ts · máy chủ: attendance-correction-server.ts.
+model AttendanceCorrection {
+  id               String    @id @default(cuid(2)) @db.VarChar(30)
+  userId           String    @map("user_id") @db.VarChar(30)
+  user             User      @relation("AttendanceCorrectionUser", fields: [userId], references: [id], onDelete: Cascade)
+  workDate         DateTime  @map("work_date") @db.Date
+  proposedCheckIn  DateTime  @map("proposed_check_in") @db.Timestamptz(3)
+  proposedCheckOut DateTime  @map("proposed_check_out") @db.Timestamptz(3)
+  originalCheckIn  DateTime? @map("original_check_in") @db.Timestamptz(3)
+  originalCheckOut DateTime? @map("original_check_out") @db.Timestamptz(3)
+  reason           String
+  status           String    @default("pending_mgr") @db.VarChar(12)
+  mgrApproverId    String?   @map("mgr_approver_id") @db.VarChar(30)
+  mgrDecidedAt     DateTime? @map("mgr_decided_at") @db.Timestamptz(3)
+  hrApproverId     String?   @map("hr_approver_id") @db.VarChar(30)
+  hrDecidedAt      DateTime? @map("hr_decided_at") @db.Timestamptz(3)
+  rejectReason     String?   @map("reject_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events   AttendanceCorrectionEvent[]
+  evidence AttendanceEvidence[]
+
+  @@index([userId, workDate])
+  @@index([status, workDate])
+  @@map("attendance_corrections")
+}
+
+/// Lịch sử đề nghị chỉnh công (OGS-423): mỗi lần chuyển trạng thái ghi 1 dòng, không ghi đè. action: submitted | approved | rejected;
+/// level: mgr | hr | null (lúc gửi). note: lý do từ chối / ghi chú (lúc Nhân sự duyệt ghi giờ trước và sau khi cập nhật). actor_id không
+/// khoá ngoại (lịch sử giữ cả khi tài khoản bị xoá). Phiếu OT dùng lịch sử sẵn có ot_approvals (không tạo trùng).
+model AttendanceCorrectionEvent {
+  id           String               @id @default(cuid(2)) @db.VarChar(30)
+  correctionId String               @map("correction_id") @db.VarChar(30)
+  correction   AttendanceCorrection @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+  actorId      String               @map("actor_id") @db.VarChar(30)
+  action       String               @db.VarChar(12)
+  level        String?              @db.VarChar(4)
+  fromStatus   String?              @map("from_status") @db.VarChar(12)
+  toStatus     String               @map("to_status") @db.VarChar(12)
+  note         String?
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([correctionId, createdAt])
+  @@map("attendance_correction_events")
+}
+
+/// File bằng chứng chấm công (OGS-423): ảnh jpg / png hoặc PDF, tải lên R2 qua /api/upload-attendance-evidence (key ngẫu nhiên
+/// attendance-evidence/<userId>/…). Lúc tải chưa gắn phiếu (ot_id, correction_id null); gửi phiếu OT / đề nghị chỉnh công thì gắn vào
+/// (tối đa 5 file / phiếu). Xem qua /api/v1/attendance/evidence/<id> (kiểm quyền rồi ký URL ngắn hạn). uploader_id không khoá ngoại.
+model AttendanceEvidence {
+  id           String                @id @default(cuid(2)) @db.VarChar(30)
+  uploaderId   String                @map("uploader_id") @db.VarChar(30)
+  otId         String?               @map("ot_id") @db.VarChar(30)
+  ot           OtRequest?            @relation(fields: [otId], references: [id], onDelete: Cascade)
+  correctionId String?               @map("correction_id") @db.VarChar(30)
+  correction   AttendanceCorrection? @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+  fileKey      String                @unique @map("file_key") @db.VarChar(400)
+  fileName     String                @map("file_name") @db.VarChar(255)
+  fileSize     Int                   @map("file_size")
+  mimeType     String                @map("mime_type") @db.VarChar(100)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([uploaderId])
+  @@index([otId])
+  @@index([correctionId])
+  @@map("attendance_evidence")
+}
+
 /// Cài đặt chấm công (OGS-246 — Quy tắc tính công, Anna chốt 24/12): 1 dòng chung cả công ty (id = "company", CHECK ở
 /// prisma/sql/2026-12-24-ogs246-attendance-rules.sql). Chưa có dòng → giờ vào ca / phút trễ đọc biến môi trường ATTENDANCE_SHIFT_START /
 /// ATTENDANCE_LATE_GRACE_MINUTES, ngày làm việc T2–T6, phép năm 12. work_weekdays: thứ ISO 1 = T2 … 7 = CN. shift_start_min: phút từ 00:00
@@ -8196,6 +8272,8 @@ model AttendanceSetting {
   workWeekdays     Int[]    @default([1, 2, 3, 4, 5]) @map("work_weekdays")
   shiftStartMin    Int      @default(540) @map("shift_start_min")
   lateGraceMinutes Int      @default(30) @map("late_grace_minutes")
+  /// Giờ ra ca (OGS-423) — Check OUT trước giờ này ở ngày làm việc là Về sớm. Mặc định 18:00 (1080 phút).
+  shiftEndMin      Int      @default(1080) @map("shift_end_min")
   annualLeaveDays  Int      @default(12) @map("annual_leave_days")
   updatedById      String?  @map("updated_by") @db.VarChar(30)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
