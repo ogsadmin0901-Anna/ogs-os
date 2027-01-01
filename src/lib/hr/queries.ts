@@ -18,8 +18,9 @@ import {
   type HrViewer,
   type PersonalField,
 } from "@/lib/hr/hr-model";
-import { countDepartmentMembers, departmentPathOf } from "@/lib/hr/org-model";
+import { countHeadcount, departmentPathOf } from "@/lib/hr/org-model";
 import { offboardingChecklist, realEmployeeWhere, type OffboardingItemView } from "@/lib/hr/offboarding-model";
+import { humanUserWhere, isSystemUsername } from "@/lib/system-users";
 
 // Đọc dữ liệu Nhân sự cho trang / action (OGS-13). Server-only. Hàm nhận `viewer` (đã kiểm ở lib/hr/access) và CHỈ trả trường
 // người đó được xem: NV nghỉ việc / loại HĐ chỉ hr.manage; Cá nhân / Hợp đồng / Lịch sử qua filterSensitive (hr-model).
@@ -615,9 +616,20 @@ export interface OrgDepartment {
   parentId: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Trưởng phòng (Bot / tài khoản hệ thống → null). */
   head: { id: string; fullName: string; status: EmployeeStatusValue } | null;
-  /** NV chưa nghỉ việc có phòng là chính hoặc kiêm nhiệm (mỗi người 1 lần, không cộng phòng con). */
+  /** Headcount (OGS-420): hồ sơ chưa nghỉ việc, không Bot, chỉ phòng chính, không cộng phòng con — countHeadcount (org-model). */
   memberCount: number;
+}
+
+/** Phạm vi phụ trách trong phân công của hồ sơ (kênh × ngành hàng, vai trò, scope) — trường có sẵn, không thêm trường mới. */
+export interface OrgAssignment {
+  id: string;
+  channelName: string;
+  /** null = cả kênh (Tất cả ngành). */
+  industryName: string | null;
+  role: AssignmentRoleValue;
+  scopeName: string | null;
 }
 
 export interface OrgMember {
@@ -629,11 +641,20 @@ export interface OrgMember {
   avatarUrl: string | null;
   departmentId: string | null;
   secondaryDepartmentIds: string[];
+  /** Quản lý trực tiếp ghi trong hồ sơ (có thể là người đã nghỉ / Bot — sơ đồ coi như chưa có: resolveReportingLines). */
+  managerId: string | null;
+  assignments: OrgAssignment[];
 }
 
+/** Điều kiện Prisma: hồ sơ không gắn tài khoản Bot / tài khoản hệ thống (chưa gắn tài khoản vẫn tính). */
+const HUMAN_EMPLOYEE_WHERE = { OR: [{ userId: null }, { user: { is: humanUserWhere() } }] } satisfies Prisma.EmployeeWhereInput;
+
+const isBotUser = (user: { username: string; role: string } | null | undefined) =>
+  !!user && (user.role === "SYSTEM" || isSystemUsername(user.username));
+
 /**
- * Dữ liệu trang Sơ đồ tổ chức — ai vào được Nhân sự cũng xem. Chỉ trả NV chưa nghỉ việc (như danh sách S1 của người thường);
- * Trưởng phòng đã nghỉ chỉ hiện tên kèm "(đã nghỉ)".
+ * Dữ liệu tab Tổ chức — ai vào được Nhân sự cũng xem. Chỉ trả hồ sơ tính headcount (chưa nghỉ việc, không Bot — OGS-420); không có
+ * lương / thông tin cá nhân. Trưởng phòng đã nghỉ chỉ hiện tên kèm "(đã nghỉ)".
  */
 export async function loadOrgChart(): Promise<{ departments: OrgDepartment[]; members: OrgMember[] }> {
   const [departments, employees] = await Promise.all([
@@ -644,21 +665,31 @@ export async function loadOrgChart(): Promise<{ departments: OrgDepartment[]; me
         parentId: true,
         sortOrder: true,
         isActive: true,
-        head: { select: { id: true, fullName: true, status: true } },
+        head: { select: { id: true, fullName: true, status: true, user: { select: { username: true, role: true } } } },
       },
       ...byOrder,
     }),
     db.employee.findMany({
-      where: { status: { not: "RESIGNED" } },
+      where: { status: { not: "RESIGNED" }, ...HUMAN_EMPLOYEE_WHERE },
       select: {
         id: true,
         fullName: true,
         code: true,
         status: true,
         departmentId: true,
+        managerId: true,
         jobTitle: { select: { name: true } },
         user: { select: { avatarUrl: true } },
         secondaryDepartments: { select: { departmentId: true } },
+        assignments: {
+          select: {
+            id: true,
+            role: true,
+            channel: { select: { name: true, sortOrder: true } },
+            industry: { select: { name: true } },
+            scope: { select: { name: true } },
+          },
+        },
       },
       orderBy: { fullName: "asc" },
     }),
@@ -672,10 +703,24 @@ export async function loadOrgChart(): Promise<{ departments: OrgDepartment[]; me
     avatarUrl: e.user?.avatarUrl ?? null,
     departmentId: e.departmentId,
     secondaryDepartmentIds: e.secondaryDepartments.map((d) => d.departmentId),
+    managerId: e.managerId,
+    assignments: [...e.assignments]
+      .sort((a, b) => a.channel.sortOrder - b.channel.sortOrder || a.channel.name.localeCompare(b.channel.name, "vi"))
+      .map((a) => ({
+        id: a.id,
+        channelName: a.channel.name,
+        industryName: a.industry?.name ?? null,
+        role: a.role,
+        scopeName: a.scope?.name ?? null,
+      })),
   }));
-  const counts = countDepartmentMembers(members);
+  const counts = countHeadcount(members);
   return {
-    departments: departments.map((d) => ({ ...d, memberCount: counts.get(d.id) ?? 0 })),
+    departments: departments.map(({ head, ...d }) => ({
+      ...d,
+      head: head && !isBotUser(head.user) ? { id: head.id, fullName: head.fullName, status: head.status } : null,
+      memberCount: counts.byDepartment.get(d.id) ?? 0,
+    })),
     members,
   };
 }
