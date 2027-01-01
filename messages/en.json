@@ -193,6 +193,12 @@
         "trangNayGapSuCo": "This page ran into a problem while loading data. Check your connection, then click Try again — if it still fails, tell your administrator."
       },
       "hr": {
+        "systemAccounts": {
+          "page": {
+            "title": "System accounts",
+            "subtitle": "Bots and service accounts: owner, purpose, scope, status."
+          }
+        },
         "catalog": {
           "page": {
             "nhanSu": "People",
@@ -636,6 +642,66 @@
     }
   },
   "components": {
+    "audit": {
+      "history": {
+        "title": "Change history",
+        "refresh": "Refresh",
+        "loading": "Loading…",
+        "loadFailed": "Couldn't load the change history",
+        "empty": "No changes yet",
+        "emptyValue": "(empty)",
+        "on": "On",
+        "off": "Off",
+        "system": "System",
+        "byAt": "{actor} · {at}",
+        "action": {
+          "user_v63_role_set": "Role changed",
+          "user_team_set": "Team changed",
+          "user_permission_grant": "Individual permission granted",
+          "user_permission_revoke": "Individual permission revoked",
+          "team_create": "Team created",
+          "team_archive": "Team archived",
+          "user_create": "Account created",
+          "user_delete": "Account deleted",
+          "user_lock": "Account locked",
+          "user_unlock": "Account unlocked",
+          "user_role_set": "Account type changed",
+          "user_login_set": "Login details changed",
+          "user_password_reset": "Password reset",
+          "user_salary_access_set": "Individual salary access",
+          "user_roles_set": "Roles assigned",
+          "user_update": "Account edited",
+          "role_create": "Role created",
+          "role_update": "Role details edited",
+          "role_delete": "Role deleted",
+          "role_permission_grant": "Permission turned on for role",
+          "role_permission_revoke": "Permission turned off for role",
+          "access_denied": "Denied — no permission"
+        },
+        "field": {
+          "v63Role": "Primary role",
+          "v63Roles": "Roles",
+          "teamId": "Team",
+          "permission": "Permission",
+          "username": "Username",
+          "role": "Account type",
+          "accountStatus": "Status",
+          "queuedTasks": "Tasks sent to the reassignment queue",
+          "credentialChanged": "Password changed",
+          "mustChangeOnLogin": "Must change password at sign-in",
+          "salaryAccess": "Individual salary access",
+          "roles": "Assigned roles",
+          "roleKey": "Role code",
+          "name": "Name",
+          "description": "Description",
+          "color": "Color",
+          "granted": "On",
+          "attempted": "Attempted",
+          "reason": "Reason",
+          "managerId": "Manager"
+        }
+      }
+    },
     "agentQuestionCard": {
       "daGuiTraLoiAI": "Reply sent — the AI will continue",
       "khongGuiDuocCauTra": "Couldn't send the reply",
@@ -755,6 +821,7 @@
       }
     },
     "breadcrumb": {
+      "taiKhoanHeThong": "System accounts",
       "stageKhachHang": "Customer stage",
       "nhomKhachHang": "Customer group",
       "nguonLead": "Lead source",
@@ -6564,7 +6631,8 @@
           "files": "Working File"
         },
         "sub": {
-          "accounts": "Accounts",
+          "system": "System accounts",
+          "accounts": "Users",
           "roles": "Role permissions",
           "reassign": "Reassignment queue",
           "catalog": "Catalogs"
@@ -13373,6 +13441,44 @@
       }
     },
     "users": {
+      "systemAccounts": {
+        "hint": "Bots and service accounts — not employees. Bots are managed in Agent AI. Tokens and secrets are never shown.",
+        "colName": "Account",
+        "colOwner": "Owner",
+        "colPurpose": "Purpose",
+        "colScope": "Scope",
+        "colStatus": "Status",
+        "colRole": "Role",
+        "colLastRun": "Last run",
+        "colActions": "Actions",
+        "empty": "No system accounts yet",
+        "noData": "No data yet",
+        "ownerAdminOs": "Admin OS",
+        "kindBot": "Bot",
+        "kindService": "Service account",
+        "bot": {
+          "po": {
+            "purpose": "Writes and finalises each task's spec, answers Dev / Tester questions",
+            "scope": "Reads / edits descriptions, comments and task status in assigned spaces"
+          },
+          "dev": {
+            "purpose": "Writes code to spec and opens PRs",
+            "scope": "Reads assigned tasks, comments, pushes ai/<task> branches and opens PRs in the task's repos"
+          },
+          "review": {
+            "purpose": "Reviews PRs against the spec and conventions",
+            "scope": "Reads tasks and PRs, comments review results"
+          },
+          "uiux": {
+            "purpose": "Checks the UI against the spec, takes desktop and phone screenshots",
+            "scope": "Reads tasks, opens previews, comments UI feedback"
+          },
+          "tester": {
+            "purpose": "Tests features against the acceptance criteria",
+            "scope": "Reads tasks, uses test accounts on dev, comments test results"
+          }
+        }
+      },
       "userCard": {
         "userCardPopover": {
           "taiKhoanDaKhoa": "Account locked",
@@ -13406,6 +13512,12 @@
         }
       },
       "userManagement": {
+        "detailHistory": "Details & history",
+        "detailTitle": "Account: {name}",
+        "detailEmail": "Email",
+        "noData": "No data yet",
+        "lastActivity": "Last activity",
+        "close": "Close",
         "searchPlaceholder": "Search name or username…",
         "allRoles": "All account types",
         "addUser": "Add user",
@@ -13470,13 +13582,13 @@
         "resetPassword": "Reset password"
       },
       "userActivity": {
-        "column": "Activity",
+        "column": "Last activity",
         "sortNone": "Click to sort by last activity",
         "sortDesc": "Sorted newest first",
         "sortAsc": "Sorted oldest first",
         "online": "Online",
         "offlineAgo": "Offline · {when}",
-        "never": "Never signed in",
+        "never": "No data yet",
         "running": "Running",
         "stopped": "Off",
         "lastSeen": "Last seen: {when}",
@@ -13751,6 +13863,28 @@
       }
     },
     "roles": {
+      "actionMatrix": {
+        "title": "Permissions by module · View / Create / Edit / Approve / Export",
+        "hintRole": "Permissions of the selected role, grouped by module. View only — edit in the detailed matrix below.",
+        "hintUser": "Combined permissions of every role this person holds (individual grants not included).",
+        "viewBy": "View by",
+        "groupRoles": "Roles",
+        "groupUsers": "Users",
+        "colModule": "Module",
+        "action": {
+          "view": "View",
+          "create": "Create",
+          "edit": "Edit",
+          "approve": "Approve",
+          "export": "Export",
+          "other": "Other"
+        },
+        "full": "Yes",
+        "partial": "{n} of {total}",
+        "none": "No",
+        "na": "This module has no permission of this kind",
+        "legend": "✓ all · n/m some · ✗ none · — the module has no permission of this kind. Hover a cell to see each permission."
+      },
       "globalMatrixConfig": {
         "chinhPhanQuyen": "Edits permissions",
         "cuaMinhGoalMinhLa": "“Own” = goals where you're the PIC or creator · “All” = others' goals too · Admins always have every permission except salary (only HR / CEO roles or roles with it ticked).",
@@ -17949,6 +18083,8 @@
     }
   },
   "serverErrors": {
+    "khongXoaDuocConChamCongOt": "Can't delete: this person still has attendance or OT history — use Lock account to block sign-in and keep the history",
+    "khongTuThemQuyenVaiTroMinh": "You can't add permissions to a role you hold — ask the CEO or an Admin",
     "choNghiViecChiThuViecDangLam": "Only employees on probation or active can be offboarded",
     "nhapNgayNghiViec": "Enter the last working day",
     "ngayNghiViecKhongHopLe": "The last working day is invalid",

@@ -44,6 +44,8 @@ export const HR_HREF = {
   org: "/hr/org",
   catalog: "/hr/catalog",
   accounts: "/hr/accounts",
+  /** OGS-421: mục con "Tài khoản hệ thống" (5 Bot + tài khoản dịch vụ) — đặt dưới /hr/accounts. */
+  systemAccounts: "/hr/accounts/system",
   roles: "/hr/roles",
   reassign: "/hr/reassign",
   salary: "/hr/salary",
@@ -53,7 +55,8 @@ export const HR_HREF = {
 
 export const HR_TAB_ORDER = ["overview", "work", "staff", "org", "accounts", "salary", "attendance", "files"] as const;
 export type HrTabKey = (typeof HR_TAB_ORDER)[number];
-export type HrSubKey = "accounts" | "roles" | "reassign";
+/** OGS-421: 4 mục con của tab Tài khoản & quyền — Người dùng · Tài khoản hệ thống · Quyền theo vai trò · Hàng chờ phân công lại. */
+export type HrSubKey = "accounts" | "system" | "roles" | "reassign";
 
 /** Cờ quyền của người xem để dựng thanh tab (máy chủ tính — trang con vẫn tự kiểm lại). */
 export interface HrNavAccess {
@@ -61,7 +64,7 @@ export interface HrNavAccess {
   canManage: boolean;
   /** roles.view: mục con "Phân quyền theo vai trò". */
   canViewRoles: boolean;
-  /** users.view: mục con "Tài khoản" (màn OGS-168). */
+  /** users.view: mục con "Người dùng" (màn OGS-168) + "Tài khoản hệ thống" (OGS-421). */
   canViewUsers: boolean;
   /** users.reassign: mục con "Hàng chờ phân công lại". */
   canReassign: boolean;
@@ -98,7 +101,12 @@ const plain = (key: HrTabKey, href: string): HrTab => ({ key, href, paths: [href
 /** 8 tab theo thứ tự People Studio — bỏ tab / mục con người xem không có quyền; tab Lương thiếu quyền thì khoá. */
 export function hrNavTabs(access: HrNavAccess): HrTab[] {
   const subs: HrNavLink<HrSubKey>[] = [
-    ...(access.canViewUsers ? [{ key: "accounts" as const, href: HR_HREF.accounts }] : []),
+    ...(access.canViewUsers
+      ? [
+          { key: "accounts" as const, href: HR_HREF.accounts },
+          { key: "system" as const, href: HR_HREF.systemAccounts },
+        ]
+      : []),
     ...(access.canViewRoles ? [{ key: "roles" as const, href: HR_HREF.roles }] : []),
     ...(access.canReassign ? [{ key: "reassign" as const, href: HR_HREF.reassign }] : []),
   ];
@@ -138,10 +146,11 @@ export function activeHrTab(tabs: readonly HrTab[], pathname: string): HrTabKey 
   return tabs.find((t) => !t.locked && t.paths.some((p) => under(path, p)))?.key ?? null;
 }
 
-/** Mục con / nút phụ đang mở (null = không). */
+/** Mục con / nút phụ đang mở (null = không). Nhiều mục khớp (/hr/accounts và /hr/accounts/system) → mục có đường dẫn dài nhất. */
 export function activeHrSub(links: readonly HrNavLink[], pathname: string): string | null {
   const path = pathname.split(/[?#]/, 1)[0];
-  return links.find((l) => under(path, l.href))?.key ?? null;
+  const hits = links.filter((l) => under(path, l.href));
+  return hits.sort((a, b) => b.href.length - a.href.length)[0]?.key ?? null;
 }
 
 // ---------- Tab 7 "Chấm công & OT": màn quản lý ----------

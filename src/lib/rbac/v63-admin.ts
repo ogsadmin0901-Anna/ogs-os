@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { PERMISSIONS } from "@/lib/rbac/catalog";
 import { ensureGeneralSpaceMember } from "@/lib/spaces/general-space";
+import { writeAuditLog } from "@/lib/audit/audit-log";
 import {
   AUDIT_ACTION,
   isCatalogPermission,
@@ -22,20 +23,12 @@ type Tx = Prisma.TransactionClient;
 
 const CATALOG_KEYS: readonly string[] = PERMISSIONS.map((p) => p.key);
 
+/** OGS-421: ghi qua hàm nhật ký dùng chung (lọc trường nhạy cảm, cùng transaction). */
 async function audit(
   tx: Tx,
-  entry: { actorId: string | null; action: AuditAction; entityType: string; entityId: string; before: unknown; after: unknown },
+  entry: { actorId: string | null; action: AuditAction; entityType: "user" | "team"; entityId: string; before: unknown; after: unknown },
 ): Promise<void> {
-  await tx.auditLog.create({
-    data: {
-      actorId: entry.actorId,
-      action: entry.action,
-      entityType: entry.entityType,
-      entityId: entry.entityId,
-      before: (entry.before ?? undefined) as Prisma.InputJsonValue | undefined,
-      after: (entry.after ?? undefined) as Prisma.InputJsonValue | undefined,
-    },
-  });
+  await writeAuditLog(tx, entry);
 }
 
 /**

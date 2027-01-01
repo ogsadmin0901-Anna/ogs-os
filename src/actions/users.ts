@@ -15,10 +15,12 @@ import { isSystemAdmin } from "@/lib/permissions";
 import { parseInput } from "@/lib/validations/goal";
 import { deleteAvatarObject, ownedAvatarKey } from "@/lib/avatar-storage";
 import { revokeAllUserGrants } from "@/lib/mcp/oauth";
-import { AGENT_WHERE } from "@/lib/agent/agent-where";
-import { contactEmailOf, latestDate } from "@/lib/users/user-activity-model";
+import { isSystemUsername } from "@/lib/system-users";
+import { contactEmailOf } from "@/lib/users/user-activity-model";
+import { agentLastSeen } from "@/lib/users/agent-last-seen";
 import {
   ACCOUNT_MSG,
+  deleteHistoryBlocker,
   lockBlocker,
   loginChangeBlocker,
   SALARY_SENSITIVE_KEYS,
@@ -29,6 +31,9 @@ import { CEO_ROLE_KEYS, isCeoRoleKey } from "@/lib/rbac/role-admin-model";
 import { v63RolesOfUser } from "@/lib/rbac/v63-model";
 import { PASSWORD_MSG, tempPasswordError } from "@/lib/users/password-reset-model";
 import { assignQueueItem, enqueueOpenTasks, loadReassignQueue, type ReassignQueueData } from "@/lib/users/reassign-server";
+import { writeAuditLog } from "@/lib/audit/audit-log";
+import { AUDIT_ACTIONS } from "@/lib/audit/audit-model";
+import { withDeniedAudit } from "@/lib/audit/denied-guard";
 
 const ROLE_VALUES = ["ADMIN", "QA", "DEV", "SALE", "OPERATION"] as const;
 /** Role mặc định khi tạo user (form "Add User" chọn sẵn) — người không có roles.manage chỉ tạo được với role này. */
@@ -218,74 +223,110 @@ const PUBLIC_USER_SELECT = {
   contactEmail: true,
 } satisfies Prisma.UserSelect;
 
+/** OGS-421: mọi thao tác ghi tài khoản ghi nhật ký (audit_log); bị từ chối vì thiếu quyền → dòng access.denied. */
 export async function createUser(data: z.input<typeof createUserSchema>) {
   const session = await requirePermission("users.create");
-  const validated = parseInput(createUserSchema, data);
-  if (validated.role === "ADMIN" && !isSystemAdmin(session)) throw new ActionError(ADMIN_ONLY_ROLE);
-  if (validated.role !== DEFAULT_NEW_USER_ROLE && !(await canChangeRoles(session.user.id))) {
-    throw new ActionError(CREATE_ROLE_DENIED);
-  }
-  const hashedPassword = await hash(validated.password, 12);
+  const role = typeof data === "object" && data !== null ? (data as { role?: unknown }).role : undefined;
+  return withDeniedAudit(session, { entityType: "user", entityId: null, attempted: AUDIT_ACTIONS.userCreate, detail: { role } }, async () => {
+    const validated = parseInput(createUserSchema, data);
+    if (validated.role === "ADMIN" && !isSystemAdmin(session)) throw new ActionError(ADMIN_ONLY_ROLE);
+    if (validated.role !== DEFAULT_NEW_USER_ROLE && !(await canChangeRoles(session.user.id))) {
+      throw new ActionError(CREATE_ROLE_DENIED);
+    }
+    const hashedPassword = await hash(validated.password, 12);
 
-  let user;
-  try {
-    user = await db.user.create({
-      data: {
-        name: validated.name,
-        username: validated.username,
-        password: hashedPassword,
-        role: validated.role,
-        // OGS-168: tài khoản mới ở Chờ kích hoạt — đăng nhập lần đầu thành công thì sang Đang hoạt động (auth-credentials.ts).
-        accountStatus: "PENDING",
-      },
-      select: PUBLIC_USER_SELECT,
+    let user;
+    try {
+      user = await db.user.create({
+        data: {
+          name: validated.name,
+          username: validated.username,
+          password: hashedPassword,
+          role: validated.role,
+          // OGS-168: tài khoản mới ở Chờ kích hoạt — đăng nhập lần đầu thành công thì sang Đang hoạt động (auth-credentials.ts).
+          accountStatus: "PENDING",
+        },
+        select: PUBLIC_USER_SELECT,
+      });
+    } catch (e) {
+      if (isDuplicateUsername(e)) throw new ActionError("Tên đăng nhập đã tồn tại");
+      throw e;
+    }
+
+    await syncEnumRoleAssignment(user.id, validated.role); // để /roles hiển thị role ngay
+    await writeAuditLog(db, {
+      actorId: session.user.id,
+      action: AUDIT_ACTIONS.userCreate,
+      entityType: "user",
+      entityId: user.id,
+      after: { username: user.username, role: user.role, accountStatus: user.accountStatus },
     });
-  } catch (e) {
-    if (isDuplicateUsername(e)) throw new ActionError("Tên đăng nhập đã tồn tại");
-    throw e;
-  }
-
-  await syncEnumRoleAssignment(user.id, validated.role); // để /roles hiển thị role ngay
-  revalidatePath("/users");
-  revalidatePath("/roles");
-  return user;
+    revalidatePath("/users");
+    revalidatePath("/roles");
+    return user;
+  });
 }
 
 export async function updateUser(id: string, data: z.input<typeof updateUserSchema>) {
   const session = await requirePermission("users.edit");
-  const validated = parseInput(updateUserSchema, data);
-  if (validated.role === "ADMIN" && !isSystemAdmin(session)) throw new ActionError(ADMIN_ONLY_ROLE);
+  const role = typeof data === "object" && data !== null ? (data as { role?: unknown }).role : undefined;
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: role === undefined ? "user.update" : AUDIT_ACTIONS.userRoleSet, detail: role === undefined ? undefined : { role } }, async () => {
+    const validated = parseInput(updateUserSchema, data);
+    if (validated.role === "ADMIN" && !isSystemAdmin(session)) throw new ActionError(ADMIN_ONLY_ROLE);
 
-  const updateData: Prisma.UserUpdateInput = {
-    ...(validated.name !== undefined ? { name: validated.name } : {}),
-    ...(validated.username !== undefined ? { username: validated.username } : {}),
-    ...(validated.role !== undefined ? { role: validated.role } : {}),
-    ...(validated.password ? { password: await hash(validated.password, 12) } : {}),
-  };
+    const updateData: Prisma.UserUpdateInput = {
+      ...(validated.name !== undefined ? { name: validated.name } : {}),
+      ...(validated.username !== undefined ? { username: validated.username } : {}),
+      ...(validated.role !== undefined ? { role: validated.role } : {}),
+      ...(validated.password ? { password: await hash(validated.password, 12) } : {}),
+    };
 
-  let result: { user: Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SELECT }>; prevRole: string };
-  try {
-    result = await serializable(async (tx) => {
-      const target = await loadTarget(session, id, tx);
-      await assertCanChangeRole(session, target, validated.role);
-      await assertCanChangeLogin(session, tx, target, validated);
-      if (validated.role !== undefined && validated.role !== "ADMIN") await assertNotLastActiveAdmin(tx, target);
-      const user = await tx.user.update({ where: { id: target.id }, data: updateData, select: PUBLIC_USER_SELECT });
-      return { user, prevRole: target.role };
-    });
-  } catch (e) {
-    if (isDuplicateUsername(e)) throw new ActionError("Tên đăng nhập đã tồn tại");
-    throw e;
-  }
+    let result: { user: Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SELECT }>; prevRole: string };
+    try {
+      result = await serializable(async (tx) => {
+        const target = await loadTarget(session, id, tx);
+        await assertCanChangeRole(session, target, validated.role);
+        await assertCanChangeLogin(session, tx, target, validated);
+        if (validated.role !== undefined && validated.role !== "ADMIN") await assertNotLastActiveAdmin(tx, target);
+        const user = await tx.user.update({ where: { id: target.id }, data: updateData, select: PUBLIC_USER_SELECT });
+        if (user.role !== target.role) {
+          await writeAuditLog(tx, {
+            actorId: session.user.id,
+            action: AUDIT_ACTIONS.userRoleSet,
+            entityType: "user",
+            entityId: target.id,
+            before: { role: target.role },
+            after: { role: user.role },
+          });
+        }
+        const usernameChanged = user.username !== target.username;
+        if (usernameChanged || validated.password) {
+          // Chỉ ghi "có đổi" — không ghi mật khẩu (cũ / mới / mã băm).
+          await writeAuditLog(tx, {
+            actorId: session.user.id,
+            action: AUDIT_ACTIONS.userLoginSet,
+            entityType: "user",
+            entityId: target.id,
+            before: usernameChanged ? { username: target.username } : null,
+            after: { ...(usernameChanged ? { username: user.username } : {}), credentialChanged: !!validated.password },
+          });
+        }
+        return { user, prevRole: target.role };
+      });
+    } catch (e) {
+      if (isDuplicateUsername(e)) throw new ActionError("Tên đăng nhập đã tồn tại");
+      throw e;
+    }
 
-  if (validated.role) {
-    await syncEnumRoleAssignment(result.user.id, validated.role, result.prevRole); // đồng bộ ma trận /roles
-    revalidatePath("/roles");
-  }
-  // Admin đặt lại mật khẩu = cắt mọi ứng dụng người đó đã kết nối (connector Claude — docs/MCP.md).
-  if (validated.password) await revokeAllUserGrants(result.user.id).catch((err: unknown) => console.error("[users] không ngắt được kết nối ứng dụng", err));
-  revalidatePath("/users");
-  return result.user;
+    if (validated.role) {
+      await syncEnumRoleAssignment(result.user.id, validated.role, result.prevRole); // đồng bộ ma trận /roles
+      revalidatePath("/roles");
+    }
+    // Admin đặt lại mật khẩu = cắt mọi ứng dụng người đó đã kết nối (connector Claude — docs/MCP.md).
+    if (validated.password) await revokeAllUserGrants(result.user.id).catch((err: unknown) => console.error("[users] không ngắt được kết nối ứng dụng", err));
+    revalidatePath("/users");
+    return result.user;
+  });
 }
 
 /**
@@ -297,24 +338,33 @@ export async function updateUser(id: string, data: z.input<typeof updateUserSche
  */
 export async function resetUserPassword(id: string, password: string): Promise<{ mustChangePassword: true }> {
   const session = await requirePermission("users.edit");
-  const problem = tempPasswordError(password);
-  if (problem) throw new ActionError(problem);
-  const passwordHash = await hash(password, 12);
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: AUDIT_ACTIONS.userPasswordReset }, async () => {
+    const problem = tempPasswordError(password);
+    if (problem) throw new ActionError(problem);
+    const passwordHash = await hash(password, 12);
 
-  const userId = await serializable(async (tx) => {
-    const target = await loadTarget(session, id, tx);
-    // Bot (role SYSTEM) không đăng nhập bằng mật khẩu — chặn ở máy chủ, không chỉ ẩn nút.
-    if (target.role === "SYSTEM") throw new ActionError(PASSWORD_MSG.systemAccount);
-    await assertCanChangeLogin(session, tx, target, { password });
-    await tx.user.update({
-      where: { id: target.id },
-      data: { password: passwordHash, mustChangePassword: true, passwordResetAt: new Date() },
+    const userId = await serializable(async (tx) => {
+      const target = await loadTarget(session, id, tx);
+      // Bot (role SYSTEM) không đăng nhập bằng mật khẩu — chặn ở máy chủ, không chỉ ẩn nút.
+      if (target.role === "SYSTEM") throw new ActionError(PASSWORD_MSG.systemAccount);
+      await assertCanChangeLogin(session, tx, target, { password });
+      await tx.user.update({
+        where: { id: target.id },
+        data: { password: passwordHash, mustChangePassword: true, passwordResetAt: new Date() },
+      });
+      await writeAuditLog(tx, {
+        actorId: session.user.id,
+        action: AUDIT_ACTIONS.userPasswordReset,
+        entityType: "user",
+        entityId: target.id,
+        after: { mustChangeOnLogin: true },
+      });
+      return target.id;
     });
-    return target.id;
+    await cutConnections(userId);
+    revalidatePath("/users");
+    return { mustChangePassword: true };
   });
-  await cutConnections(userId);
-  revalidatePath("/users");
-  return { mustChangePassword: true };
 }
 
 /** Cắt mọi kết nối còn lại của người bị khóa: connector Claude (MCP) + điện thoại nhận thông báo đẩy. Web / app / SSE tự bị chặn vì
@@ -332,37 +382,62 @@ async function cutConnections(userId: string): Promise<void> {
  */
 export async function lockUser(id: string): Promise<{ accountStatus: AccountStatusValue; queued: number }> {
   const session = await requirePermission("users.edit");
-  const userId = assertId(id, "Mã user");
-  if (session.user.id === userId) throw new ActionError(ACCOUNT_MSG.lockSelf);
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: AUDIT_ACTIONS.userLock }, async () => {
+    const userId = assertId(id, "Mã user");
+    if (session.user.id === userId) throw new ActionError(ACCOUNT_MSG.lockSelf);
 
-  const queued = await serializable(async (tx) => {
-    const target = await loadTarget(session, userId, tx);
-    const blocker = lockBlocker({
-      actorId: session.user.id,
-      targetId: target.id,
-      lastActiveAdmin: await isLastActiveAdmin(tx, target),
-      lastActiveCeo: await isLastActiveCeo(tx, target),
+    const queued = await serializable(async (tx) => {
+      const target = await loadTarget(session, userId, tx);
+      const blocker = lockBlocker({
+        actorId: session.user.id,
+        targetId: target.id,
+        lastActiveAdmin: await isLastActiveAdmin(tx, target),
+        lastActiveCeo: await isLastActiveCeo(tx, target),
+      });
+      if (blocker) throw new ActionError(blocker);
+      if (target.accountStatus !== "LOCKED") await tx.user.update({ where: { id: target.id }, data: statusWrite("LOCKED") });
+      const count = await enqueueOpenTasks(tx, target.id);
+      // Khoá người không còn việc nào vẫn ghi; khoá lại người đã khoá mà không thêm mục hàng chờ thì không ghi (không có gì đổi).
+      if (target.accountStatus !== "LOCKED" || count > 0) {
+        await writeAuditLog(tx, {
+          actorId: session.user.id,
+          action: AUDIT_ACTIONS.userLock,
+          entityType: "user",
+          entityId: target.id,
+          before: { accountStatus: target.accountStatus },
+          after: { accountStatus: "LOCKED", queuedTasks: count },
+        });
+      }
+      return count;
     });
-    if (blocker) throw new ActionError(blocker);
-    if (target.accountStatus !== "LOCKED") await tx.user.update({ where: { id: target.id }, data: statusWrite("LOCKED") });
-    return enqueueOpenTasks(tx, target.id);
+    await cutConnections(userId);
+    revalidatePath("/users");
+    revalidatePath("/hr/reassign");
+    return { accountStatus: "LOCKED", queued };
   });
-  await cutConnections(userId);
-  revalidatePath("/users");
-  revalidatePath("/hr/reassign");
-  return { accountStatus: "LOCKED", queued };
 }
 
 /** Mở khóa (OGS-168): Đã khóa → Đang hoạt động. Mục hàng chờ đang Chờ giữ nguyên để quản lý xử lý. */
 export async function unlockUser(id: string): Promise<{ accountStatus: AccountStatusValue }> {
   const session = await requirePermission("users.edit");
-  const userId = assertId(id, "Mã user");
-  await serializable(async (tx) => {
-    const target = await loadTarget(session, userId, tx);
-    if (target.accountStatus === "LOCKED") await tx.user.update({ where: { id: target.id }, data: statusWrite("ACTIVE") });
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: AUDIT_ACTIONS.userUnlock }, async () => {
+    const userId = assertId(id, "Mã user");
+    await serializable(async (tx) => {
+      const target = await loadTarget(session, userId, tx);
+      if (target.accountStatus !== "LOCKED") return;
+      await tx.user.update({ where: { id: target.id }, data: statusWrite("ACTIVE") });
+      await writeAuditLog(tx, {
+        actorId: session.user.id,
+        action: AUDIT_ACTIONS.userUnlock,
+        entityType: "user",
+        entityId: target.id,
+        before: { accountStatus: "LOCKED" },
+        after: { accountStatus: "ACTIVE" },
+      });
+    });
+    revalidatePath("/users");
+    return { accountStatus: "ACTIVE" };
   });
-  revalidatePath("/users");
-  return { accountStatus: "ACTIVE" };
 }
 
 /** Đổi vai trò (enum, OGS-168 — PATCH /api/users/:id/role): như ô Vai trò ở form sửa (roles.manage hoặc users.role). */
@@ -376,14 +451,28 @@ export async function changeUserRole(id: string, role: string) {
  */
 export async function setSalaryAccess(id: string, enabled: boolean): Promise<{ salaryAccess: boolean }> {
   const session = await requireAuth();
-  if (!(await can(session.user.id, "users.salary_grant"))) throw new ActionError(ACCOUNT_MSG.salaryDenied);
-  const value = parseInput(z.boolean(), enabled);
-  const target = await db.user.findUnique({ where: { id: assertId(id, "Mã user") }, select: { id: true, role: true } });
-  if (!target) throw new ActionError(USER_NOT_FOUND);
-  if (target.role === "SYSTEM" && value) throw new ActionError(ACCOUNT_MSG.salarySystem);
-  await db.user.update({ where: { id: target.id }, data: { salaryAccess: value } });
-  revalidatePath("/users");
-  return { salaryAccess: value };
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: AUDIT_ACTIONS.userSalaryAccessSet, detail: { salaryAccess: enabled } }, async () => {
+    if (!(await can(session.user.id, "users.salary_grant"))) throw new ActionError(ACCOUNT_MSG.salaryDenied);
+    const value = parseInput(z.boolean(), enabled);
+    const target = await db.user.findUnique({ where: { id: assertId(id, "Mã user") }, select: { id: true, role: true, salaryAccess: true } });
+    if (!target) throw new ActionError(USER_NOT_FOUND);
+    if (target.role === "SYSTEM" && value) throw new ActionError(ACCOUNT_MSG.salarySystem);
+    if (target.salaryAccess !== value) {
+      await db.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: target.id }, data: { salaryAccess: value } });
+        await writeAuditLog(tx, {
+          actorId: session.user.id,
+          action: AUDIT_ACTIONS.userSalaryAccessSet,
+          entityType: "user",
+          entityId: target.id,
+          before: { salaryAccess: target.salaryAccess },
+          after: { salaryAccess: value },
+        });
+      });
+    }
+    revalidatePath("/users");
+    return { salaryAccess: value };
+  });
 }
 
 /** Quyền xử lý hàng chờ phân công lại: CEO, People (v63_ppl), Admin (bypass) — quyền users.reassign. */
@@ -406,20 +495,40 @@ export async function assignReassignItem(itemId: string, receiverId: string): Pr
   revalidatePath("/hr/reassign");
 }
 
+/**
+ * Xoá tài khoản. OGS-421: còn lịch sử chấm công hoặc OT → chặn (khoá ngoại ở DB xoá theo — giữ nguyên, chặn ở đây), gợi ý Khoá tài
+ * khoản. Xoá được → ghi nhật ký (tên đăng nhập + loại tài khoản để còn nhận ra người đã xoá).
+ */
 export async function deleteUser(id: string) {
   const session = await requirePermission("users.delete");
-  const userId = assertId(id, "Mã user");
-  if (session.user.id === userId) throw new ActionError("Cannot delete yourself");
+  return withDeniedAudit(session, { entityType: "user", entityId: id, attempted: AUDIT_ACTIONS.userDelete }, async () => {
+    const userId = assertId(id, "Mã user");
+    if (session.user.id === userId) throw new ActionError("Cannot delete yourself");
 
-  const deleted = await serializable(async (tx) => {
-    const target = await loadTarget(session, userId, tx);
-    await assertNotLastActiveAdmin(tx, target);
-    if (await isLastActiveCeo(tx, target)) throw new ActionError(ACCOUNT_MSG.lastCeo);
-    return tx.user.delete({ where: { id: target.id }, select: { id: true, avatarUrl: true } });
+    const deleted = await serializable(async (tx) => {
+      const target = await loadTarget(session, userId, tx);
+      await assertNotLastActiveAdmin(tx, target);
+      if (await isLastActiveCeo(tx, target)) throw new ActionError(ACCOUNT_MSG.lastCeo);
+      const [attendanceLogs, otRequests] = await Promise.all([
+        tx.attendanceLog.count({ where: { userId: target.id } }),
+        tx.otRequest.count({ where: { userId: target.id } }),
+      ]);
+      const historyBlocked = deleteHistoryBlocker({ attendanceLogs, otRequests });
+      if (historyBlocked) throw new ActionError(historyBlocked);
+      const removed = await tx.user.delete({ where: { id: target.id }, select: { id: true, avatarUrl: true } });
+      await writeAuditLog(tx, {
+        actorId: session.user.id,
+        action: AUDIT_ACTIONS.userDelete,
+        entityType: "user",
+        entityId: target.id,
+        before: { username: target.username, role: target.role, accountStatus: target.accountStatus },
+      });
+      return removed;
+    });
+    // Ảnh đại diện trên R2 không còn ai dùng (chỉ xoá object đúng tiền tố avatars/<userId>-).
+    await deleteAvatarObject(ownedAvatarKey(deleted.id, deleted.avatarUrl));
+    revalidatePath("/users");
   });
-  // Ảnh đại diện trên R2 không còn ai dùng (chỉ xoá object đúng tiền tố avatars/<userId>-).
-  await deleteAvatarObject(ownedAvatarKey(deleted.id, deleted.avatarUrl));
-  revalidatePath("/users");
 }
 
 const LIST_USER_SELECT = {
@@ -434,12 +543,17 @@ const LIST_USER_SELECT = {
   employee: { select: { workEmail: true } },
 } satisfies Prisma.UserSelect;
 
-/** 1 dòng của danh sách người dùng. lastActiveAt / isAgent chỉ có khi người gọi là Admin (cột "Hoạt động" — OGS-147). */
+/**
+ * 1 dòng của danh sách người dùng. lastActiveAt / isAgent / isSystemAccount chỉ có khi người gọi có users.view (OGS-147: trước chỉ Admin;
+ * OGS-421: cột "Hoạt động gần nhất" hiện cho mọi người mở được màn Người dùng).
+ */
 export type UserListRow = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SELECT }> & {
   /** Lần hoạt động cuối, ISO (người: heartbeat; agent: token / hồ sơ vai như Agent Hub); null = chưa bao giờ. */
   lastActiveAt?: string | null;
   /** Tài khoản agent (AGENT_WHERE) — hiện "Đang chạy / Tắt" thay cho Online. */
   isAgent?: boolean;
+  /** OGS-421: Bot / tài khoản hệ thống (agent, role SYSTEM, username hệ thống) — hiện ở mục "Tài khoản hệ thống", không ở Người dùng. */
+  isSystemAccount?: boolean;
   /** Quyền xem lương bật riêng (OGS-168) — CHỈ trả cho người cấp được (CEO, users.salary_grant). */
   salaryAccess?: boolean;
   /** Vai trò V6.3 (cột v63_role; null = Chưa gán) — chỉ có khi người gọi có users.view (OGS-219). OGS-329: = vai chính. */
@@ -447,17 +561,6 @@ export type UserListRow = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SEL
   /** OGS-329: mọi vai V6.3 đang giữ (vai chính đứng đầu; [] = Chưa gán) — chỉ có khi người gọi có users.view. */
   v63Roles?: string[];
 };
-
-/** Lần thấy agent gần nhất theo luật Agent Hub (actions/agent-hub.ts): token còn hạn gọi OS hoặc báo hồ sơ vai. */
-async function agentLastSeen(now: Date): Promise<Map<string, Date | null>> {
-  const liveToken = { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
-  const [bots, profiles] = await Promise.all([
-    db.user.findMany({ where: AGENT_WHERE, select: { id: true, agentTokens: { where: liveToken, select: { lastUsedAt: true } } } }),
-    db.agentRoleProfile.groupBy({ by: ["userId"], _max: { reportedAt: true } }),
-  ]);
-  const reported = new Map(profiles.map((p) => [p.userId, p._max.reportedAt]));
-  return new Map(bots.map((b) => [b.id, latestDate([...b.agentTokens.map((t) => t.lastUsedAt), reported.get(b.id)])]));
-}
 
 export async function getAllUsers(): Promise<UserListRow[]> {
   const session = await requireAuth();
@@ -482,8 +585,8 @@ export async function getAllUsers(): Promise<UserListRow[]> {
       contactEmail: null,
     }));
   }
-  // Lần hoạt động cuối: CHỈ Admin (OGS-147) — người chỉ có users.view không nhận trường này.
-  const agents = isSystemAdmin(session) ? await agentLastSeen(new Date()) : null;
+  // Lần hoạt động cuối (OGS-421: mọi người có users.view — cột "Hoạt động gần nhất"). Agent: lần dùng token / báo hồ sơ vai (không lấy token).
+  const agents = await agentLastSeen(new Date());
   const showSalary = await can(session.user.id, "users.salary_grant");
   return rows.map(({ lastSeen, employee, salaryAccess, v63Roles, ...u }) => {
     const row: UserListRow = {
@@ -492,10 +595,10 @@ export async function getAllUsers(): Promise<UserListRow[]> {
       contactEmail: contactEmailOf(u.contactEmail, employee?.workEmail),
       ...(showSalary ? { salaryAccess } : {}),
     };
-    if (!agents) return row;
     const isAgent = agents.has(u.id);
     const at = isAgent ? agents.get(u.id) : lastSeen;
-    return { ...row, isAgent, lastActiveAt: at?.toISOString() ?? null };
+    const isSystemAccount = isAgent || u.role === "SYSTEM" || isSystemUsername(u.username);
+    return { ...row, isAgent, isSystemAccount, lastActiveAt: at?.toISOString() ?? null };
   });
 }
 

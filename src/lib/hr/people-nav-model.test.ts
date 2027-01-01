@@ -106,8 +106,9 @@ test("OGS-416 AC1: 8 tab đúng thứ tự; mục con / nút phụ đúng chỗ"
   assert.equal(accounts?.href, HR_HREF.accounts);
   assert.deepEqual(
     accounts?.subs.map((s) => s.key),
-    ["accounts", "roles", "reassign"],
+    ["accounts", "system", "roles", "reassign"],
   );
+  assert.equal(accounts?.subs.find((s) => s.key === "system")?.href, "/hr/accounts/system");
 });
 
 test("OGS-416 AC3: không có hr.salary → tab Lương vẫn hiện nhưng khoá (không tô sáng); không hr.manage → không có nút Danh mục", () => {
@@ -163,6 +164,10 @@ test("OGS-416 AC2: link cũ /hr/… tô sáng đúng tab", () => {
   const accounts = tabs.find((t) => t.key === "accounts");
   assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/reassign"), "reassign");
   assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/roles"), "roles");
+  // OGS-421: /hr/accounts/system nằm dưới /hr/accounts — mục dài nhất thắng.
+  assert.equal(activeHrTab(tabs, "/hr/accounts/system"), "accounts");
+  assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/accounts/system"), "system");
+  assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/accounts"), "accounts");
 });
 
 test("OGS-416 AC4: tab 7 chỉ có Báo cáo · Duyệt OT · Cài đặt chấm công — không có Chấm công của tôi / OT của tôi", () => {

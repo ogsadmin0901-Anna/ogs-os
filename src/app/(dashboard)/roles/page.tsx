@@ -5,11 +5,16 @@ import { RolesManager } from "@/components/roles/roles-manager";
 import { requireAuth } from "@/lib/require-auth";
 import { loadRolesPageData } from "@/lib/rbac/roles-page-data";
 import { getTranslations } from "next-intl/server";
+import { canViewHrDirectory } from "@/lib/hr/access";
+import { HR_HREF } from "@/lib/hr/people-nav-model";
 
 // Lối vào cũ ở menu người dùng — cùng dữ liệu / quyền với tab Phân quyền ở 06 Nhân sự (/hr/roles, OGS-87).
+// OGS-421: chuyển về People → Tài khoản & quyền → Quyền theo vai trò (/hr/roles); người không vào được khu People vẫn mở màn cũ ở đây.
 export default async function RolesPage() {
   const t = await getTranslations("app.dashboard.roles.page");
-  const data = await loadRolesPageData(await requireAuth());
+  const session = await requireAuth();
+  if (await canViewHrDirectory(session.user.id)) redirect(HR_HREF.roles);
+  const data = await loadRolesPageData(session);
   if (!data) redirect("/calendar");
 
   return (

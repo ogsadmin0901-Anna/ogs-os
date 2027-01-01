@@ -193,6 +193,12 @@
         "trangNayGapSuCo": "Trang này gặp sự cố khi tải dữ liệu. Kiểm tra mạng rồi bấm Thử lại — nếu vẫn lỗi, hãy báo cho quản trị viên."
       },
       "hr": {
+        "systemAccounts": {
+          "page": {
+            "title": "Tài khoản hệ thống",
+            "subtitle": "Bot và tài khoản dịch vụ: người phụ trách, mục đích, phạm vi, trạng thái."
+          }
+        },
         "catalog": {
           "page": {
             "nhanSu": "Nhân sự",
@@ -636,6 +642,66 @@
     }
   },
   "components": {
+    "audit": {
+      "history": {
+        "title": "Lịch sử thay đổi",
+        "refresh": "Làm mới",
+        "loading": "Đang tải…",
+        "loadFailed": "Không tải được lịch sử thay đổi",
+        "empty": "Chưa có thay đổi nào",
+        "emptyValue": "(trống)",
+        "on": "Bật",
+        "off": "Tắt",
+        "system": "Hệ thống",
+        "byAt": "{actor} · {at}",
+        "action": {
+          "user_v63_role_set": "Đổi vai trò",
+          "user_team_set": "Đổi nhóm",
+          "user_permission_grant": "Cấp quyền riêng",
+          "user_permission_revoke": "Thu quyền riêng",
+          "team_create": "Tạo nhóm",
+          "team_archive": "Lưu trữ nhóm",
+          "user_create": "Tạo tài khoản",
+          "user_delete": "Xoá tài khoản",
+          "user_lock": "Khoá tài khoản",
+          "user_unlock": "Mở khoá tài khoản",
+          "user_role_set": "Đổi loại tài khoản",
+          "user_login_set": "Đổi thông tin đăng nhập",
+          "user_password_reset": "Đặt lại mật khẩu",
+          "user_salary_access_set": "Quyền xem lương riêng",
+          "user_roles_set": "Gán vai trò",
+          "user_update": "Sửa tài khoản",
+          "role_create": "Tạo vai trò",
+          "role_update": "Sửa thông tin vai trò",
+          "role_delete": "Xoá vai trò",
+          "role_permission_grant": "Bật quyền cho vai trò",
+          "role_permission_revoke": "Tắt quyền của vai trò",
+          "access_denied": "Bị từ chối — không có quyền"
+        },
+        "field": {
+          "v63Role": "Vai chính",
+          "v63Roles": "Vai trò",
+          "teamId": "Nhóm",
+          "permission": "Quyền",
+          "username": "Tên đăng nhập",
+          "role": "Loại tài khoản",
+          "accountStatus": "Trạng thái",
+          "queuedTasks": "Việc vào hàng chờ phân công lại",
+          "credentialChanged": "Đổi mật khẩu",
+          "mustChangeOnLogin": "Phải đổi mật khẩu khi đăng nhập",
+          "salaryAccess": "Xem lương riêng",
+          "roles": "Vai trò được gán",
+          "roleKey": "Mã vai trò",
+          "name": "Tên",
+          "description": "Mô tả",
+          "color": "Màu",
+          "granted": "Đang bật",
+          "attempted": "Định làm",
+          "reason": "Lý do",
+          "managerId": "Quản lý"
+        }
+      }
+    },
     "agentQuestionCard": {
       "daGuiTraLoiAI": "Đã gửi trả lời — AI sẽ làm tiếp",
       "khongGuiDuocCauTra": "Không gửi được câu trả lời",
@@ -755,6 +821,7 @@
       }
     },
     "breadcrumb": {
+      "taiKhoanHeThong": "Tài khoản hệ thống",
       "stageKhachHang": "Giai đoạn khách hàng",
       "nhomKhachHang": "Nhóm khách hàng",
       "nguonLead": "Nguồn khách",
@@ -6564,8 +6631,9 @@
           "files": "Working File"
         },
         "sub": {
-          "accounts": "Tài khoản",
-          "roles": "Phân quyền theo vai trò",
+          "system": "Tài khoản hệ thống",
+          "accounts": "Người dùng",
+          "roles": "Quyền theo vai trò",
           "reassign": "Hàng chờ phân công lại",
           "catalog": "Danh mục"
         }
@@ -13373,6 +13441,44 @@
       }
     },
     "users": {
+      "systemAccounts": {
+        "hint": "Bot và tài khoản dịch vụ — không phải nhân viên. Bot quản lý ở Agent AI. Không hiện mã truy cập hay khoá bí mật.",
+        "colName": "Tài khoản",
+        "colOwner": "Người phụ trách",
+        "colPurpose": "Mục đích",
+        "colScope": "Phạm vi",
+        "colStatus": "Trạng thái",
+        "colRole": "Vai",
+        "colLastRun": "Lần chạy gần nhất",
+        "colActions": "Thao tác",
+        "empty": "Chưa có tài khoản hệ thống nào",
+        "noData": "Chưa có dữ liệu",
+        "ownerAdminOs": "Quản trị Ogs OS",
+        "kindBot": "Bot",
+        "kindService": "Tài khoản dịch vụ",
+        "bot": {
+          "po": {
+            "purpose": "Viết và chốt đặc tả từng việc, trả lời câu hỏi của Agent Dev / Agent Tester",
+            "scope": "Đọc / sửa mô tả, bình luận và trạng thái việc trong các không gian được giao"
+          },
+          "dev": {
+            "purpose": "Viết mã theo đặc tả và mở PR",
+            "scope": "Đọc việc được giao, bình luận, đẩy nhánh ai/<mã việc> và mở PR ở kho mã gắn với việc"
+          },
+          "review": {
+            "purpose": "Đọc PR, kiểm mã đúng đặc tả và quy ước",
+            "scope": "Đọc việc và PR, bình luận kết quả duyệt mã"
+          },
+          "uiux": {
+            "purpose": "Kiểm giao diện theo đặc tả, chụp ảnh máy tính và điện thoại",
+            "scope": "Đọc việc, mở bản xem trước, bình luận góp ý giao diện"
+          },
+          "tester": {
+            "purpose": "Chạy thử tính năng theo tiêu chí nghiệm thu",
+            "scope": "Đọc việc, dùng tài khoản thử trên bản thử nghiệm, bình luận kết quả kiểm thử"
+          }
+        }
+      },
       "userCard": {
         "userCardPopover": {
           "taiKhoanDaKhoa": "Tài khoản đã khoá",
@@ -13406,6 +13512,12 @@
         }
       },
       "userManagement": {
+        "detailHistory": "Chi tiết & lịch sử",
+        "detailTitle": "Tài khoản: {name}",
+        "detailEmail": "Email",
+        "noData": "Chưa có dữ liệu",
+        "lastActivity": "Hoạt động gần nhất",
+        "close": "Đóng",
         "searchPlaceholder": "Tìm theo tên hoặc tên đăng nhập…",
         "allRoles": "Tất cả loại tài khoản",
         "addUser": "Thêm người dùng",
@@ -13470,13 +13582,13 @@
         "resetPassword": "Đặt lại mật khẩu"
       },
       "userActivity": {
-        "column": "Hoạt động",
+        "column": "Hoạt động gần nhất",
         "sortNone": "Bấm để sắp xếp theo lần hoạt động cuối",
         "sortDesc": "Đang xếp mới nhất trước",
         "sortAsc": "Đang xếp cũ nhất trước",
         "online": "Trực tuyến",
         "offlineAgo": "Ngoại tuyến · {when}",
-        "never": "Chưa đăng nhập",
+        "never": "Chưa có dữ liệu",
         "running": "Đang chạy",
         "stopped": "Tắt",
         "lastSeen": "Lần cuối: {when}",
@@ -13751,6 +13863,28 @@
       }
     },
     "roles": {
+      "actionMatrix": {
+        "title": "Quyền theo phân hệ · Xem / Tạo / Sửa / Duyệt / Xuất",
+        "hintRole": "Quyền của vai trò đang chọn, gom theo phân hệ. Chỉ xem — sửa ở ma trận chi tiết bên dưới.",
+        "hintUser": "Quyền gộp của mọi vai người này đang giữ (chưa tính quyền cấp riêng).",
+        "viewBy": "Xem theo",
+        "groupRoles": "Vai trò",
+        "groupUsers": "Người dùng",
+        "colModule": "Phân hệ",
+        "action": {
+          "view": "Xem",
+          "create": "Tạo",
+          "edit": "Sửa",
+          "approve": "Duyệt",
+          "export": "Xuất",
+          "other": "Khác"
+        },
+        "full": "Có",
+        "partial": "Có {n}/{total}",
+        "none": "Không",
+        "na": "Phân hệ không có quyền loại này",
+        "legend": "✓ có đủ · n/m có một phần · ✗ không có · — phân hệ không có quyền loại này. Di chuột vào ô để xem từng quyền."
+      },
       "globalMatrixConfig": {
         "chinhPhanQuyen": "Chỉnh phân quyền",
         "cuaMinhGoalMinhLa": "“Của mình” = mục tiêu mình là PIC hoặc người tạo · “Tất cả” = cả mục tiêu của người khác · Quản trị viên luôn có mọi quyền, trừ quyền lương (chỉ vai trò HR / CEO hoặc vai trò được đánh dấu).",
@@ -17949,6 +18083,8 @@
     }
   },
   "serverErrors": {
+    "khongXoaDuocConChamCongOt": "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
+    "khongTuThemQuyenVaiTroMinh": "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",
     "choNghiViecChiThuViecDangLam": "Chỉ cho nghỉ việc nhân viên đang Thử việc hoặc Đang làm",
     "nhapNgayNghiViec": "Nhập ngày nghỉ việc",
     "ngayNghiViecKhongHopLe": "Ngày nghỉ việc không hợp lệ",

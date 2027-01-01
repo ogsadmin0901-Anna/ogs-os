@@ -21,6 +21,9 @@ import { CEO_ONLY_GRANT, CEO_ONLY_PERMISSIONS, keepCeoOnlyPermission, roleDelete
 import { PERMISSION_LABELS_NS } from "@/components/permissions/permission-labels";
 import { GLOBAL_MATRIX_LEGEND, GLOBAL_MODULE_ICONS, GLOBAL_SUMMARY_HIGHLIGHTS, globalMatrixGroups, globalMatrixRules, menuCountPhrase } from "./global-matrix-config";
 import { RoleCreateDialog } from "./role-create-dialog";
+import { ActionMatrix } from "./action-matrix";
+import { AuditHistory } from "@/components/audit/audit-history";
+import { getRoleAuditHistory } from "@/actions/audit-history";
 import { RoleDetailPanel } from "./role-detail-panel";
 import { UserRoleAssignment, type AssignableUser } from "./user-role-assignment";
 import { useTranslations } from "next-intl";
@@ -79,9 +82,12 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
   // Bản đã lưu = props, cộng phần vừa lưu thành công (chờ router.refresh trả props mới).
   const [overrides, setOverrides] = useState<Readonly<Record<string, string[]>>>({});
   const [prevRoles, setPrevRoles] = useState(roles);
+  // Dữ liệu mới từ máy chủ (sau khi lưu) → tải lại khối Lịch sử thay đổi.
+  const [historyVersion, setHistoryVersion] = useState(0);
   if (prevRoles !== roles) {
     setPrevRoles(roles);
     setOverrides({});
+    setHistoryVersion((v) => v + 1);
   }
   const draftRoles = useMemo(() => roles.map((r) => ({ key: r.id, permissions: overrides[r.id] ?? r.permKeys })), [roles, overrides]);
   const { drafts, setDrafts, dirtyKeys, dirtySet, changeCount, current, saved, setRole: setRoleDraft } = useRoleDrafts(draftRoles, groups);
@@ -206,6 +212,9 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
 
   return (
     <div className="space-y-5">
+      {/* OGS-421: bảng 5 cột Xem / Tạo / Sửa / Duyệt / Xuất — cùng nguồn quyền, chỉ xem; sửa ở ma trận chi tiết bên dưới. */}
+      <ActionMatrix roles={roles} permissions={permissions} users={canViewUsers ? users : []} />
+
       <section aria-labelledby="global-matrix-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -267,6 +276,9 @@ export function RolesManager({ roles, permissions, users, canManage, canViewUser
           isCeo={isCeo}
         />
       )}
+
+      {/* OGS-421: Lịch sử thay đổi của mục Quyền theo vai trò (sửa ô ma trận, gán vai, tạo / sửa / xoá vai trò) — máy chủ kiểm roles.view. */}
+      <AuditHistory key={historyVersion} load={getRoleAuditHistory} showTarget />
 
       {creating && (
         <RoleCreateDialog

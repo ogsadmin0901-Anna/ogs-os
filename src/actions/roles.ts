@@ -14,6 +14,9 @@ import { ENUM_ROLE_TO_KEY, PERMISSIONS } from "@/lib/rbac/catalog";
 import {
   ADMIN_ONLY_ROLE_INFO,
   ADMIN_ROLE_LOCKED,
+  ADMIN_ROLE_ONLY,
+  SELF_ASSIGN_DENIED,
+  selfPermissionBlock,
   CEO_ONLY_PERMISSION,
   CEO_ONLY_PERMISSIONS,
   CEO_ROLE_KEYS,
@@ -25,6 +28,9 @@ import {
   roleInfoChanges,
 } from "@/lib/rbac/role-admin-model";
 import { isV63RoleKey } from "@/lib/rbac/v63-model";
+import { writeAuditLog } from "@/lib/audit/audit-log";
+import { AUDIT_ACTIONS } from "@/lib/audit/audit-model";
+import { withDeniedAudit } from "@/lib/audit/denied-guard";
 
 /** OGS-168 (Anna 19/12): "CEO" = người giữ quyền cấp lương (quyền "chỉ gán" — Admin không tự có). */
 const isCeoActor = (userId: string) => can(userId, CEO_ONLY_PERMISSION);
@@ -42,8 +48,6 @@ const ROLE_GUARD_SELECT = {
     select: { permission: { select: { key: true } } },
   },
 } satisfies Prisma.RoleSelect;
-const ADMIN_ROLE_ONLY = "Chỉ Admin mới được gán hoặc gỡ role Admin, hay đổi role của tài khoản Admin";
-const SELF_ASSIGN_DENIED = "Không tự đổi role của chính mình — nhờ Admin hoặc người quản lý role khác";
 
 /** Chuỗi tự do từ client: phải là string, cắt khoảng trắng, giới hạn độ dài (cột DB). */
 function cleanText(value: unknown, label: string, max: number): string {
@@ -104,19 +108,25 @@ export async function getUsersWithRoles() {
 }
 
 export async function createRole(data: { key: string; name: string; description?: string }) {
-  await requirePermission("roles.manage");
-  const key = cleanText(data?.key, "Key", 50).toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
-  if (!key) throw new ActionError("Key không hợp lệ");
-  const name = cleanText(data.name, "Tên", 100);
-  if (!name) throw new ActionError("Tên không được trống");
-  const description = data.description === undefined ? null : cleanText(data.description, "Mô tả", 500) || null;
-  const existing = await db.role.findUnique({ where: { key }, select: { id: true } });
-  if (existing) throw new ActionError(`Role key "${key}" đã tồn tại`);
-  // Role tạo mới luôn isAdmin=false (chỉ system role "admin" có bypass).
-  const role = await db.role.create({ data: { key, name, description } });
-  revalidatePath("/roles");
-  revalidatePath("/hr/roles");
-  return role;
+  const session = await requirePermission("roles.manage");
+  return withDeniedAudit(session, { entityType: "role", entityId: null, attempted: AUDIT_ACTIONS.roleCreate }, async () => {
+    const key = cleanText(data?.key, "Key", 50).toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!key) throw new ActionError("Key không hợp lệ");
+    const name = cleanText(data.name, "Tên", 100);
+    if (!name) throw new ActionError("Tên không được trống");
+    const description = data.description === undefined ? null : cleanText(data.description, "Mô tả", 500) || null;
+    const existing = await db.role.findUnique({ where: { key }, select: { id: true } });
+    if (existing) throw new ActionError(`Role key "${key}" đã tồn tại`);
+    // Role tạo mới luôn isAdmin=false (chỉ system role "admin" có bypass).
+    const role = await db.$transaction(async (tx) => {
+      const created = await tx.role.create({ data: { key, name, description } });
+      await writeAuditLog(tx, { actorId: session.user.id, action: AUDIT_ACTIONS.roleCreate, entityType: "role", entityId: created.id, after: { roleKey: key, name } });
+      return created;
+    });
+    revalidatePath("/roles");
+    revalidatePath("/hr/roles");
+    return role;
+  });
 }
 
 /**
@@ -165,6 +175,14 @@ export async function updateRole(id: string, data: { name?: string; description?
         changedById: session.user.id,
       })),
     });
+    await writeAuditLog(tx, {
+      actorId: session.user.id,
+      action: AUDIT_ACTIONS.roleUpdate,
+      entityType: "role",
+      entityId: role.id,
+      before: { roleKey: role.key, ...Object.fromEntries(changes.map((c) => [c.field, c.oldValue])) },
+      after: { roleKey: role.key, ...Object.fromEntries(changes.map((c) => [c.field, c.newValue])) },
+    });
   });
   revalidatePath("/roles");
   revalidatePath("/hr/roles");
@@ -189,6 +207,13 @@ export async function deleteRole(id: string) {
       data: { roleId: role.id, roleKey: role.key, roleName: role.name, field: "delete", oldValue: role.name, newValue: null, changedById: session.user.id },
     });
     await tx.role.delete({ where: { id: role.id } });
+    await writeAuditLog(tx, {
+      actorId: session.user.id,
+      action: AUDIT_ACTIONS.roleDelete,
+      entityType: "role",
+      entityId: role.id,
+      before: { roleKey: role.key, name: role.name },
+    });
   });
   revalidatePath("/roles");
   revalidatePath("/hr/roles");
@@ -197,31 +222,55 @@ export async function deleteRole(id: string) {
 /**
  * Bật/tắt 1 quyền cho 1 role. Admin role (isAdmin) full access → không cho chỉnh. OGS-168 (Anna 19/12): ô xem lương (hr.salary)
  * và cấp lương (users.salary_grant) chỉ CEO bật / tắt được — Admin / người có roles.manage bị từ chối (CEO_ONLY_GRANT), kể cả với
- * vai trò của chính người sửa.
+ * vai trò của chính người sửa. OGS-421: người có roles.manage mà không phải Admin / CEO không tự bật quyền cho vai trò mình đang giữ
+ * (chống tự nâng quyền; gỡ bớt vẫn được); mỗi ô đổi thật ghi 1 dòng nhật ký (role_permission.grant / role_permission.revoke).
  */
 export async function setRolePermission(roleId: string, permKey: string, granted: boolean) {
   const session = await requirePermission("roles.manage");
-  const role = await db.role.findUnique({ where: { id: assertId(roleId, "Mã role") }, select: { id: true, isAdmin: true } });
-  if (!role) throw new ActionError("Role không tồn tại");
-  if (role.isAdmin) throw new ActionError("Admin role luôn full access — không chỉnh được");
-  if (typeof granted !== "boolean") throw new ActionError("Giá trị cấp quyền không hợp lệ");
-  const key = cleanText(permKey, "Permission", 100);
-  // Chỉ quyền toàn app trong catalog (quyền trong space — kể cả Bán hàng — cấp ở vai trò của từng space).
-  if (!CATALOG_KEYS.has(key)) throw new ActionError("Permission không tồn tại");
-  const ceoBlocked = CEO_ONLY_PERMISSIONS.includes(key) ? ceoOnlyPermissionBlock(await isCeoActor(session.user.id), key) : null;
-  if (ceoBlocked) throw new ActionError(ceoBlocked);
-  const perm = await db.permission.findUnique({ where: { key }, select: { id: true } });
-  if (!perm) throw new ActionError("Permission không tồn tại");
-  if (granted) {
-    await db.rolePermission.upsert({
-      where: { roleId_permissionId: { roleId: role.id, permissionId: perm.id } },
-      create: { roleId: role.id, permissionId: perm.id },
-      update: {},
+  return withDeniedAudit(session, { entityType: "role", entityId: roleId, attempted: granted ? AUDIT_ACTIONS.rolePermissionGrant : AUDIT_ACTIONS.rolePermissionRevoke, detail: { permission: permKey } }, async () => {
+    const role = await db.role.findUnique({ where: { id: assertId(roleId, "Mã role") }, select: { id: true, key: true, isAdmin: true } });
+    if (!role) throw new ActionError("Role không tồn tại");
+    if (role.isAdmin) throw new ActionError("Admin role luôn full access — không chỉnh được");
+    if (typeof granted !== "boolean") throw new ActionError("Giá trị cấp quyền không hợp lệ");
+    const key = cleanText(permKey, "Permission", 100);
+    // Chỉ quyền toàn app trong catalog (quyền trong space — kể cả Bán hàng — cấp ở vai trò của từng space).
+    if (!CATALOG_KEYS.has(key)) throw new ActionError("Permission không tồn tại");
+    const ceoBlocked = CEO_ONLY_PERMISSIONS.includes(key) ? ceoOnlyPermissionBlock(await isCeoActor(session.user.id), key) : null;
+    if (ceoBlocked) throw new ActionError(ceoBlocked);
+    if (granted) {
+      const [actorIsAdmin, actorIsCeo, holds] = await Promise.all([
+        isAdminUser(session.user.id),
+        isCeoActor(session.user.id),
+        db.userRoleAssignment.count({ where: { userId: session.user.id, roleId: role.id } }),
+      ]);
+      const selfBlocked = selfPermissionBlock({ granted, actorHoldsRole: holds > 0, actorIsAdmin, actorIsCeo });
+      if (selfBlocked) throw new ActionError(selfBlocked);
+    }
+    const perm = await db.permission.findUnique({ where: { key }, select: { id: true } });
+    if (!perm) throw new ActionError("Permission không tồn tại");
+    await db.$transaction(async (tx) => {
+      const had = (await tx.rolePermission.count({ where: { roleId: role.id, permissionId: perm.id } })) > 0;
+      if (had === granted) return;
+      if (granted) {
+        await tx.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: role.id, permissionId: perm.id } },
+          create: { roleId: role.id, permissionId: perm.id },
+          update: {},
+        });
+      } else {
+        await tx.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: perm.id } });
+      }
+      await writeAuditLog(tx, {
+        actorId: session.user.id,
+        action: granted ? AUDIT_ACTIONS.rolePermissionGrant : AUDIT_ACTIONS.rolePermissionRevoke,
+        entityType: "role",
+        entityId: role.id,
+        before: { roleKey: role.key, permission: key, granted: had },
+        after: { roleKey: role.key, permission: key, granted },
+      });
     });
-  } else {
-    await db.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: perm.id } });
-  }
-  revalidatePath("/roles");
+    revalidatePath("/roles");
+  });
 }
 
 /**
@@ -234,62 +283,79 @@ const V63_ROLE_VIA_COLUMN = "Vai trò CEO, Quản lý kinh doanh, Nhân viên ki
 
 export async function assignUserRoles(userId: string, roleIds: string[]) {
   const session = await requirePermission("roles.manage");
-  const targetId = assertId(userId, "Mã user");
-  const wanted = assertIdArray(roleIds, MAX_ROLES_PER_USER, "Danh sách role");
-  const actorIsAdmin = isSystemAdmin(session);
-  if (targetId === session.user.id && !actorIsAdmin) throw new ActionError(SELF_ASSIGN_DENIED);
-  const target = await db.user.findUnique({
-    where: { id: targetId },
-    select: {
-      id: true,
-      role: true,
-      accountStatus: true,
-      roleAssignments: { select: { roleId: true, role: { select: ROLE_GUARD_SELECT } } },
-    },
-  });
-  if (!target) throw new ActionError("User không tồn tại");
-
-  const targetIsAdmin = target.role === "ADMIN" || target.roleAssignments.some((a) => a.role.isAdmin);
-  if (targetIsAdmin && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
-
-  const have = new Set(target.roleAssignments.map((a) => a.roleId));
-  const want = new Set(wanted);
-  const toAdd = wanted.filter((r) => !have.has(r));
-  const toRemove = target.roleAssignments.filter((a) => !want.has(a.roleId));
-  const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, ...ROLE_GUARD_SELECT } }) : [];
-  if (added.length !== toAdd.length) throw new ActionError("Role không tồn tại");
-  // OGS-166: 5 vai trò v63_* đi theo cột "Vai trò V6.3" của người dùng (setV63Role — đồng bộ + ghi audit_log), không gán / gỡ tay ở đây.
-  if (added.some((r) => isV63RoleKey(r.key)) || toRemove.some((a) => isV63RoleKey(a.role.key))) throw new ActionError(V63_ROLE_VIA_COLUMN);
-  const touchesAdminRole = added.some((r) => r.isAdmin) || toRemove.some((a) => a.role.isAdmin);
-  if (touchesAdminRole && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
-  const changed = [...added, ...toRemove.map((a) => a.role)].map((r) => ({ key: r.key, permKeys: r.rolePermissions.map((rp) => rp.permission.key) }));
-  if (changed.length) {
-    const ceoBlocked = ceoOnlyAssignBlock(await isCeoActor(session.user.id), changed);
-    if (ceoBlocked) throw new ActionError(ceoBlocked);
-  }
-  // OGS-168: không hạ vai trò CEO của CEO đang hoạt động cuối cùng.
-  if (target.accountStatus !== "LOCKED" && toRemove.some((a) => isCeoRoleKey(a.role.key))) {
-    const keepsCeo = target.roleAssignments.some((a) => isCeoRoleKey(a.role.key) && want.has(a.roleId));
-    const otherCeos = keepsCeo
-      ? 1
-      : await db.user.count({
-          where: { id: { not: target.id }, accountStatus: { not: "LOCKED" }, roleAssignments: { some: { role: { key: { in: [...CEO_ROLE_KEYS] } } } } },
-        });
-    if (otherCeos === 0) throw new ActionError(ACCOUNT_MSG.lastCeoRole);
-  }
-
-  if (added.length) {
-    await db.userRoleAssignment.createMany({
-      data: added.map((r) => ({ userId: target.id, roleId: r.id, assignedById: session.user.id })),
-      skipDuplicates: true,
+  return withDeniedAudit(session, { entityType: "user", entityId: userId, attempted: AUDIT_ACTIONS.userRolesSet }, async () => {
+    const targetId = assertId(userId, "Mã user");
+    const wanted = assertIdArray(roleIds, MAX_ROLES_PER_USER, "Danh sách role");
+    const actorIsAdmin = isSystemAdmin(session);
+    if (targetId === session.user.id && !actorIsAdmin) throw new ActionError(SELF_ASSIGN_DENIED);
+    const target = await db.user.findUnique({
+      where: { id: targetId },
+      select: {
+        id: true,
+        role: true,
+        accountStatus: true,
+        roleAssignments: { select: { roleId: true, role: { select: ROLE_GUARD_SELECT } } },
+      },
     });
-  }
-  if (toRemove.length) {
-    await db.userRoleAssignment.deleteMany({ where: { userId: target.id, roleId: { in: toRemove.map((a) => a.roleId) } } });
-  }
-  await syncEnumRoleFromAssignments(target.id, target.role);
-  revalidatePath("/roles");
-  revalidatePath("/users");
+    if (!target) throw new ActionError("User không tồn tại");
+
+    const targetIsAdmin = target.role === "ADMIN" || target.roleAssignments.some((a) => a.role.isAdmin);
+    if (targetIsAdmin && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
+
+    const have = new Set(target.roleAssignments.map((a) => a.roleId));
+    const want = new Set(wanted);
+    const toAdd = wanted.filter((r) => !have.has(r));
+    const toRemove = target.roleAssignments.filter((a) => !want.has(a.roleId));
+    const added = toAdd.length ? await db.role.findMany({ where: { id: { in: toAdd } }, select: { id: true, ...ROLE_GUARD_SELECT } }) : [];
+    if (added.length !== toAdd.length) throw new ActionError("Role không tồn tại");
+    // OGS-166: 5 vai trò v63_* đi theo cột "Vai trò V6.3" của người dùng (setV63Role — đồng bộ + ghi audit_log), không gán / gỡ tay ở đây.
+    if (added.some((r) => isV63RoleKey(r.key)) || toRemove.some((a) => isV63RoleKey(a.role.key))) throw new ActionError(V63_ROLE_VIA_COLUMN);
+    const touchesAdminRole = added.some((r) => r.isAdmin) || toRemove.some((a) => a.role.isAdmin);
+    if (touchesAdminRole && !actorIsAdmin) throw new ActionError(ADMIN_ROLE_ONLY);
+    const changed = [...added, ...toRemove.map((a) => a.role)].map((r) => ({ key: r.key, permKeys: r.rolePermissions.map((rp) => rp.permission.key) }));
+    if (changed.length) {
+      const ceoBlocked = ceoOnlyAssignBlock(await isCeoActor(session.user.id), changed);
+      if (ceoBlocked) throw new ActionError(ceoBlocked);
+    }
+    // OGS-168: không hạ vai trò CEO của CEO đang hoạt động cuối cùng.
+    if (target.accountStatus !== "LOCKED" && toRemove.some((a) => isCeoRoleKey(a.role.key))) {
+      const keepsCeo = target.roleAssignments.some((a) => isCeoRoleKey(a.role.key) && want.has(a.roleId));
+      const otherCeos = keepsCeo
+        ? 1
+        : await db.user.count({
+            where: { id: { not: target.id }, accountStatus: { not: "LOCKED" }, roleAssignments: { some: { role: { key: { in: [...CEO_ROLE_KEYS] } } } } },
+          });
+      if (otherCeos === 0) throw new ActionError(ACCOUNT_MSG.lastCeoRole);
+    }
+
+    if (added.length || toRemove.length) {
+      const beforeKeys = target.roleAssignments.map((a) => a.role.key);
+      const removedKeys = new Set(toRemove.map((a) => a.role.key));
+      const afterKeys = [...beforeKeys.filter((k) => !removedKeys.has(k)), ...added.map((r) => r.key)];
+      await db.$transaction(async (tx) => {
+        if (added.length) {
+          await tx.userRoleAssignment.createMany({
+            data: added.map((r) => ({ userId: target.id, roleId: r.id, assignedById: session.user.id })),
+            skipDuplicates: true,
+          });
+        }
+        if (toRemove.length) {
+          await tx.userRoleAssignment.deleteMany({ where: { userId: target.id, roleId: { in: toRemove.map((a) => a.roleId) } } });
+        }
+        await writeAuditLog(tx, {
+          actorId: session.user.id,
+          action: AUDIT_ACTIONS.userRolesSet,
+          entityType: "user",
+          entityId: target.id,
+          before: { roles: beforeKeys },
+          after: { roles: afterKeys },
+        });
+      });
+    }
+    await syncEnumRoleFromAssignments(target.id, target.role);
+    revalidatePath("/roles");
+    revalidatePath("/users");
+  });
 }
 
 /**
