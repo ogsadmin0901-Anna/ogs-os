@@ -1,7 +1,7 @@
 // OGS-396 — FIN Studio V4 · tab "Working File" của trang Tài chính (/finance?tab=files), bố cục như tab Working link của Client Studio V3
 // (OGS-359). THUẦN (máy chủ + trình duyệt + test: fin-working-file-model.test.ts). Lớp DB: working-file-server.ts (loadFinWorkingFiles);
 // ghi: src/actions/working-files.ts (dòng, giữ nguyên) + fin-working-files.ts (cột theo người); xuất CSV: /api/finance/working-files/export.
-// Trang Nhân sự (/hr/files) KHÔNG dùng file này — giữ bảng chung OGS-302.
+// OGS-424: trang Nhân sự (/hr/files) dùng lại các hàm bảng / lọc ở đây qua `layout` (PEOPLE_FILE_LAYOUT — people-working-file-model.ts).
 //  - Cột Type (spec mục 6): cột lựa chọn key "type" của khu Tài chính, id cố định FIN_TYPE_COLUMN_ID, 8 lựa chọn id cố định (trùng
 //    prisma/sql/2026-12-30-ogs396-fin-working-file-type.sql). Bắt buộc với link mới (isRequiredWorkingLinkColumn), form chọn sẵn Other. Link cũ:
 //    file SQL gán Type theo Nhóm (Thuế→Tax, Hợp đồng→Contract, Hóa đơn→Invoice, Ngân hàng→Bank, trống / khác→Other). Cột Nhóm giữ trong DB,
@@ -142,15 +142,32 @@ export const FIN_DEFAULT_COLUMN_IDS: readonly string[] = [
   "wfc_fin_created",
 ];
 
+/**
+ * OGS-424 — bố cục bảng kiểu FIN dùng chung cho khu khác (People /hr/files): cột mặc định đúng thứ tự + cột Source (id cố định của khu) +
+ * lựa chọn Internal. Mọi hàm nhận `layout` mặc định = FIN_FILE_LAYOUT (hành vi FIN giữ nguyên).
+ */
+export interface StudioFileLayout {
+  defaultColumnIds: readonly string[];
+  sourceColumnId: string;
+  internalOptionId: string;
+}
+
+export const FIN_FILE_LAYOUT: StudioFileLayout = {
+  defaultColumnIds: FIN_DEFAULT_COLUMN_IDS,
+  sourceColumnId: FIN_SOURCE_COLUMN_ID,
+  internalOptionId: FIN_INTERNAL_OPTION_ID,
+};
+
 /** Cột của bản FIN: mọi cột trừ Nhóm (giữ trong DB, không hiện) — đúng thứ tự cột của khu. */
 export const finColumns = (columns: readonly WorkingLinkColumn[]): WorkingLinkColumn[] => columns.filter((c) => c.key !== "group");
 
 /** Thứ tự hiện: 7 cột mặc định theo đúng thứ tự spec, sau đó các cột khác theo thứ tự của khu. */
-export function finOrderedColumns(columns: readonly WorkingLinkColumn[]): WorkingLinkColumn[] {
+export function finOrderedColumns(columns: readonly WorkingLinkColumn[], layout: StudioFileLayout = FIN_FILE_LAYOUT): WorkingLinkColumn[] {
   const list = finColumns(columns);
+  const ids = layout.defaultColumnIds;
   const rank = (c: WorkingLinkColumn) => {
-    const i = FIN_DEFAULT_COLUMN_IDS.indexOf(c.id);
-    return i < 0 ? FIN_DEFAULT_COLUMN_IDS.length : i;
+    const i = ids.indexOf(c.id);
+    return i < 0 ? ids.length : i;
   };
   return list.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
 }
@@ -166,9 +183,13 @@ export function parseFinColumnPref(raw: unknown): string[] | null {
 export const isFinAlwaysVisible = (c: Pick<WorkingLinkColumn, "key">): boolean => c.key === "name";
 
 /** Cột đang bật của 1 người: `pref` null = 7 cột mặc định; có lưu = đúng các cột đã bật (cột mới thêm sau không tự bật). Name luôn bật. */
-export function finVisibleColumns(columns: readonly WorkingLinkColumn[], pref: readonly string[] | null): WorkingLinkColumn[] {
-  const on = new Set(pref ?? FIN_DEFAULT_COLUMN_IDS);
-  return finOrderedColumns(columns).filter((c) => isFinAlwaysVisible(c) || on.has(c.id));
+export function finVisibleColumns(
+  columns: readonly WorkingLinkColumn[],
+  pref: readonly string[] | null,
+  layout: StudioFileLayout = FIN_FILE_LAYOUT,
+): WorkingLinkColumn[] {
+  const on = new Set(pref ?? layout.defaultColumnIds);
+  return finOrderedColumns(columns, layout).filter((c) => isFinAlwaysVisible(c) || on.has(c.id));
 }
 
 /** Lựa chọn cột gửi lên để lưu → id hợp lệ (thuộc bản FIN, bỏ trùng); id lạ → null (từ chối). */
@@ -187,8 +208,8 @@ export const finTypeColumnOf = (columns: readonly WorkingLinkColumn[]): WorkingL
 };
 
 /** Cột Source của khu Tài chính (cột chọn thường — key null): id cố định, CEO đổi tên thì vẫn nhận theo id. */
-export const finSourceColumnOf = (columns: readonly WorkingLinkColumn[]): WorkingLinkColumn | null =>
-  columns.find((c) => c.id === FIN_SOURCE_COLUMN_ID && c.type === "SELECT") ?? null;
+export const finSourceColumnOf = (columns: readonly WorkingLinkColumn[], layout: StudioFileLayout = FIN_FILE_LAYOUT): WorkingLinkColumn | null =>
+  columns.find((c) => c.id === layout.sourceColumnId && c.type === "SELECT") ?? null;
 
 const optionIds = (v: WorkingLinkCell | undefined): string[] => (Array.isArray(v) ? v : typeof v === "string" ? [v] : []);
 
@@ -201,12 +222,16 @@ export function finRowTypes(row: Pick<WorkingLinkRow, "cells">, columns: readonl
 }
 
 /** Source của dòng: Internal = lựa chọn Internal; External = lựa chọn khác; trống → null. */
-export function finRowSource(row: Pick<WorkingLinkRow, "cells">, columns: readonly WorkingLinkColumn[]): { kind: "internal" | "external"; name: string } | null {
-  const col = finSourceColumnOf(columns);
+export function finRowSource(
+  row: Pick<WorkingLinkRow, "cells">,
+  columns: readonly WorkingLinkColumn[],
+  layout: StudioFileLayout = FIN_FILE_LAYOUT,
+): { kind: "internal" | "external"; name: string } | null {
+  const col = finSourceColumnOf(columns, layout);
   if (!col) return null;
   const opt = col.options.find((o) => o.id === row.cells[col.id]);
   if (!opt) return null;
-  return { kind: opt.id === FIN_INTERNAL_OPTION_ID || opt.key === "internal" ? "internal" : "external", name: opt.name };
+  return { kind: opt.id === layout.internalOptionId || opt.key === "internal" ? "internal" : "external", name: opt.name };
 }
 
 /** Status của dòng (Active / Closed theo key lựa chọn); trống → null. */
@@ -267,13 +292,18 @@ export const isFinFileFiltered = (q: FinFileQuery): boolean =>
   q.q.trim() !== "" || q.brand !== FIN_FILE_ALL || q.type !== FIN_FILE_ALL || q.source !== FIN_FILE_ALL || q.status !== DEFAULT_FIN_FILE_QUERY.status;
 
 /** Dòng khớp ô tìm (tên link, tên Type — không dấu) + 4 ô lọc (Brand, Type, Source, Status). */
-export function matchesFinFileQuery(row: Pick<WorkingLinkRow, "name" | "cells">, query: FinFileQuery, columns: readonly WorkingLinkColumn[]): boolean {
+export function matchesFinFileQuery(
+  row: Pick<WorkingLinkRow, "name" | "cells">,
+  query: FinFileQuery,
+  columns: readonly WorkingLinkColumn[],
+  layout: StudioFileLayout = FIN_FILE_LAYOUT,
+): boolean {
   if (query.status !== FIN_FILE_ALL) {
     const statusCol = columnByKey(columns, "status");
     const opt = optionByKey(statusCol, query.status);
     if (!statusCol || !opt || row.cells[statusCol.id] !== opt.id) return false;
   }
-  if (query.source !== FIN_FILE_ALL && finRowSource(row, columns)?.kind !== query.source) return false;
+  if (query.source !== FIN_FILE_ALL && finRowSource(row, columns, layout)?.kind !== query.source) return false;
   if (query.brand !== FIN_FILE_ALL) {
     const brandId = finRowBrandId(row, columns);
     if (query.brand === FIN_BRAND_NONE ? brandId !== null : brandId !== query.brand) return false;
@@ -285,8 +315,12 @@ export function matchesFinFileQuery(row: Pick<WorkingLinkRow, "name" | "cells">,
   return [row.name, ...types.map((o) => o.name)].some((text) => foldSearch(text).includes(needle));
 }
 
-export const filterFinFiles = <T extends Pick<WorkingLinkRow, "name" | "cells">>(rows: readonly T[], query: FinFileQuery, columns: readonly WorkingLinkColumn[]): T[] =>
-  rows.filter((r) => matchesFinFileQuery(r, query, columns));
+export const filterFinFiles = <T extends Pick<WorkingLinkRow, "name" | "cells">>(
+  rows: readonly T[],
+  query: FinFileQuery,
+  columns: readonly WorkingLinkColumn[],
+  layout: StudioFileLayout = FIN_FILE_LAYOUT,
+): T[] => rows.filter((r) => matchesFinFileQuery(r, query, columns, layout));
 
 /** Ô lọc Type: mọi lựa chọn của cột Type (đúng thứ tự cột). */
 export const finTypeFilterOptions = (columns: readonly WorkingLinkColumn[]): WorkingLinkOption[] => finTypeColumnOf(columns)?.options ?? [];
