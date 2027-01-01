@@ -32,13 +32,19 @@ import { BankSheetExportButton, BankSheetImportButton } from "@/components/finan
 import { COMPANY_START_MONTH } from "@/lib/company-start";
 import { BTN_GHOST } from "@/components/finance/finance-ui";
 import { BANK_MATCH_VALUES, REVENUE_STATUS_VALUES, type BankMatchCode } from "@/lib/finance/revenue-tab-model";
+import { fullYearOf, isYearPeriod, yearBounds, yearPeriodOptions } from "@/lib/finance/finance-year-period";
 
-/** OGS-404: 2 ô riêng của tab Ngân hàng & Đối soát — Kỳ (1 tháng, ghi bằng From–To đầu / cuối tháng) + Tài khoản (?account=). */
+/**
+ * OGS-404: 2 ô riêng của tab Ngân hàng & Đối soát — Kỳ (1 tháng, ghi bằng From–To đầu / cuối tháng; OGS-434: hoặc "Cả năm YYYY", ghi From–To
+ * = 01/01 – 31/12) + Tài khoản (?account=).
+ */
 export interface BankFrameFilters {
-  /** Kỳ đang chọn "YYYY-MM". */
+  /** Kỳ đang chọn "YYYY-MM" hoặc năm "YYYY". */
   period: string;
-  /** Lựa chọn ô Kỳ (mới trước). */
+  /** Lựa chọn tháng của ô Kỳ (mới trước). */
   periods: readonly string[];
+  /** OGS-434: lựa chọn "Cả năm YYYY" (2026 → năm hiện tại, mới trước). */
+  years: readonly string[];
   /** null = Tất cả. */
   account: string | null;
   accounts: readonly string[];
@@ -180,9 +186,13 @@ export function FinanceFrame({
                   label={bankFilters.period === thisMonth ? tBank("filter.periodValue", { period: periodLabel(thisMonth) }) : tBank("filter.period")}
                   allValue={thisMonth}
                   value={bankFilters.period}
-                  onChange={(v) => go(v === thisMonth ? { from: null, to: null } : monthBounds(v))}
+                  onChange={(v) => go(isYearPeriod(v) ? yearBounds(v) : v === thisMonth ? { from: null, to: null } : monthBounds(v))}
                   fullWidth="belowLg"
-                  options={bankFilters.periods.map((m) => ({ value: m, label: periodLabel(m) }))}
+                  options={[
+                    // OGS-434: "Cả năm YYYY" đứng đầu, rồi các tháng.
+                    ...bankFilters.years.map((y) => ({ value: y, label: t("caNam", { year: y }) })),
+                    ...bankFilters.periods.map((m) => ({ value: m, label: periodLabel(m) })),
+                  ]}
                   aria-label={tBank("filter.period")}
                 />
                 <CustomSelect
@@ -297,6 +307,8 @@ export function FinanceFrame({
                     ...(lastMonth >= COMPANY_START_MONTH
                       ? [{ label: t("thangTruoc"), active: isRange(monthBounds(lastMonth)), onPick: () => go(monthBounds(lastMonth)) }]
                       : []),
+                    // OGS-434: "Cả năm YYYY" từ 2026 tới năm hiện tại (mới trước) — ghi From–To = 01/01 – 31/12.
+                    ...yearPeriodOptions(thisMonth).map((y) => ({ label: t("caNam", { year: y }), active: isRange(yearBounds(y)), onPick: () => go(yearBounds(y)) })),
                   ]}
                 />
               </div>
@@ -349,6 +361,7 @@ export function FinanceFrame({
 /**
  * OGS-401: ô "Kỳ báo cáo" của Tổng quan — chọn 1 tháng (01/2026 → tháng hiện tại, mới trước), ghi xuống From–To = đầu / cuối tháng (tháng
  * hiện tại → bỏ khỏi URL như mặc định). Link từ tab khác mang khoảng không trọn 1 tháng → thêm 1 lựa chọn "Từ … đến …" đang chọn.
+ * OGS-434: thêm "Cả năm YYYY" (2026 → năm hiện tại, đứng đầu) — ghi From–To = 01/01 – 31/12; đang xem trọn năm thì ô hiện "Cả năm 2026".
  */
 function PeriodMonthSelect({
   filters,
@@ -362,13 +375,16 @@ function PeriodMonthSelect({
   const t = useTranslations("components.finance.frame");
   const fromMonth = monthOfYmd(filters.from);
   const single = fromMonth === monthOfYmd(filters.to) && filters.from === monthBounds(fromMonth).from && filters.to === monthBounds(fromMonth).to;
+  const year = fullYearOf(filters.from, filters.to);
+  const years = yearPeriodOptions(thisMonth, year);
   const count = Math.max(1, (Number(thisMonth.slice(0, 4)) - Number(COMPANY_START_MONTH.slice(0, 4))) * 12 + Number(thisMonth.slice(5, 7)) - Number(COMPANY_START_MONTH.slice(5, 7)) + 1);
   const months = monthsEndingAt(thisMonth, count).reverse();
-  const value = single ? fromMonth : "range";
+  const value = year ?? (single ? fromMonth : "range");
   const label = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
   const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   const options = [
-    ...(single ? [] : [{ value: "range", label: t("tuNgayDenNgay", { from: dmy(filters.from), to: dmy(filters.to) }) }]),
+    ...(single || year ? [] : [{ value: "range", label: t("tuNgayDenNgay", { from: dmy(filters.from), to: dmy(filters.to) }) }]),
+    ...years.map((y) => ({ value: y, label: t("caNam", { year: y }) })),
     ...(single && !months.includes(fromMonth) ? [{ value: fromMonth, label: label(fromMonth) }] : []),
     ...months.map((m) => ({ value: m, label: label(m) })),
   ];
@@ -380,7 +396,7 @@ function PeriodMonthSelect({
       value={value}
       onChange={(v) => {
         if (v === "range") return;
-        onPick(v === thisMonth ? { from: null, to: null } : monthBounds(v));
+        onPick(isYearPeriod(v) ? yearBounds(v) : v === thisMonth ? { from: null, to: null } : monthBounds(v));
       }}
       fullWidth="belowLg"
       options={options}
