@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-435 — CEO xem / ngắt kết nối AI của người khác (lib/mcp/ai-connections-model.ts AI_CONNECTION_MSG).
+  chiCeoXemNgatKetNoiAi: "Chỉ CEO xem và ngắt được kết nối AI của người khác",
+  ketNoiKhongConHoatDong: "Kết nối không còn hoạt động",
+  ketNoiAiKhongHopLe: "Kết nối AI không hợp lệ",
   // OGS-421 — chặn xoá người còn chấm công / OT (ACCOUNT_MSG.deleteHasHistory), chống tự thêm quyền qua ma trận (SELF_PERMISSION_DENIED).
   khongXoaDuocConChamCongOt: "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
   khongTuThemQuyenVaiTroMinh: "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",

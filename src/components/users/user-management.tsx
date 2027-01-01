@@ -28,6 +28,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createUser, updateUser, deleteUser, lockUser, unlockUser, setSalaryAccess, type UserListRow } from "@/actions/users";
+import { disconnectUserAiConnection, listUserAiConnections } from "@/actions/mcp-oauth";
+import { AiConnectionChips, AiConnectionsBlock, useAiAppName } from "@/components/users/user-ai-connections";
+import {
+  AI_CONNECTION_MSG,
+  matchesAiConnectionFilter,
+  withoutAiConnection,
+  type AiConnectionFilter,
+  type AiConnectionView,
+  type AiConnectionsByUser,
+} from "@/lib/mcp/ai-connections-model";
 import { setUserV63Roles } from "@/actions/v63-access";
 import {
   V63_ROLE_CHOICES,
@@ -39,7 +49,7 @@ import {
   v63RolesToField,
 } from "@/lib/users/v63-role-field-model";
 import { STATUS_BADGE } from "@/lib/users/account-status-model";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import { UserContactCell, UserIdentityCell } from "@/components/users/user-cells";
 import { ActivityFilterBar, ActivitySortHeader, UserActivityCell } from "@/components/users/user-activity";
 import {
@@ -110,6 +120,7 @@ const STATUS_TONE = {
 } as const;
 
 type ConfirmState = { kind: "delete" | "lock"; user: User } | null;
+type AiDisconnectTarget = { user: User; connection: AiConnectionView } | null;
 
 const activityRow = (u: User): ActivityRow => ({ isAgent: !!u.isAgent, lastActiveAt: u.lastActiveAt ?? null });
 
@@ -117,12 +128,18 @@ export function UserManagement({
   users,
   currentUserId,
   permissions,
+  aiConnections = null,
   showActivity,
   serverNow,
 }: {
   users: User[];
   currentUserId: string;
   permissions: UserManagementPermissions;
+  /**
+   * OGS-435: kết nối AI đang nối của từng người (userId → danh sách) — máy chủ chỉ trả cho CEO V6.3; null = không phải CEO → ẩn cột chip,
+   * bộ lọc, câu chú thích và khối Kết nối AI. Nút Ngắt gọi action tự kiểm lại quyền.
+   */
+  aiConnections?: AiConnectionsByUser | null;
   /** Admin: cột Hoạt động + bộ lọc Online / Offline + sắp xếp (OGS-147). Dữ liệu lần hoạt động cuối chỉ server trả cho Admin. */
   showActivity: boolean;
   /** Giờ máy chủ lúc tải trang (ms) — mốc tính Online khi chưa có nhịp làm mới (khớp server / client khi hiển thị lần đầu). */
@@ -149,6 +166,19 @@ export function UserManagement({
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
   // OGS-421: khung chi tiết người dùng (thông tin + khối Lịch sử thay đổi).
   const [detailUser, setDetailUser] = useState<User | null>(null);
+  // OGS-435: kết nối AI (bản tại chỗ — ngắt xong bỏ dòng ngay; dữ liệu mới từ máy chủ thay bản tại chỗ).
+  const [aiSource, setAiSource] = useState(aiConnections);
+  const [aiMap, setAiMap] = useState(aiConnections);
+  if (aiSource !== aiConnections) {
+    setAiSource(aiConnections);
+    setAiMap(aiConnections);
+  }
+  const [aiFilter, setAiFilter] = useState<AiConnectionFilter>("all");
+  const [aiTarget, setAiTarget] = useState<AiDisconnectTarget>(null);
+  const [aiBusyId, setAiBusyId] = useState<string | null>(null);
+  // Đổi khoá → khối Lịch sử thay đổi tải lại (vừa ngắt kết nối thì thấy dòng mới).
+  const [auditVersion, setAuditVersion] = useState(0);
+  const aiAppName = useAiAppName();
   const dialogTitleId = useId();
   const v63LabelId = useId();
   const v63HintId = useId();
@@ -211,6 +241,7 @@ export function UserManagement({
   const matched = users.filter((u) => {
     if (search && !u.name.toLowerCase().includes(search.toLowerCase()) && !u.username.toLowerCase().includes(search.toLowerCase())) return false;
     if (roleFilter !== "all" && u.role !== roleFilter) return false;
+    if (aiMap && !matchesAiConnectionFilter(aiMap[u.id], aiFilter)) return false;
     return true;
   });
   // Số đếm theo các dòng đang khớp tìm kiếm / vai trò → bấm Online thì số dòng = số đếm.
@@ -290,6 +321,31 @@ export function UserManagement({
       toast.error(actionErrorMessage(err, t("genericError")));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function reloadAiConnections() {
+    try {
+      setAiMap(await listUserAiConnections());
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("aiLoadFailed")));
+    }
+  }
+
+  async function handleAiDisconnect(target: NonNullable<AiDisconnectTarget>) {
+    setAiTarget(null);
+    setAiBusyId(target.connection.id);
+    try {
+      await disconnectUserAiConnection(target.user.id, target.connection.id);
+      setAiMap((cur) => (cur ? withoutAiConnection(cur, target.user.id, target.connection.id) : cur));
+      toast.success(t("aiDisconnected", { app: aiAppName(target.connection.app), name: target.user.name }));
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("aiDisconnectFailed")));
+      // Đã bị ngắt / hết hạn trước đó → tải lại danh sách cho đúng.
+      if (actionErrorSource(err) === AI_CONNECTION_MSG.notActive) await reloadAiConnections();
+    } finally {
+      setAiBusyId(null);
+      setAuditVersion((v) => v + 1);
     }
   }
 
@@ -407,6 +463,20 @@ export function UserManagement({
             options={[{ value: "all", label: t("allRoles") }, ...ROLE_OPTIONS]}
           />
         </div>
+        {aiMap && (
+          <div className="w-[170px]">
+            <CustomSelect
+              value={aiFilter}
+              onChange={(v) => setAiFilter(v as AiConnectionFilter)}
+              placeholder={t("aiFilterAll")}
+              options={[
+                { value: "all", label: t("aiFilterAll") },
+                { value: "connected", label: t("aiFilterConnected") },
+                { value: "notConnected", label: t("aiFilterNotConnected") },
+              ]}
+            />
+          </div>
+        )}
         {showActivity && <ActivityFilterBar value={activityFilter} counts={activityCounts} onChange={setActivityFilter} />}
         {permissions.canCreate && (
           <div className="ml-auto">
@@ -418,6 +488,7 @@ export function UserManagement({
             </Button>
           </div>
         )}
+        {aiMap && <p className="w-full text-[12px] leading-snug text-slate-500">{t("aiNote")}</p>}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200/60 bg-white shadow-none">
@@ -426,29 +497,30 @@ export function UserManagement({
             <TableRow className="border-slate-100 bg-slate-50/50 hover:bg-slate-50/50">
               <TableHead className={HEAD}>{t("colName")}</TableHead>
               <TableHead className={HEAD}>{t("colUsername")}</TableHead>
-              <TableHead className={HEAD}>{t("colContact")}</TableHead>
+              <TableHead className={`hidden md:table-cell ${HEAD}`}>{t("colContact")}</TableHead>
               <TableHead className={HEAD} title={t("colRoleHint")}>{t("colRole")}</TableHead>
               <TableHead className={HEAD}>{t("colStatus")}</TableHead>
+              {aiMap && <TableHead className={HEAD}>{t("colAi")}</TableHead>}
               {showActivity && (
                 <TableHead className={HEAD} aria-sort={activitySort === "desc" ? "descending" : activitySort === "asc" ? "ascending" : "none"}>
                   <ActivitySortHeader sort={activitySort} onToggle={() => setActivitySort(nextActivitySort)} />
                 </TableHead>
               )}
-              <TableHead className={HEAD}>{t("colCreated")}</TableHead>
+              <TableHead className={`hidden md:table-cell ${HEAD}`}>{t("colCreated")}</TableHead>
               <TableHead className={`w-px whitespace-nowrap ${HEAD}`}>{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={showActivity ? 8 : 7} className="py-8 text-center text-[13px] text-slate-500">{t("noMatches")}</TableCell>
+                <TableCell colSpan={7 + (showActivity ? 1 : 0) + (aiMap ? 1 : 0)} className="py-8 text-center text-[13px] text-slate-500">{t("noMatches")}</TableCell>
               </TableRow>
             )}
             {filtered.map((user) => (
               <TableRow key={user.id} className="border-slate-100 transition-colors duration-150 hover:bg-slate-50/80">
                 <TableCell><UserIdentityCell userId={user.id} name={user.name} avatarUrl={user.avatarUrl} jobTitle={user.jobTitle} /></TableCell>
                 <TableCell className="text-[13px] text-slate-600">{user.username}</TableCell>
-                <TableCell><UserContactCell phone={user.phone} contactEmail={user.contactEmail} /></TableCell>
+                <TableCell className="hidden md:table-cell"><UserContactCell phone={user.phone} contactEmail={user.contactEmail} /></TableCell>
                 <TableCell>
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[user.role] ?? "bg-slate-100 text-slate-600"}`}
@@ -475,10 +547,15 @@ export function UserManagement({
                     )}
                   </div>
                 </TableCell>
+                {aiMap && (
+                  <TableCell>
+                    <AiConnectionChips connections={aiMap[user.id]} />
+                  </TableCell>
+                )}
                 {showActivity && (
                   <TableCell><UserActivityCell row={activityRow(user)} now={now} /></TableCell>
                 )}
-                <TableCell className="text-[13px] text-slate-400">
+                <TableCell className="hidden text-[13px] text-slate-400 md:table-cell">
                   {fmt.date(user.createdAt)}
                 </TableCell>
                 <TableCell className="w-px whitespace-nowrap">
@@ -670,7 +747,14 @@ export function UserManagement({
                 </dd>
               </div>
             </dl>
-            <AuditHistory key={detailUser.id} load={() => getUserAuditHistory(detailUser.id)} />
+            {aiMap && (
+              <AiConnectionsBlock
+                connections={aiMap[detailUser.id] ?? []}
+                busyId={aiBusyId}
+                onDisconnect={(connection) => setAiTarget({ user: detailUser, connection })}
+              />
+            )}
+            <AuditHistory key={`${detailUser.id}-${auditVersion}`} load={() => getUserAuditHistory(detailUser.id)} />
           </div>
         )}
       </HrModal>
@@ -695,6 +779,18 @@ export function UserManagement({
           else handleDelete(confirmTarget.user);
         }}
         onCancel={() => setConfirmTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={aiTarget !== null}
+        title={t("aiDisconnectTitle")}
+        description={aiTarget ? t("aiDisconnectDescription", { app: aiAppName(aiTarget.connection.app), name: aiTarget.user.name }) : undefined}
+        confirmLabel={t("aiDisconnect")}
+        variant="danger"
+        onConfirm={() => {
+          if (aiTarget) void handleAiDisconnect(aiTarget);
+        }}
+        onCancel={() => setAiTarget(null)}
       />
     </>
   );

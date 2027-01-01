@@ -7,13 +7,14 @@ import type { AuthSession } from "@/lib/require-auth";
 import { agentReportedRoles } from "@/lib/users/agent-last-seen";
 import { sortSystemAccounts, splitAccounts, type SystemAccountRow } from "@/lib/users/system-accounts-model";
 import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
+import { canManageAiConnections, loadAiConnectionsByUser } from "@/lib/mcp/ai-connections-server";
 
 // Dữ liệu màn Tài khoản (OGS-168) — dùng chung cho /users và tab "Tài khoản & quyền" của People (/hr/accounts — OGS-204).
 // Cần users.view (Admin luôn có): không có → null (trang tự chuyển hướng). Cờ nút chỉ để hiện / ẩn — action tự kiểm lại ở máy chủ.
 // OGS-421: tách Bot / tài khoản hệ thống sang mục "Tài khoản hệ thống" (/hr/accounts/system) — danh sách Người dùng chỉ còn người thật;
 // cột "Hoạt động gần nhất" hiện cho mọi người mở được màn (trước chỉ Admin).
 
-export async function loadUserManagementData(session: AuthSession) {
+export async function loadUserManagementData(session: AuthSession, opts: { withAiConnections?: boolean } = {}) {
   const perms = await getMyPermissions();
   if (!perms.includes("users.view")) return null;
   const { people, system } = splitAccounts(await getAllUsers());
@@ -31,6 +32,8 @@ export async function loadUserManagementData(session: AuthSession) {
     canAssignV63Ceo: perms.includes("users.salary_grant"),
   };
   const isAdmin = isSystemAdmin(session);
+  // OGS-435: phần "Kết nối AI" (chip, bộ lọc, khối trong khung chi tiết) — chỉ CEO V6.3; người khác không nhận dữ liệu (null = ẩn hết).
+  const aiConnections = opts.withAiConnections !== false && (await canManageAiConnections(session.user.id)) ? await loadAiConnectionsByUser() : null;
   return {
     isAdmin,
     /** Bot / tài khoản hệ thống (OGS-421) — cho mục Tài khoản hệ thống. */
@@ -40,6 +43,7 @@ export async function loadUserManagementData(session: AuthSession) {
       users: people,
       currentUserId: session.user.id,
       permissions,
+      aiConnections,
       showActivity: true,
       // Mốc tính Online lúc tải trang (bảng tự làm mới mỗi phút — OGS-147).
       serverNow: new Date().getTime(),
@@ -49,7 +53,7 @@ export async function loadUserManagementData(session: AuthSession) {
 
 /** Mục "Tài khoản hệ thống" (OGS-421): cùng quyền với màn Người dùng (users.view). Không có token / secret trong dữ liệu trả. */
 export async function loadSystemAccountsData(session: AuthSession) {
-  const data = await loadUserManagementData(session);
+  const data = await loadUserManagementData(session, { withAiConnections: false });
   if (!data) return null;
   const reported = await agentReportedRoles(data.system.filter((u) => u.isAgent).map((u) => u.id));
   const rows: SystemAccountRow[] = data.system.map((u) => ({
