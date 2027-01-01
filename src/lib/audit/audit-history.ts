@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AUDIT_HISTORY_LIMIT, auditChanges, auditTargetIds, sanitizeAuditValue, type AuditChange } from "@/lib/audit/audit-model";
+import { aiAuditHiddenWhere, isAiConnectionAuditRow } from "@/lib/mcp/ai-connections-model";
 
 // Đọc nhật ký cho khối "Lịch sử thay đổi" (OGS-421): khung chi tiết người dùng + mục Quyền theo vai trò. Người gọi tự kiểm quyền
 // (src/actions/audit-history.ts). Trả tên người làm / đối tượng (người đã xoá → tên đăng nhập lưu trong nhật ký), không trả mã băm,
@@ -21,13 +22,22 @@ export interface AuditHistoryItem {
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
-export async function loadAuditHistory(where: Prisma.AuditLogWhereInput, limit = AUDIT_HISTORY_LIMIT): Promise<AuditHistoryItem[]> {
-  const rows = await db.auditLog.findMany({
-    where,
+export interface AuditHistoryOptions {
+  limit?: number;
+  /** OGS-435: bỏ dòng kết nối AI (ngắt kết nối AI + lần bị từ chối của action AI) — người xem không phải CEO. */
+  hideAiConnections?: boolean;
+}
+
+export async function loadAuditHistory(where: Prisma.AuditLogWhereInput, opts: AuditHistoryOptions = {}): Promise<AuditHistoryItem[]> {
+  const { limit = AUDIT_HISTORY_LIMIT, hideAiConnections = false } = opts;
+  const found = await db.auditLog.findMany({
+    where: hideAiConnections ? { AND: [where, aiAuditHiddenWhere()] } : where,
     orderBy: { createdAt: "desc" },
     take: limit,
     select: { id: true, actorId: true, action: true, entityType: true, entityId: true, before: true, after: true, createdAt: true },
   });
+  // Lọc lại lần nữa ở code (phòng điều kiện JSON của truy vấn sót dòng).
+  const rows = hideAiConnections ? found.filter((r) => !isAiConnectionAuditRow(r)) : found;
   const { userIds, roleIds } = auditTargetIds(rows);
   const [users, roles] = await Promise.all([
     userIds.length ? db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : Promise.resolve([]),

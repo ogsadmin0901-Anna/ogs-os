@@ -9,6 +9,7 @@ import { actionErrorMessage, localizeActionText } from "@/lib/action-error";
 import { auditActionMessageId, type AuditChange } from "@/lib/audit/audit-model";
 import type { AuditHistoryItem } from "@/lib/audit/audit-history";
 import { ACCOUNT_STATUSES, STATUS_BADGE, type AccountStatusValue } from "@/lib/users/account-status-model";
+import { CONNECTOR_APP } from "@/lib/mcp/connector-app-model";
 import { cn } from "@/lib/utils";
 
 // Khối "Lịch sử thay đổi" (OGS-421): dùng ở khung chi tiết người dùng và mục Quyền theo vai trò. Dữ liệu tải ở client qua server action
@@ -78,6 +79,8 @@ export function AuditHistory({
     }
     if (field === "v63Role" || field === "v63Roles") return tRole.has(code) ? tRole(code) : code;
     if (field === "role") return ACCOUNT_TYPE_LABEL[code] ?? code;
+    // OGS-435: tên AI ở dòng ngắt kết nối AI (Claude / ChatGPT giữ nguyên; AI lạ theo ngôn ngữ giao diện).
+    if (field === "app") return code === CONNECTOR_APP.unknown ? t("field.appUnknown") : code;
     if (field === "accountStatus" && (ACCOUNT_STATUSES as readonly string[]).includes(code)) {
       return tStatus(STATUS_BADGE[code as AccountStatusValue].key);
     }

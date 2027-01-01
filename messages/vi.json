@@ -676,6 +676,8 @@
           "role_delete": "Xoá vai trò",
           "role_permission_grant": "Bật quyền cho vai trò",
           "role_permission_revoke": "Tắt quyền của vai trò",
+          "mcp_grant_revoke": "Ngắt kết nối AI",
+          "mcp_grant_list": "Xem kết nối AI của mọi người",
           "access_denied": "Bị từ chối — không có quyền"
         },
         "field": {
@@ -698,6 +700,8 @@
           "granted": "Đang bật",
           "attempted": "Định làm",
           "reason": "Lý do",
+          "app": "AI",
+          "appUnknown": "Kết nối AI",
           "managerId": "Quản lý"
         }
       }
@@ -13593,6 +13597,24 @@
         "v63RolesHint": "Chọn được nhiều vai — quyền là gộp quyền của mọi vai đã chọn. Vai chọn đầu tiên là vai chính.",
         "v63RolePrimary": "Vai chính",
         "v63RolesRequired": "Chọn ít nhất 1 vai",
+        "colAi": "Kết nối AI",
+        "aiNotConnected": "Chưa kết nối",
+        "aiUnknownApp": "Kết nối AI",
+        "aiFilterAll": "Kết nối AI: Tất cả",
+        "aiFilterConnected": "Đã kết nối AI",
+        "aiFilterNotConnected": "Chưa kết nối AI",
+        "aiNote": "Danh sách chỉ gồm AI đã kết nối với OS, không gồm AI dùng riêng bên ngoài.",
+        "aiBlockTitle": "Kết nối AI",
+        "aiConnectedAt": "Kết nối ngày {date}",
+        "aiLastUsed": "Dùng gần nhất {date}",
+        "aiNeverUsed": "Chưa dùng",
+        "aiDisconnect": "Ngắt",
+        "aiDisconnecting": "Đang ngắt…",
+        "aiDisconnectTitle": "Ngắt kết nối AI",
+        "aiDisconnectDescription": "Ngắt {app} của {name}? AI này sẽ mất quyền vào OS ngay.",
+        "aiDisconnected": "Đã ngắt {app} của {name}",
+        "aiDisconnectFailed": "Không ngắt được kết nối AI — thử lại",
+        "aiLoadFailed": "Không tải được danh sách kết nối AI",
         "v63RoleFailed": "Không đổi được vai trò",
         "resetPassword": "Đặt lại mật khẩu"
       },
@@ -18098,6 +18120,9 @@
     }
   },
   "serverErrors": {
+    "chiCeoXemNgatKetNoiAi": "Chỉ CEO xem và ngắt được kết nối AI của người khác",
+    "ketNoiKhongConHoatDong": "Kết nối không còn hoạt động",
+    "ketNoiAiKhongHopLe": "Kết nối AI không hợp lệ",
     "khongXoaDuocConChamCongOt": "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
     "khongTuThemQuyenVaiTroMinh": "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",
     "khongTuCapQuyenRiengChoMinh": "Không tự cấp quyền riêng cho chính mình — nhờ CEO hoặc Quản trị",

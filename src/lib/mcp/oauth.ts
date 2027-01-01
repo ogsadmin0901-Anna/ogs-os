@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { createNotification } from "@/lib/notify";
 import { connectorAppOf, type ConnectorApp } from "@/lib/mcp/connector-app-model";
@@ -204,27 +205,65 @@ export async function verifyAccessToken(token: string): Promise<{ userId: string
   return { userId: row.grant.userId, grantId: row.grant.id, app: connectorAppOf(row.grant.client) };
 }
 
-async function revokeGrantById(grantId: string) {
-  await db.$transaction([
-    db.mcpGrant.update({ where: { id: grantId }, data: { revokedAt: new Date() } }),
-    db.mcpToken.deleteMany({ where: { grantId } }),
-  ]);
+type RevokeHook = (tx: Prisma.TransactionClient) => Promise<void>;
+
+async function revokeGrantById(grantId: string, onRevoked?: RevokeHook) {
+  await db.$transaction(async (tx) => {
+    await tx.mcpGrant.update({ where: { id: grantId }, data: { revokedAt: new Date() } });
+    await tx.mcpToken.deleteMany({ where: { grantId } });
+    if (onRevoked) await onRevoked(tx);
+  });
+}
+
+/**
+ * ĐIỀU KIỆN CHUNG "kết nối đang nối" (OGS-435): chưa ngắt + còn token gia hạn chưa dùng, chưa hết hạn. Hồ sơ (listUserGrants) và màn CEO
+ * (listActiveGrants) cùng dùng — kết nối đã ngắt / hết hạn không hiện, không tính.
+ */
+export function activeGrantWhere(now: Date = new Date()) {
+  return {
+    revokedAt: null,
+    tokens: { some: { kind: "refresh", usedAt: null, expiresAt: { gt: now } } },
+  } satisfies Prisma.McpGrantWhereInput;
 }
 
 /** Kết nối đang hoạt động của người dùng (trang Hồ sơ → Ứng dụng đã kết nối). */
 export function listUserGrants(userId: string) {
   return db.mcpGrant.findMany({
-    where: { userId, revokedAt: null, tokens: { some: { kind: "refresh", usedAt: null, expiresAt: { gt: new Date() } } } },
+    where: { userId, ...activeGrantWhere() },
     orderBy: { createdAt: "desc" },
     select: { id: true, createdAt: true, lastUsedAt: true, client: { select: { name: true, redirectUris: true } } },
   });
 }
 
-/** Người dùng ngắt kết nối của chính mình. false = không có / không phải của họ. */
-export async function revokeUserGrant(userId: string, grantId: string): Promise<boolean> {
+/**
+ * Kết nối đang hoạt động của NHIỀU người 1 lượt (OGS-435 — màn Người dùng của CEO). Không truyền danh sách = mọi người. Chỉ đọc tên /
+ * địa chỉ quay về của ứng dụng để suy ra tên AI — không đọc token, không trả client_id. Người gọi tự kiểm quyền CEO.
+ */
+export function listActiveGrants(userIds?: readonly string[]) {
+  if (userIds && userIds.length === 0) return Promise.resolve([]);
+  return db.mcpGrant.findMany({
+    where: { ...(userIds ? { userId: { in: [...userIds] } } : {}), ...activeGrantWhere() },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, userId: true, createdAt: true, lastUsedAt: true, client: { select: { name: true, redirectUris: true } } },
+  });
+}
+
+/** 1 kết nối còn đang nối của 1 người (null = không có / đã ngắt / hết hạn / không phải của người đó). */
+export function findActiveUserGrant(userId: string, grantId: string) {
+  return db.mcpGrant.findFirst({
+    where: { id: grantId, userId, ...activeGrantWhere() },
+    select: { id: true, client: { select: { name: true, redirectUris: true } } },
+  });
+}
+
+/**
+ * Ngắt 1 kết nối của 1 người (Hồ sơ: chính mình; OGS-435: CEO ngắt của người khác). false = không có / không phải của họ / đã ngắt.
+ * `onRevoked` chạy CÙNG transaction với việc ngắt (vd ghi nhật ký) — lỗi thì cả việc ngắt quay lui.
+ */
+export async function revokeUserGrant(userId: string, grantId: string, onRevoked?: RevokeHook): Promise<boolean> {
   const grant = await db.mcpGrant.findFirst({ where: { id: grantId, userId, revokedAt: null }, select: { id: true } });
   if (!grant) return false;
-  await revokeGrantById(grant.id);
+  await revokeGrantById(grant.id, onRevoked);
   return true;
 }
 

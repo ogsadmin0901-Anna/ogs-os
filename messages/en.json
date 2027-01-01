@@ -676,6 +676,8 @@
           "role_delete": "Role deleted",
           "role_permission_grant": "Permission turned on for role",
           "role_permission_revoke": "Permission turned off for role",
+          "mcp_grant_revoke": "AI disconnected",
+          "mcp_grant_list": "View everyone's AI connections",
           "access_denied": "Denied — no permission"
         },
         "field": {
@@ -698,6 +700,8 @@
           "granted": "On",
           "attempted": "Attempted",
           "reason": "Reason",
+          "app": "AI",
+          "appUnknown": "AI connection",
           "managerId": "Manager"
         }
       }
@@ -13593,6 +13597,24 @@
         "v63RolesHint": "You can pick several roles — permissions combine all selected roles. The first selected role is the main role.",
         "v63RolePrimary": "Main role",
         "v63RolesRequired": "Pick at least 1 role",
+        "colAi": "AI connections",
+        "aiNotConnected": "Not connected",
+        "aiUnknownApp": "AI connection",
+        "aiFilterAll": "AI: All",
+        "aiFilterConnected": "AI connected",
+        "aiFilterNotConnected": "No AI connected",
+        "aiNote": "Only AI connected to the OS is listed, not AI used separately outside it.",
+        "aiBlockTitle": "AI connections",
+        "aiConnectedAt": "Connected {date}",
+        "aiLastUsed": "Last used {date}",
+        "aiNeverUsed": "Never used",
+        "aiDisconnect": "Disconnect",
+        "aiDisconnecting": "Disconnecting…",
+        "aiDisconnectTitle": "Disconnect AI",
+        "aiDisconnectDescription": "Disconnect {app} from {name}? This AI will lose access to the OS immediately.",
+        "aiDisconnected": "Disconnected {app} from {name}",
+        "aiDisconnectFailed": "Couldn't disconnect the AI — try again",
+        "aiLoadFailed": "Couldn't load AI connections",
         "v63RoleFailed": "Couldn't change the role",
         "resetPassword": "Reset password"
       },
@@ -18098,6 +18120,9 @@
     }
   },
   "serverErrors": {
+    "chiCeoXemNgatKetNoiAi": "Only the CEO can view and disconnect other people's AI connections",
+    "ketNoiKhongConHoatDong": "This connection is no longer active",
+    "ketNoiAiKhongHopLe": "Invalid AI connection",
     "khongXoaDuocConChamCongOt": "Can't delete: this person still has attendance or OT history — use Lock account to block sign-in and keep the history",
     "khongTuThemQuyenVaiTroMinh": "You can't add permissions to a role you hold — ask the CEO or an Admin",
     "khongTuCapQuyenRiengChoMinh": "You can't grant individual permissions to yourself — ask the CEO or an Admin",
