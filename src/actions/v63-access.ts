@@ -5,9 +5,9 @@ import { db } from "@/lib/db";
 import { invalidateCache } from "@/lib/cache";
 import { assertId } from "@/lib/ids";
 import { ActionError } from "@/lib/action-error";
-import { can } from "@/lib/rbac/can";
+import { can, isAdminUser } from "@/lib/rbac/can";
 import { requirePermission } from "@/lib/rbac/require";
-import { CEO_ONLY_PERMISSION, CEO_ROLE_KEYS, ceoOnlyPermissionBlock, ceoOnlyV63RoleBlock, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
+import { CEO_ONLY_PERMISSION, CEO_ROLE_KEYS, ceoOnlyPermissionBlock, ceoOnlyV63RoleBlock, selfUserPermissionBlock, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import * as core from "@/lib/rbac/v63-admin";
 import { normalizeV63RoleSelection, v63RolesOfUser } from "@/lib/rbac/v63-model";
@@ -106,8 +106,15 @@ export async function setUserTeam(userId: string, teamId: string | null) {
 export async function grantUserPermission(userId: string, permission: string) {
   const session = await requirePermission("roles.manage");
   return withDeniedAudit(session, { entityType: "user", entityId: userId, attempted: AUDIT_ACTIONS.permissionGrant, detail: { permission } }, async () => {
+    const targetId = assertId(userId, "Mã user");
     await assertCeoOnlyPermission(session.user.id, permission);
-    const result = await core.grantPermission(db, { actorId: session.user.id, userId: assertId(userId, "Mã user"), permission });
+    // OGS-421: người có roles.manage mà không phải Admin / CEO không tự cấp quyền riêng cho chính mình (chống tự nâng quyền).
+    if (targetId === session.user.id) {
+      const [actorIsAdmin, actorIsCeo] = await Promise.all([isAdminUser(session.user.id), isCeoActor(session.user.id)]);
+      const selfBlocked = selfUserPermissionBlock({ granted: true, isSelf: true, actorIsAdmin, actorIsCeo });
+      if (selfBlocked) throw new ActionError(selfBlocked);
+    }
+    const result = await core.grantPermission(db, { actorId: session.user.id, userId: targetId, permission });
     done();
     return result;
   });

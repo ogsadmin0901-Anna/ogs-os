@@ -184,17 +184,18 @@ async function syncEnumRoleAssignment(
   userId: string,
   newRole: (typeof ROLE_VALUES)[number],
   prevRole?: string | null,
+  client: Prisma.TransactionClient | typeof db = db,
 ) {
-  const sysRoles = await db.role.findMany({ where: { isSystem: true }, select: { id: true, key: true } });
+  const sysRoles = await client.role.findMany({ where: { isSystem: true }, select: { id: true, key: true } });
   const byKey = new Map(sysRoles.map((r) => [r.key, r.id]));
   if (prevRole && prevRole !== newRole) {
     const prevKey = ENUM_ROLE_TO_KEY[prevRole as keyof typeof ENUM_ROLE_TO_KEY];
     const prevId = prevKey ? byKey.get(prevKey) : undefined;
-    if (prevId) await db.userRoleAssignment.deleteMany({ where: { userId, roleId: prevId } });
+    if (prevId) await client.userRoleAssignment.deleteMany({ where: { userId, roleId: prevId } });
   }
   const newId = byKey.get(ENUM_ROLE_TO_KEY[newRole]);
   if (newId) {
-    await db.userRoleAssignment.upsert({
+    await client.userRoleAssignment.upsert({
       where: { userId_roleId: { userId, roleId: newId } },
       create: { userId, roleId: newId },
       update: {},
@@ -235,32 +236,36 @@ export async function createUser(data: z.input<typeof createUserSchema>) {
     }
     const hashedPassword = await hash(validated.password, 12);
 
+    // Tạo user + đồng bộ vai + ghi nhật ký trong CÙNG transaction — lỗi giữa chừng thì không có user thiếu nhật ký.
     let user;
     try {
-      user = await db.user.create({
-        data: {
-          name: validated.name,
-          username: validated.username,
-          password: hashedPassword,
-          role: validated.role,
-          // OGS-168: tài khoản mới ở Chờ kích hoạt — đăng nhập lần đầu thành công thì sang Đang hoạt động (auth-credentials.ts).
-          accountStatus: "PENDING",
-        },
-        select: PUBLIC_USER_SELECT,
+      user = await db.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            name: validated.name,
+            username: validated.username,
+            password: hashedPassword,
+            role: validated.role,
+            // OGS-168: tài khoản mới ở Chờ kích hoạt — đăng nhập lần đầu thành công thì sang Đang hoạt động (auth-credentials.ts).
+            accountStatus: "PENDING",
+          },
+          select: PUBLIC_USER_SELECT,
+        });
+        await syncEnumRoleAssignment(created.id, validated.role, null, tx); // để /roles hiển thị role ngay
+        await writeAuditLog(tx, {
+          actorId: session.user.id,
+          action: AUDIT_ACTIONS.userCreate,
+          entityType: "user",
+          entityId: created.id,
+          after: { username: created.username, role: created.role, accountStatus: created.accountStatus },
+        });
+        return created;
       });
     } catch (e) {
       if (isDuplicateUsername(e)) throw new ActionError("Tên đăng nhập đã tồn tại");
       throw e;
     }
 
-    await syncEnumRoleAssignment(user.id, validated.role); // để /roles hiển thị role ngay
-    await writeAuditLog(db, {
-      actorId: session.user.id,
-      action: AUDIT_ACTIONS.userCreate,
-      entityType: "user",
-      entityId: user.id,
-      after: { username: user.username, role: user.role, accountStatus: user.accountStatus },
-    });
     revalidatePath("/users");
     revalidatePath("/roles");
     return user;

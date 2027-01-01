@@ -18100,6 +18100,7 @@
   "serverErrors": {
     "khongXoaDuocConChamCongOt": "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
     "khongTuThemQuyenVaiTroMinh": "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",
+    "khongTuCapQuyenRiengChoMinh": "Không tự cấp quyền riêng cho chính mình — nhờ CEO hoặc Quản trị",
     "choNghiViecChiThuViecDangLam": "Chỉ cho nghỉ việc nhân viên đang Thử việc hoặc Đang làm",
     "nhapNgayNghiViec": "Nhập ngày nghỉ việc",
     "ngayNghiViecKhongHopLe": "Ngày nghỉ việc không hợp lệ",

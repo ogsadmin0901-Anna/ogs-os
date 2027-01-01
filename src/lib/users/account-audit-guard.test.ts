@@ -9,7 +9,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACCOUNT_MSG, deleteHistoryBlocker } from "./account-status-model";
 import { apiStatusOf, PERMISSION_DENIAL_MESSAGES } from "./users-api-model";
-import { ADMIN_ROLE_ONLY, CEO_ONLY_GRANT, SELF_ASSIGN_DENIED, SELF_PERMISSION_DENIED, selfPermissionBlock } from "@/lib/rbac/role-admin-model";
+import {
+  ADMIN_ROLE_ONLY,
+  CEO_ONLY_GRANT,
+  SELF_ASSIGN_DENIED,
+  SELF_PERMISSION_DENIED,
+  SELF_USER_PERMISSION_DENIED,
+  selfPermissionBlock,
+  selfUserPermissionBlock,
+} from "@/lib/rbac/role-admin-model";
 import { V63_ROLE_EDIT_DENIED } from "./v63-role-field-model";
 import { SERVER_ERROR_SOURCES } from "@/i18n/server-error-sources";
 
@@ -28,6 +36,9 @@ const USERS = read("src/actions/users.ts");
 const ROLES = read("src/actions/roles.ts");
 const V63 = read("src/actions/v63-access.ts");
 const V63_ADMIN = read("src/lib/rbac/v63-admin.ts");
+const AGENTS = read("src/actions/agents.ts");
+const HR_ACCOUNT = read("src/lib/hr/account.ts");
+const HR_EMPLOYEES = read("src/actions/hr-employees.ts");
 
 test("AC3: còn chấm công hoặc OT → chặn xoá, câu báo gợi ý Khoá tài khoản; không còn → xoá được", () => {
   assert.equal(deleteHistoryBlocker({ attendanceLogs: 1, otRequests: 0 }), ACCOUNT_MSG.deleteHasHistory);
@@ -60,6 +71,7 @@ test("AC1: câu 'không có quyền' → 403 ở API (tự đổi vai, gán CEO,
     CEO_ONLY_GRANT,
     V63_ROLE_EDIT_DENIED,
     SELF_PERMISSION_DENIED,
+    SELF_USER_PERMISSION_DENIED,
     ADMIN_ROLE_ONLY,
     "Permission denied: roles.manage",
   ]) {
@@ -68,6 +80,24 @@ test("AC1: câu 'không có quyền' → 403 ở API (tự đổi vai, gán CEO,
   assert.equal(SELF_ASSIGN_DENIED, ACCOUNT_MSG.selfRoleDenied);
   assert.ok(PERMISSION_DENIAL_MESSAGES.has(SELF_PERMISSION_DENIED));
   assert.ok(Object.values(SERVER_ERROR_SOURCES).includes(SELF_PERMISSION_DENIED), "có bản dịch");
+  assert.ok(PERMISSION_DENIAL_MESSAGES.has(SELF_USER_PERMISSION_DENIED));
+  assert.ok(Object.values(SERVER_ERROR_SOURCES).includes(SELF_USER_PERMISSION_DENIED), "có bản dịch");
+});
+
+test("AC1: quyền riêng theo người — người có roles.manage không phải Admin / CEO không tự cấp cho chính mình (gọi thẳng action)", () => {
+  const base = { granted: true, isSelf: true, actorIsAdmin: false, actorIsCeo: false };
+  assert.equal(selfUserPermissionBlock(base), SELF_USER_PERMISSION_DENIED);
+  assert.equal(selfUserPermissionBlock({ ...base, granted: false }), null, "tự thu bớt được");
+  assert.equal(selfUserPermissionBlock({ ...base, isSelf: false }), null, "cấp cho người khác theo roles.manage như cũ");
+  assert.equal(selfUserPermissionBlock({ ...base, actorIsAdmin: true }), null, "Admin như hiện tại");
+  assert.equal(selfUserPermissionBlock({ ...base, actorIsCeo: true }), null, "CEO như hiện tại");
+  const grant = body(V63, "grantUserPermission");
+  assert.match(grant, /targetId === session\.user\.id/);
+  assert.match(grant, /selfUserPermissionBlock\(\{ granted: true, isSelf: true, actorIsAdmin, actorIsCeo \}\)/);
+  assert.match(grant, /isAdminUser\(session\.user\.id\)/);
+  // Chặn nằm TRONG withDeniedAudit (lần bị chặn ghi access.denied) và TRƯỚC khi ghi quyền.
+  assert.ok(grant.indexOf("withDeniedAudit(") < grant.indexOf("selfUserPermissionBlock("));
+  assert.ok(grant.indexOf("selfUserPermissionBlock(") < grant.indexOf("core.grantPermission("));
 });
 
 test("AC1: luật chống tự thêm quyền qua ma trận — chỉ chặn người không phải Admin / CEO bật ô cho vai mình đang giữ", () => {
@@ -103,7 +133,7 @@ test("AC1: lần bị từ chối vẫn ghi nhật ký — action công khai b�
   for (const name of ["createUser", "updateUser", "resetUserPassword", "lockUser", "unlockUser", "setSalaryAccess", "deleteUser"]) {
     assert.match(body(USERS, name), /withDeniedAudit\(/, `users.${name}`);
   }
-  for (const name of ["createRole", "setRolePermission", "assignUserRoles"]) {
+  for (const name of ["createRole", "setRolePermission", "assignUserRoles", "updateRole", "deleteRole"]) {
     assert.match(body(ROLES, name), /withDeniedAudit\(/, `roles.${name}`);
   }
   for (const name of ["setUserV63Roles", "grantUserPermission", "revokeUserPermission"]) {
@@ -136,6 +166,22 @@ test("AC4: mọi chỗ ghi quyền / tài khoản gọi hàm ghi nhật ký dùn
   // V6.3 (vai, team, quyền riêng) đi qua hàm chung.
   assert.match(V63_ADMIN, /await writeAuditLog\(tx, entry\)/);
   assert.doesNotMatch(V63_ADMIN, /tx\.auditLog\.create/);
+  // Tạo user: tạo + đồng bộ vai + nhật ký chung 1 transaction.
+  const create = body(USERS, "createUser");
+  assert.match(create, /db\.\$transaction\(async \(tx\)/);
+  assert.match(create, /writeAuditLog\(tx, \{/);
+  assert.match(create, /syncEnumRoleAssignment\(created\.id, validated\.role, null, tx\)/);
+  // Tạo tài khoản ở bước 5 hồ sơ nhân viên (HR) cũng ghi user.create, cùng transaction, có người làm.
+  const login = body(HR_ACCOUNT, "createLoginAccount");
+  assert.match(login, /writeAuditLog\(tx, \{/);
+  assert.ok(login.includes("AUDIT_ACTIONS.userCreate"));
+  assert.match(login, /actorId: input\.actorId/);
+  assert.doesNotMatch(login.slice(login.indexOf("writeAuditLog")), /password/i, "không ghi mật khẩu");
+  assert.match(HR_EMPLOYEES, /createLoginAccount\(tx, \{\n\s*actorId,/);
+  // Bật / tắt Toàn quyền cho Agent AI ghi đổi vai.
+  const agent = body(AGENTS, "setAgentFullAccess");
+  assert.match(agent, /writeAuditLog\(tx, \{/);
+  assert.ok(agent.includes("AUDIT_ACTIONS.userRoleSet"));
   // Không ghi mật khẩu vào nhật ký.
   assert.doesNotMatch(body(USERS, "updateUser").slice(body(USERS, "updateUser").indexOf("userLoginSet")), /password: validated\.password/);
 });

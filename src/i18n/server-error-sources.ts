@@ -9,6 +9,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-421 — chặn xoá người còn chấm công / OT (ACCOUNT_MSG.deleteHasHistory), chống tự thêm quyền qua ma trận (SELF_PERMISSION_DENIED).
   khongXoaDuocConChamCongOt: "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
   khongTuThemQuyenVaiTroMinh: "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",
+  khongTuCapQuyenRiengChoMinh: "Không tự cấp quyền riêng cho chính mình — nhờ CEO hoặc Quản trị",
   // OGS-419 — Nghỉ việc + checklist nghỉ việc (lib/hr/offboarding-model.ts OFFBOARD_MSG).
   choNghiViecChiThuViecDangLam: "Chỉ cho nghỉ việc nhân viên đang Thử việc hoặc Đang làm",
   nhapNgayNghiViec: "Nhập ngày nghỉ việc",

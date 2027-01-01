@@ -3,7 +3,7 @@
 
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import { REASSIGN_MSG } from "@/lib/users/reassign-model";
-import { ADMIN_ONLY_ROLE_INFO, ADMIN_ROLE_ONLY, CEO_ONLY_GRANT, SELF_PERMISSION_DENIED } from "@/lib/rbac/role-admin-model";
+import { ADMIN_ONLY_ROLE_INFO, ADMIN_ROLE_ONLY, CEO_ONLY_GRANT, SELF_PERMISSION_DENIED, SELF_USER_PERMISSION_DENIED } from "@/lib/rbac/role-admin-model";
 import { V63_ROLE_EDIT_DENIED } from "@/lib/users/v63-role-field-model";
 
 /**
@@ -24,6 +24,7 @@ export const PERMISSION_DENIAL_MESSAGES: ReadonlySet<string> = new Set<string>([
   ADMIN_ROLE_ONLY,
   ADMIN_ONLY_ROLE_INFO,
   SELF_PERMISSION_DENIED,
+  SELF_USER_PERMISSION_DENIED,
 ]);
 
 const NOT_FOUND = new Set<string>(["User not found", REASSIGN_MSG.notFound]);

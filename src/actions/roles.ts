@@ -139,9 +139,12 @@ async function requireRoleAdmin() {
   return session;
 }
 
-/** Đổi tên / màu / mô tả role (ngăn chi tiết ở tab Phân quyền). Mỗi trường đổi ghi 1 dòng nhật ký. Role Admin khoá. */
+/**
+ * Đổi tên / màu / mô tả role (ngăn chi tiết ở tab Phân quyền). Mỗi trường đổi ghi 1 dòng nhật ký. Role Admin khoá.
+ * OGS-421: không phải Admin → ghi lần bị từ chối (access.denied) rồi báo lỗi như cũ.
+ */
 export async function updateRole(id: string, data: { name?: string; description?: string; color?: string | null }) {
-  const session = await requireRoleAdmin();
+  const session = await withDeniedAudit(await requireAuth(), { entityType: "role", entityId: id, attempted: AUDIT_ACTIONS.roleUpdate }, async () => await requireRoleAdmin());
   const roleId = assertId(id, "Mã role");
   const name = data?.name === undefined ? undefined : cleanText(data.name, "Tên", 100);
   if (name === "") throw new ActionError("Tên không được trống");
@@ -191,9 +194,10 @@ export async function updateRole(id: string, data: { name?: string; description?
 /**
  * Xoá role: chỉ Admin hệ thống; không xoá role Admin và 4 role gắn loại tài khoản (seed tạo lại); role còn người → chặn, báo số
  * người. Đếm lại + ghi nhật ký + xoá trong 1 transaction. Role hệ thống đã xoá không bị seed tạo lại (system-role-seed.ts).
+ * OGS-421: không phải Admin → ghi lần bị từ chối (access.denied) rồi báo lỗi như cũ.
  */
 export async function deleteRole(id: string) {
-  const session = await requireRoleAdmin();
+  const session = await withDeniedAudit(await requireAuth(), { entityType: "role", entityId: id, attempted: AUDIT_ACTIONS.roleDelete }, async () => await requireRoleAdmin());
   const roleId = assertId(id, "Mã role");
   await db.$transaction(async (tx) => {
     const role = await tx.role.findUnique({

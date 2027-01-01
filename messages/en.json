@@ -18100,6 +18100,7 @@
   "serverErrors": {
     "khongXoaDuocConChamCongOt": "Can't delete: this person still has attendance or OT history — use Lock account to block sign-in and keep the history",
     "khongTuThemQuyenVaiTroMinh": "You can't add permissions to a role you hold — ask the CEO or an Admin",
+    "khongTuCapQuyenRiengChoMinh": "You can't grant individual permissions to yourself — ask the CEO or an Admin",
     "choNghiViecChiThuViecDangLam": "Only employees on probation or active can be offboarded",
     "nhapNgayNghiViec": "Enter the last working day",
     "ngayNghiViecKhongHopLe": "The last working day is invalid",

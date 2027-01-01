@@ -35,6 +35,15 @@ export function selfPermissionBlock(input: { granted: boolean; actorHoldsRole: b
   return SELF_PERMISSION_DENIED;
 }
 
+/** Cấp quyền riêng theo người (grantUserPermission) cho CHÍNH MÌNH, người làm không phải Admin / CEO → chặn (thu bớt thì được). */
+export const SELF_USER_PERMISSION_DENIED = "Không tự cấp quyền riêng cho chính mình — nhờ CEO hoặc Quản trị";
+
+/** Tự cấp quyền riêng cho mình khi không phải Admin / CEO → câu lỗi; được → null. */
+export function selfUserPermissionBlock(input: { granted: boolean; isSelf: boolean; actorIsAdmin: boolean; actorIsCeo: boolean }): string | null {
+  if (!input.granted || !input.isSelf || input.actorIsAdmin || input.actorIsCeo) return null;
+  return SELF_USER_PERMISSION_DENIED;
+}
+
 // ── OGS-168 (Anna 19/12): chỉ CEO được gán / gỡ vai trò CEO, quyền xem lương và quyền cấp lương ───────────────────────────
 // Admin hệ thống và người có roles.manage KHÔNG tự trao các thứ này (kể cả cho chính mình / cho vai trò của chính mình) — nếu không,
 // họ tự thành "CEO" hoặc tự bật xem lương. "CEO" (người làm) = người giữ users.salary_grant (quyền "chỉ gán": Admin không tự có —
