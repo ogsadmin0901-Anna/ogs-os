@@ -123,7 +123,8 @@ END $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS "hr_employee_salary_append_only" ON "hr_employee_salary";
 CREATE TRIGGER "hr_employee_salary_append_only"
-  BEFORE UPDATE OF "employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt"
+  BEFORE UPDATE OF "employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt",
+    "bonusAmount", "bonusNote"
   ON "hr_employee_salary"
   FOR EACH ROW EXECUTE FUNCTION "hr_employee_salary_append_only"();
 

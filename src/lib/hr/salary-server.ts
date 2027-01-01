@@ -10,6 +10,19 @@ import { currentMcpUserId } from "@/lib/mcp/context";
 import { currentMobileUserId } from "@/lib/mobile/context";
 import { vnToday } from "@/lib/calendar-time";
 import { toYmd } from "@/lib/hr/hr-model";
+import { humanUserWhere } from "@/lib/system-users";
+import {
+  buildBoardRow,
+  currentRates,
+  filterBoardRows,
+  isInsuranceKind,
+  isPolicyType,
+  type BoardSalaryInput,
+  type InsuranceRateView,
+  type SalaryBoardData,
+  type SalaryBoardRow,
+  type SalaryPolicyView,
+} from "@/lib/hr/salary-board-model";
 import {
   currentSalaryRow,
   SALARY_MSG,
@@ -21,6 +34,7 @@ import {
 } from "@/lib/hr/salary-model";
 
 export type { SalaryExportColumns, SalaryPanel } from "@/lib/hr/salary-model";
+export type { SalaryBoardData, SalaryBoardRow } from "@/lib/hr/salary-board-model";
 
 // Lương nhân viên (OGS-68). Server-only, KHÔNG "use server". DUY NHẤT nơi đọc bảng hr_employee_salary / hr_employee_tax_insurance.
 // Mọi đường vào (tab Lương, link ?tab=salary, xuất Excel, action) gọi canAccessSalary / requireSalaryAccess ở đây và ghi
@@ -100,12 +114,16 @@ export async function loadSalaryPanel(employeeId: string): Promise<SalaryPanel |
         mealAllowance: true,
         gross: true,
         reason: true,
+        bonusAmount: true,
+        bonusNote: true,
+        approvedBy: { select: { name: true } },
         createdAt: true,
         createdBy: { select: { name: true } },
       },
     }),
     db.employeeTaxInsurance.findUnique({ where: { employeeId } }),
   ]);
+  const approvers = await loadSalaryApprovers();
   const views: SalaryRowView[] = sortSalaryRows(
     rows.map((r) => ({
       id: r.id,
@@ -116,6 +134,9 @@ export async function loadSalaryPanel(employeeId: string): Promise<SalaryPanel |
       mealAllowance: num(r.mealAllowance),
       gross: num(r.gross),
       reason: r.reason,
+      bonusAmount: r.bonusAmount == null ? null : num(r.bonusAmount),
+      bonusNote: r.bonusNote,
+      approvedByName: r.approvedBy?.name ?? null,
       createdByName: r.createdBy?.name ?? null,
       createdAt: r.createdAt.toISOString(),
     })),
@@ -133,7 +154,159 @@ export async function loadSalaryPanel(employeeId: string): Promise<SalaryPanel |
       insuranceSalary: tax?.insuranceSalary == null ? null : num(tax.insuranceSalary),
       updatedAt: tax?.updatedAt.toISOString() ?? null,
     },
+    approvers,
   };
+}
+
+/** Ô chọn "Người duyệt" (OGS-422): tài khoản người thật, chưa khoá. Chỉ tên — không kèm dữ liệu lương. */
+async function loadSalaryApprovers(): Promise<{ id: string; name: string }[]> {
+  return db.user.findMany({
+    where: { ...humanUserWhere(), accountStatus: { not: "LOCKED" } },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+    take: 1000,
+  });
+}
+
+/** Người duyệt có thật và chưa khoá (kiểm lúc lưu dòng lương). */
+export async function isSalaryApprover(userId: string): Promise<boolean> {
+  const user = await db.user.findFirst({ where: { id: userId, ...humanUserWhere(), accountStatus: { not: "LOCKED" } }, select: { id: true } });
+  return !!user;
+}
+
+// ---------- Tab 6 Lương & phúc lợi (OGS-422) ----------
+// Mọi hàm dưới đây TỰ kiểm quyền lương của người gọi (canAccessSalary) TRƯỚC khi đọc — kể cả khi nơi gọi đã kiểm (chặn 2 lớp).
+// Không có quyền → ActionError (nơi gọi đã ghi log "bị từ chối" qua requireSalaryAccess).
+
+async function assertSalaryAccess(actorUserId: string): Promise<void> {
+  if (!(await canAccessSalary(actorUserId))) throw new ActionError(SALARY_MSG.forbidden);
+}
+
+/** NV cần cho bảng lương (đã lọc theo phạm vi người xem: loadEmployeeRows). */
+export interface SalaryBoardEmployee {
+  id: string;
+  code: string | null;
+  fullName: string;
+  jobTitleName: string | null;
+}
+
+/** Mọi bản chính sách (mới nhất trên cùng). */
+export async function loadSalaryPolicies(actorUserId: string): Promise<SalaryPolicyView[]> {
+  await assertSalaryAccess(actorUserId);
+  const rows = await db.hrSalaryPolicy.findMany({
+    orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+    take: 1000,
+    select: { id: true, type: true, content: true, effectiveDate: true, createdAt: true, createdBy: { select: { name: true } } },
+  });
+  return rows.flatMap((r) =>
+    isPolicyType(r.type)
+      ? [{ id: r.id, type: r.type, content: r.content, effectiveDate: toYmd(r.effectiveDate), createdAt: r.createdAt.toISOString(), createdByName: r.createdBy?.name ?? null }]
+      : [],
+  );
+}
+
+/** Mọi bản tỷ lệ BH (mới nhất trên cùng). Mặc định rỗng — không gieo số. */
+export async function loadInsuranceRates(actorUserId: string): Promise<InsuranceRateView[]> {
+  await assertSalaryAccess(actorUserId);
+  const rows = await db.hrInsuranceRate.findMany({
+    orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+    take: 1000,
+    select: {
+      id: true,
+      kind: true,
+      employeeRate: true,
+      employerRate: true,
+      effectiveDate: true,
+      createdAt: true,
+      createdBy: { select: { name: true } },
+    },
+  });
+  return rows.flatMap((r) =>
+    isInsuranceKind(r.kind)
+      ? [
+          {
+            id: r.id,
+            kind: r.kind,
+            employeeRate: Number(r.employeeRate),
+            employerRate: Number(r.employerRate),
+            effectiveDate: toYmd(r.effectiveDate),
+            createdAt: r.createdAt.toISOString(),
+            createdByName: r.createdBy?.name ?? null,
+          },
+        ]
+      : [],
+  );
+}
+
+/** Bảng lương: mỗi NV 1 dòng (mức đang áp dụng, chưa có thì mức sắp áp dụng) + cột BH tính theo tỷ lệ đang áp dụng. */
+export async function loadSalaryBoardRows(
+  actorUserId: string,
+  employees: readonly SalaryBoardEmployee[],
+  rates: readonly InsuranceRateView[],
+  today: string,
+): Promise<SalaryBoardRow[]> {
+  await assertSalaryAccess(actorUserId);
+  const ids = employees.map((e) => e.id);
+  if (ids.length === 0) return [];
+  const [salaries, taxes] = await Promise.all([
+    db.employeeSalary.findMany({
+      where: { employeeId: { in: ids } },
+      select: {
+        id: true,
+        employeeId: true,
+        effectiveFrom: true,
+        createdAt: true,
+        baseSalary: true,
+        phoneAllowance: true,
+        travelAllowance: true,
+        mealAllowance: true,
+        bonusAmount: true,
+        bonusNote: true,
+      },
+    }),
+    db.employeeTaxInsurance.findMany({ where: { employeeId: { in: ids } }, select: { employeeId: true, insuranceSalary: true } }),
+  ]);
+  const byEmployee = new Map<string, BoardSalaryInput[]>();
+  for (const r of salaries) {
+    const list = byEmployee.get(r.employeeId) ?? [];
+    list.push({
+      id: r.id,
+      effectiveDate: toYmd(r.effectiveFrom),
+      createdAt: r.createdAt.toISOString(),
+      baseSalary: num(r.baseSalary),
+      phoneAllowance: num(r.phoneAllowance),
+      travelAllowance: num(r.travelAllowance),
+      mealAllowance: num(r.mealAllowance),
+      bonusAmount: r.bonusAmount == null ? null : num(r.bonusAmount),
+      bonusNote: r.bonusNote,
+    });
+    byEmployee.set(r.employeeId, list);
+  }
+  const insuranceBy = new Map(taxes.map((t) => [t.employeeId, t.insuranceSalary == null ? null : num(t.insuranceSalary)]));
+  const rateNow = currentRates(rates, today);
+  return employees.map((e) => buildBoardRow(e, byEmployee.get(e.id) ?? [], insuranceBy.get(e.id) ?? null, rateNow, today));
+}
+
+/** Dữ liệu tab 6: bảng lương + chính sách + tỷ lệ BH. */
+export async function loadSalaryBoard(actorUserId: string, employees: readonly SalaryBoardEmployee[]): Promise<SalaryBoardData> {
+  await assertSalaryAccess(actorUserId);
+  const today = vnToday();
+  const [policies, rates] = await Promise.all([loadSalaryPolicies(actorUserId), loadInsuranceRates(actorUserId)]);
+  const rows = await loadSalaryBoardRows(actorUserId, employees, rates, today);
+  return { today, rows, policies, rates };
+}
+
+/** Xuất bảng lương: đúng các NV trong phạm vi người xem, lọc theo ô tìm (nếu có). */
+export async function loadSalaryBoardExport(
+  actorUserId: string,
+  employees: readonly SalaryBoardEmployee[],
+  query: string | null,
+): Promise<{ today: string; rows: SalaryBoardRow[] }> {
+  await assertSalaryAccess(actorUserId);
+  const today = vnToday();
+  const rates = await loadInsuranceRates(actorUserId);
+  const rows = await loadSalaryBoardRows(actorUserId, filterBoardRows(employees, query), rates, today);
+  return { today, rows };
 }
 
 /** Lương hiện hành + thuế / BH của các NV được xuất. Chỉ gọi khi đã kiểm quyền lương. */

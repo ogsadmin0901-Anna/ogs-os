@@ -2541,6 +2541,11 @@ model User {
   /// Mục checklist nghỉ việc người này đã tick (OGS-419).
   employeeOffboardingTicks    EmployeeOffboardingItem[] @relation("EmployeeOffboardingDoneBy")
   employeeSalaryEdits         EmployeeSalary[]       @relation("EmployeeSalaryCreator")
+  /// Dòng lương ghi người này là "người duyệt" (OGS-422 — chỉ để ghi lại, không có bước duyệt).
+  employeeSalaryApprovals     EmployeeSalary[]       @relation("EmployeeSalaryApprover")
+  /// Bản chính sách lương / phúc lợi và tỷ lệ bảo hiểm người này thêm (OGS-422).
+  hrSalaryPolicyEdits         HrSalaryPolicy[]       @relation("HrSalaryPolicyCreator")
+  hrInsuranceRateEdits        HrInsuranceRate[]      @relation("HrInsuranceRateCreator")
   employeeTaxEdits            EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs                HrAccessLog[]          @relation("HrAccessLogActor")
   /// Hàng chờ phân công lại (OGS-168): việc của người này khi bị khóa / người được chọn nhận / người đã xử lý.
@@ -6565,12 +6570,55 @@ model EmployeeSalary {
   /// = lương căn bản + 3 phụ cấp, server tính lúc thêm.
   gross           BigInt
   reason          String   @db.VarChar(500)
+  /// Thưởng / commission HR nhập tay cho mức này (OGS-422, VND, trống = chưa có). Không đọc số FIN đã chi.
+  bonusAmount     BigInt?
+  /// Ghi chú thưởng / commission, vd "3% doanh số" (OGS-422).
+  bonusNote       String?  @db.VarChar(200)
+  /// Người duyệt — CHỈ để ghi lại, không có bước chờ duyệt (OGS-422 Q2).
+  approvedById    String?  @db.VarChar(30)
+  approvedBy      User?    @relation("EmployeeSalaryApprover", fields: [approvedById], references: [id], onDelete: SetNull)
   createdById     String?  @db.VarChar(30)
   createdBy       User?    @relation("EmployeeSalaryCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt       DateTime @default(now()) @db.Timestamptz()
 
   @@index([employeeId, effectiveFrom])
   @@map("hr_employee_salary")
+}
+
+/// Chính sách lương tháng 13 / phúc lợi / incentive (OGS-422) — văn bản có ngày hiệu lực, CHỈ THÊM: sửa = thêm bản mới, bản cũ giữ
+/// nguyên (trigger chặn UPDATE: prisma/sql/2027-01-01-ogs422-salary-board.sql). Bản đang áp dụng = ngày hiệu lực lớn nhất ≤ hôm nay
+/// (trùng ngày → bản tạo sau). Chỉ quyền lương đọc / ghi (src/lib/hr/salary-server.ts).
+model HrSalaryPolicy {
+  id            String   @id @default(cuid(2)) @db.VarChar(30)
+  /// THIRTEENTH_MONTH | BENEFIT | INCENTIVE (CHECK trong SQL).
+  type          String   @db.VarChar(20)
+  content       String   @db.Text
+  effectiveDate DateTime @db.Date
+  createdById   String?  @db.VarChar(30)
+  createdBy     User?    @relation("HrSalaryPolicyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now()) @db.Timestamptz()
+
+  @@index([type, effectiveDate])
+  @@map("hr_salary_policy")
+}
+
+/// Tỷ lệ đóng BHXH / BHYT / BHTN (%) — người có quyền lương nhập sau khi FIN xác nhận (OGS-422). Mặc định KHÔNG có dòng nào. CHỈ
+/// THÊM như HrSalaryPolicy. Cột BH ở bảng lương = mức lương đóng BH × tỷ lệ đang áp dụng — chỉ để xem, không phải payroll.
+model HrInsuranceRate {
+  id            String   @id @default(cuid(2)) @db.VarChar(30)
+  /// BHXH | BHYT | BHTN (CHECK trong SQL).
+  kind          String   @db.VarChar(10)
+  /// Phần người lao động (%), vd 8.00.
+  employeeRate  Decimal  @db.Decimal(5, 2)
+  /// Phần công ty (%), vd 17.50.
+  employerRate  Decimal  @db.Decimal(5, 2)
+  effectiveDate DateTime @db.Date
+  createdById   String?  @db.VarChar(30)
+  createdBy     User?    @relation("HrInsuranceRateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now()) @db.Timestamptz()
+
+  @@index([kind, effectiveDate])
+  @@map("hr_insurance_rate")
 }
 
 /// Thuế / bảo hiểm cá nhân — giá trị hiện tại (không lịch sử). Bảng riêng, KHÔNG nằm trong EmployeePersonal.

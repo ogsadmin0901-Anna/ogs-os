@@ -9,9 +9,9 @@ import { loadEmployeeRows } from "@/lib/hr/queries";
 import { logHrAccess } from "@/lib/hr/salary-server";
 import { deniedRedirectHref } from "@/lib/rbac/project-gate-model";
 
-// Tab "Lịch sử hiệu lực lương" của People (OGS-204, G2): chọn 1 nhân viên → hiện tab Lương của hồ sơ (OGS-68, SalaryTab). Chỉ người có
-// quyền lương (hr.salary — canAccessSalary); không có → ghi log "bị từ chối" rồi về Việc của tôi kèm "Không có quyền". Trang KHÔNG gửi
-// số tiền nào: SalaryTab tự tải qua action getEmployeeSalary (kiểm quyền lại + ghi log XEM mỗi lần). Chọn nhân viên lưu ở ?employee=<id>.
+// Tab 6 "Lương & phúc lợi" của People (OGS-204 → OGS-422): bảng lương toàn công ty + Chính sách + Tỷ lệ BH; ?employee=<id> (bấm 1 dòng /
+// link cũ) → lịch sử lương của người đó. Chỉ người có quyền lương (hr.salary — canAccessSalary); không có → ghi log "bị từ chối" rồi về
+// Việc của tôi kèm "Không có quyền". Trang KHÔNG gửi số tiền nào: SalaryBoard / SalaryTab tự tải qua action (kiểm quyền lại + ghi log).
 export default async function HrSalaryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await getTranslations("app.dashboard.hr.salary.page");
   const [{ session, viewer }, sp] = await Promise.all([requireHrDirectoryPage(), searchParams]);
@@ -20,16 +20,17 @@ export default async function HrSalaryPage({ searchParams }: { searchParams: Pro
     await logHrAccess({ actorUserId: session.user.id, action: "VIEW", section: "SALARY", result: "DENIED" });
     redirect(deniedRedirectHref(MY_WORK_HREF, "hr"));
   }
-  const employees = (await loadEmployeeRows(viewer)).map((e) => ({ id: e.id, fullName: e.fullName, code: e.code, status: e.status }));
   const wanted = typeof sp.employee === "string" && isId(sp.employee) ? sp.employee : null;
-  const selectedId = wanted && employees.some((e) => e.id === wanted) ? wanted : null;
+  // Chỉ mở được người nằm trong phạm vi người xem (cùng nguồn với danh sách nhân viên).
+  const match = wanted ? (await loadEmployeeRows(viewer)).find((e) => e.id === wanted) : undefined;
+  const selected = match ? { id: match.id, fullName: match.fullName, code: match.code } : null;
   return (
     <div className="space-y-5">
       <div>
         <p className="text-[13px] text-slate-500">{t("subtitle")}</p>
       </div>
       <HrNav access={nav} />
-      <SalaryHistoryView employees={employees} selectedId={selectedId} />
+      <SalaryHistoryView selected={selected} />
     </div>
   );
 }
