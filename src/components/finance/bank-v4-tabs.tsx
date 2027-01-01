@@ -8,6 +8,9 @@
 //  - Giao dịch: bảng ĐÚNG 6 cột (Mã BNK cuối) + ô tìm; bấm dòng → drawer đủ 25 cột sheet 05 (+ Sửa / Xóa cho finance.manage).
 //  - Đối soát (finance.recon.view): 4 thẻ đếm, hàng chờ (nút Kiểm tra → drawer: phân bổ hiện có, số còn chưa phân bổ, gợi ý khớp — chỉ tạo
 //    dòng khớp khi người có finance.manage bấm Xác nhận), bảng Đối chiếu số dư sao kê, rồi Bảng A + Bảng B sheet 06 đầy đủ như tab cũ.
+// OGS-434 — kỳ "Cả năm YYYY": bảng / số đếm / hàng chờ lấy cả 12 tháng; Đầu kỳ = Opening tháng 01, Vào / Ra = tổng năm, Chênh lệch cả năm
+// chỉ theo Closing tháng 12 (thiếu → "Chưa có"); tháng chưa có dòng Bảng B → "Chưa có dữ liệu: 12/2026" dưới thẻ Vào / Ra / Cuối kỳ.
+// Ô "số kỳ có chênh lệch" giữ cách đếm cũ (PO chốt Q4 = A).
 // Rỗng → "Chưa có…"; lọc / tìm không ra → "Không có dòng khớp"; đang tải: khung; lỗi tải: page.tsx hiện Thử lại. Không ghi số tiền / nội
 // dung giao dịch vào log.
 
@@ -43,6 +46,7 @@ import {
   type BankTableColumn,
   type MatchSuggestion,
 } from "@/lib/finance/bank-tab-model";
+import { inPeriod, isYearPeriod, monthSlash } from "@/lib/finance/finance-year-period";
 import { cn } from "@/lib/utils";
 
 const EMPTY = "—";
@@ -71,6 +75,7 @@ function BankKpis({ summary, accountSelected }: { summary: BankPeriodSummary; ac
     return <V4KpiCards ariaLabel={t("aria")} items={Object.values(label).map((l) => ({ label: l, ...note }))} />;
   }
   const noOpening = summary.opening === null;
+  if (isYearPeriod(summary.month)) return <BankYearKpis summary={summary} />;
   const closingHint =
     summary.closing === null
       ? t("noOpeningHint")
@@ -87,6 +92,36 @@ function BankKpis({ summary, accountSelected }: { summary: BankPeriodSummary; ac
         { label: label.moneyIn, value: f.vnd(summary.moneyIn), hint: t("moneyInHint") },
         { label: label.totalOut, value: f.vnd(summary.totalOut), hint: t("totalOutHint", { fees: f.vnd(summary.fees) }) },
         noOpening ? { label: label.closing, value: t("noOpening"), hint: closingHint, note: true } : { label: label.closing, value: f.vnd(summary.closing), hint: closingHint },
+      ]}
+    />
+  );
+}
+
+/** OGS-434: 4 KPI của kỳ năm — Opening tháng 01, Vào / Ra cả năm, Cuối kỳ + Chênh lệch cả năm theo Closing tháng 12; ghi tháng thiếu dữ liệu. */
+function BankYearKpis({ summary }: { summary: BankPeriodSummary }) {
+  const t = useTranslations("components.finance.bankV4.kpi");
+  const f = useFinFmt();
+  const year = summary.month;
+  const missing = summary.missingMonths?.length ? t("missing", { months: summary.missingMonths.map(monthSlash).join(", ") }) : null;
+  const withMissing = (hint: string) => (missing ? `${hint} · ${missing}` : hint);
+  const diffText =
+    summary.statementClosing === null
+      ? t("yearDiffMissing", { year })
+      : summary.diff === null
+        ? t("yearStatementOnly", { year, closing: f.vnd(summary.statementClosing) })
+        : t("yearDiff", { year, closing: f.vnd(summary.statementClosing), diff: f.vnd(summary.diff) });
+  return (
+    <V4KpiCards
+      ariaLabel={t("aria")}
+      items={[
+        summary.opening === null
+          ? { label: t("opening"), value: t("noOpeningShort"), hint: t("noOpeningYearHint", { year }), note: true }
+          : { label: t("opening"), value: f.vnd(summary.opening), hint: t("openingYearHint", { year }) },
+        { label: t("moneyIn"), value: f.vnd(summary.moneyIn), hint: withMissing(t("moneyInYearHint")) },
+        { label: t("totalOut"), value: f.vnd(summary.totalOut), hint: withMissing(t("totalOutHint", { fees: f.vnd(summary.fees) })) },
+        summary.closing === null
+          ? { label: t("closing"), value: t("noOpeningShort"), hint: withMissing(`${t("noOpeningYearHint", { year })} · ${diffText}`), note: true }
+          : { label: t("closing"), value: f.vnd(summary.closing), hint: withMissing(diffText) },
       ]}
     />
   );
@@ -494,7 +529,7 @@ export function BankReconTab({
 
   const balanceRows = balanceCheckRows(view.months);
   const balanceColumns: V4Column<BankPeriodSummary>[] = [
-    { key: "month", header: tR("colMonth"), cell: (s) => <span className={cn(s.month === view.month && "font-semibold text-os-ink")}>{`${s.month.slice(5, 7)}/${s.month.slice(0, 4)}`}</span> },
+    { key: "month", header: tR("colMonth"), cell: (s) => <span className={cn(inPeriod(`${s.month}-01`, view.month) && "font-semibold text-os-ink")}>{`${s.month.slice(5, 7)}/${s.month.slice(0, 4)}`}</span> },
     { key: "opening", header: tR("colOpening"), num: true, cell: (s) => (s.opening === null ? <span className="text-amber-700">{tR("noOpeningShort")}</span> : f.vnd(s.opening)) },
     { key: "in", header: tR("colIn"), num: true, cell: (s) => f.vnd(s.moneyIn) },
     { key: "out", header: tR("colOut"), num: true, cell: (s) => f.vnd(s.totalOut) },

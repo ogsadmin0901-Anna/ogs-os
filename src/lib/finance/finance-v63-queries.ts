@@ -5,7 +5,7 @@ import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
 import { buildArApAging, loadBankMonthRows, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
-import { bankAccountsOf, bankPeriodOf, bankPeriodSummary, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
+import { bankAccountsOf, bankPeriodOfRange, bankSummaryOfPeriod, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
 import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { contractStatusOfCode, invoiceStatusMatches, monthBounds, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
@@ -21,7 +21,7 @@ import {
   taskDeadlineWhere,
   workItemScope,
 } from "@/lib/finance/finance-scope";
-import { buildDashboard, dashboardAsOf, dashboardChartMonths, dashboardRange, type DashboardView } from "@/lib/finance/finance-dashboard-model";
+import { buildDashboard, dashboardAsOf, dashboardChartMonthsOf, dashboardRange, type DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
 import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
 import { vnDateOnly } from "@/lib/vn-time";
@@ -91,7 +91,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
   await requireFinanceView();
   const today = ymd(vnDateOnly())!;
   const range = dashboardRange(f.from, f.to);
-  const chart = dashboardChartMonths(range.toMonth);
+  // OGS-434: trọn 1 năm → biểu đồ 12 tháng của năm; còn lại 3 tháng kết thúc ở tháng cuối kỳ (như trước).
+  const chart = dashboardChartMonthsOf(range);
   const periodDates = { gte: dbDay(range.from), lte: dbDay(range.to) };
   const [invoices, expenses, docExpenses, bankRows, aging, bankTxns] = await Promise.all([
     // Mọi loại hóa đơn có ngày D1 trong kỳ: Doanh thu (chỉ loại Doanh thu — buildPnlReport), cọc / thu hộ (callout), thiếu chứng từ.
@@ -336,16 +337,17 @@ export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudge
 }
 
 /**
- * OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc. OGS-404: tab Ngân hàng & Đối soát lọc theo Kỳ (tháng của ngày Từ),
- * Tài khoản (?account=) và Trạng thái đối soát (?status=) — cùng cách lọc với bảng trên màn (file Xuất Excel / CSV "Bảng đang xem").
+ * OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc. OGS-404: tab Ngân hàng & Đối soát lọc theo Kỳ (tháng của ngày Từ;
+ * OGS-434: Từ–Đến trọn 1 năm → cả năm), Tài khoản (?account=) và Trạng thái đối soát (?status=) — cùng cách lọc với bảng trên màn (file
+ * Xuất Excel / CSV "Bảng đang xem").
  */
 export async function loadBankRowsFor(f: FinanceFilters, account: string | null): Promise<BankRow[]> {
-  return filterBankRows(await loadBankRows(), { month: bankPeriodOf(f.from), account, status: isBankReconStatus(f.status) ? f.status : null });
+  return filterBankRows(await loadBankRows(), { month: bankPeriodOfRange(f.from, f.to), account, status: isBankReconStatus(f.status) ? f.status : null });
 }
 
 /** OGS-404: dữ liệu tab Ngân hàng & Đối soát (cả 2 sub-tab). */
 export interface BankTabView {
-  /** Kỳ "YYYY-MM". */
+  /** Kỳ: tháng "YYYY-MM" hoặc năm "YYYY" (OGS-434). */
   month: string;
   /** Giao dịch của kỳ + tài khoản đang chọn (CHƯA lọc trạng thái — thẻ đếm cần đủ). */
   rows: BankRow[];
@@ -353,18 +355,18 @@ export interface BankTabView {
   accounts: string[];
   /** Bảng B sheet 06 (mọi tháng, gộp mọi tài khoản). */
   months: MonthRow[];
-  /** 4 KPI của kỳ (Bảng B gộp mọi tài khoản). */
+  /** 4 KPI của kỳ (Bảng B gộp mọi tài khoản). Kỳ năm: + tháng thiếu dữ liệu, chênh lệch theo Closing tháng 12 (OGS-434). */
   summary: BankPeriodSummary;
 }
 
 export async function loadBankTabView(f: FinanceFilters, account: string | null): Promise<BankTabView> {
-  const month = bankPeriodOf(f.from);
+  const month = bankPeriodOfRange(f.from, f.to);
   const [all, months] = await Promise.all([loadBankRows(), loadBankMonthRows()]);
   return {
     month,
     rows: filterBankRows(all, { month, account, status: null }),
     accounts: bankAccountsOf(all),
     months,
-    summary: bankPeriodSummary(months, month),
+    summary: bankSummaryOfPeriod(months, month, ymd(vnDateOnly())!.slice(0, 7)),
   };
 }
