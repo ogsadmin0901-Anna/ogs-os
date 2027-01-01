@@ -33,6 +33,11 @@ export function isEditableTemplateName(name: unknown): name is string {
   return EDITABLE_TEMPLATES.some((t) => t.name === name);
 }
 
+/** OGS-433: tên mẫu → khoá trên URL (?mau=); mẫu không sửa được trên màn hình → null (màn Áp mẫu không hiện nút "Sửa mẫu"). */
+export function editableTemplateKeyOf(name: unknown): EditableTemplateKey | null {
+  return EDITABLE_TEMPLATES.find((t) => t.name === name)?.key ?? null;
+}
+
 export const VERSION_SOURCE_CODE = "code";
 export const VERSION_SOURCE_SCREEN = "screen";
 

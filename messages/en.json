@@ -122,6 +122,7 @@
             "nguonCode": "Release"
           },
           "editor": {
+            "quayLaiApMau": "Back to Apply template",
             "chonMau": "Choose template",
             "sua": "Edit",
             "coBanMoi": "A new template version came with a release",
@@ -15383,6 +15384,7 @@
         "ghiChu2": "Commercial operations (previously a separate page) now lives in Clients, scoped to each role's clients. Finance doesn't have this tab."
       },
       "apply": {
+        "suaMau": "Edit template",
         "moTa": "Pick a brand, project and start date, preview the standard task set, then confirm once.",
         "khongApDuoc": "The {role} role can't apply task templates.",
         "chuaCoMau": "No task template for this growth source yet. Send the SOP checklist to add one.",
