@@ -63,6 +63,8 @@ export async function saveAttendanceSettings(actor: OtActor, body: unknown): Pro
     workWeekdays: v.workWeekdays,
     shiftStartMin: v.shiftStartMin,
     lateGraceMinutes: v.graceMinutes,
+    // OGS-423: không gửi giờ ra ca (App cũ) → giữ giờ đang lưu (mặc định 18:00 của cột).
+    ...(v.shiftEndMin === undefined ? {} : { shiftEndMin: v.shiftEndMin }),
     annualLeaveDays: v.annualLeaveDays,
     updatedById: actor.userId,
   };

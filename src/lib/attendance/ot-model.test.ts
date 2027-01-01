@@ -13,6 +13,8 @@ import {
   canSubmitOt,
   canViewOtReport,
   checkOtBatch,
+  otActLevel,
+  roleApproveLevelOf,
   clockToDate,
   compareReportRows,
   dateToClock,
@@ -153,27 +155,69 @@ test("AC5: lô duyệt — trả sửa lý do trống bị chặn; id trùng g�
 });
 
 test("AC4 / AC5 / AC11: kiểm lô tất cả hoặc không gì — sai cấp, kỳ khoá, đã đổi trạng thái đều chặn cả lô và nêu mã", () => {
-  const row = (id: string, status: string, period = "2026-12", team: string | null = "t1") => ({ id, code: `OT-${id}`, status, period, userTeamId: team });
+  // OGS-423: cấp Manager = quản lý trực tiếp theo hồ sơ (managerUserId), không theo team / vai.
+  const row = (id: string, status: string, period = "2026-12", managerUserId: string | null = "m1", userId = "u1") => ({
+    id,
+    code: `OT-${id}`,
+    status,
+    period,
+    userId,
+    managerUserId,
+  });
   const rows = [row("1", "pending_mgr"), row("2", "pending_mgr"), row("3", "pending_mgr")];
   const none = new Set<string>();
-  assert.deepEqual(checkOtBatch({ ids: ["1", "2", "3"], rows, level: "mgr", lockedPeriods: none, managerTeamIds: new Set(["t1"]) }), { ok: true });
+  const mgr = { userId: "m1", roleLevel: null };
+  const ok = checkOtBatch({ ids: ["1", "2", "3"], rows, actor: mgr, lockedPeriods: none });
+  assert.ok(ok.ok && [...ok.levels.values()].every((l) => l === "mgr"));
   // HR / CEO duyệt phiếu Chờ Manager → chặn (403).
-  const hr = checkOtBatch({ ids: ["1"], rows, level: "hr", lockedPeriods: none });
+  const hr = checkOtBatch({ ids: ["1"], rows, actor: { userId: "h1", roleLevel: "hr" }, lockedPeriods: none });
   assert.ok(!hr.ok && hr.status === 403 && hr.codes[0] === "OT-1");
-  assert.equal(checkOtBatch({ ids: ["1"], rows, level: "ceo", lockedPeriods: none }).ok, false);
-  // Manager khác team → chặn.
-  const other = checkOtBatch({ ids: ["1"], rows, level: "mgr", lockedPeriods: none, managerTeamIds: new Set(["t2"]) });
+  assert.equal(checkOtBatch({ ids: ["1"], rows, actor: { userId: "c1", roleLevel: "ceo" }, lockedPeriods: none }).ok, false);
+  // Không phải quản lý trực tiếp của người gửi → chặn.
+  const other = checkOtBatch({ ids: ["1"], rows, actor: { userId: "m2", roleLevel: null }, lockedPeriods: none });
   assert.ok(!other.ok && other.status === 403);
   // 1 dòng lỗi trong lô → cả lô chặn, nêu đúng mã dòng lỗi.
   const mixed = [row("1", "pending_hr"), row("2", "approved"), row("3", "pending_hr", "2026-11")];
-  const r = checkOtBatch({ ids: ["1", "2", "3"], rows: mixed, level: "hr", lockedPeriods: new Set(["2026-11"]) });
+  const hrActor = { userId: "h1", roleLevel: "hr" as const };
+  const r = checkOtBatch({ ids: ["1", "2", "3"], rows: mixed, actor: hrActor, lockedPeriods: new Set(["2026-11"]) });
   assert.ok(!r.ok);
   assert.equal(r.status, 409);
   assert.deepEqual(r.codes, ["OT-3"]);
   assert.match(r.message, /OT-3/);
-  const changed = checkOtBatch({ ids: ["1", "2"], rows: mixed, level: "hr", lockedPeriods: none });
+  const changed = checkOtBatch({ ids: ["1", "2"], rows: mixed, actor: hrActor, lockedPeriods: none });
   assert.ok(!changed.ok && changed.codes.join() === "OT-2" && /Không phiếu nào được đổi/.test(changed.message));
-  assert.equal(checkOtBatch({ ids: ["x"], rows: mixed, level: "hr", lockedPeriods: none }).ok, false);
+  assert.equal(checkOtBatch({ ids: ["x"], rows: mixed, actor: hrActor, lockedPeriods: none }).ok, false);
+});
+
+test("OGS-423 AC2 / AC3: quản lý trực tiếp duyệt cấp 1 không cần vai; người gửi không tự duyệt ở cấp nào; lô trộn cấp", () => {
+  const base = { period: "2027-01", code: "OT-9" };
+  // Quản lý trực tiếp không giữ vai nào vẫn duyệt được cấp Manager.
+  assert.equal(otActLevel({ status: "pending_mgr", userId: "u1", managerUserId: "m1" }, { userId: "m1", roleLevel: null }), "mgr");
+  // Chưa có quản lý hợp lệ → không ai duyệt được cấp Manager (phiếu nằm lại, vào danh sách lệch).
+  assert.equal(otActLevel({ status: "pending_mgr", userId: "u1", managerUserId: null }, { userId: "m1", roleLevel: "hr" }), null);
+  // Người gửi là Nhân sự / CEO vẫn không duyệt phiếu của mình.
+  assert.equal(otActLevel({ status: "pending_hr", userId: "h1", managerUserId: "m1" }, { userId: "h1", roleLevel: "hr" }), null);
+  assert.equal(otActLevel({ status: "pending_ceo", userId: "c1", managerUserId: "m1" }, { userId: "c1", roleLevel: "ceo" }), null);
+  const own = checkOtBatch({ ids: ["a"], rows: [{ ...base, id: "a", status: "pending_hr", userId: "h1", managerUserId: "m1" }], actor: { userId: "h1", roleLevel: "hr" }, lockedPeriods: new Set() });
+  assert.ok(!own.ok && own.code === "ot_own" && own.status === 403);
+  // Nhân sự đồng thời là quản lý trực tiếp: 1 lô gồm phiếu Chờ Manager (người của mình) + Chờ HR.
+  const mixed = checkOtBatch({
+    ids: ["a", "b"],
+    rows: [
+      { ...base, id: "a", code: "OT-1", status: "pending_mgr", userId: "u1", managerUserId: "h1" },
+      { ...base, id: "b", code: "OT-2", status: "pending_hr", userId: "u2", managerUserId: "m9" },
+    ],
+    actor: { userId: "h1", roleLevel: "hr" },
+    lockedPeriods: new Set(),
+  });
+  assert.ok(mixed.ok);
+  assert.deepEqual([...mixed.levels.entries()], [["a", "mgr"], ["b", "hr"]]);
+  // Cấp theo vai bỏ qua vai Quản lý: Quản lý + Tài chính & Nhân sự → hr; chỉ Quản lý → null.
+  const has = () => true;
+  assert.equal(roleApproveLevelOf({ role: ["mgr", "finppl"], has }), "hr");
+  assert.equal(roleApproveLevelOf({ role: ["mgr"], has }), null);
+  assert.equal(roleApproveLevelOf({ role: "ceo", has }), "ceo");
+  assert.equal(roleApproveLevelOf({ role: "ppl", has: () => false }), null);
 });
 
 test("AC7: giờ OT chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm các phiếu Chờ…", () => {
@@ -272,6 +316,11 @@ test("AC8: Excel 1 sheet Timesheet Import, đúng 12 cột theo thứ tự tab 0
     ot_holiday_h: 2,
     ot_total_h: 3.5,
     pending_count: 4,
+    late_count: null,
+    early_count: null,
+    missing_out_count: null,
+    unmarked_count: null,
+    anomaly_count: null,
   };
   const cells = exportRowOf("2026-12", row);
   assert.equal(cells.length, 12);

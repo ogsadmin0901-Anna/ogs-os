@@ -20,10 +20,11 @@ import {
 } from "@/components/attendance/ot-shared";
 import { OT_DESCRIPTION_MAX, OT_TYPES, otHoursOf, parseClock, type OtRequestApi, type OtType } from "@/lib/attendance/ot-model";
 import { cn } from "@/lib/utils";
+import { EvidenceList, EvidencePicker, type UploadedEvidence } from "@/components/attendance/attendance-evidence";
 
 // Tab "OT của tôi" (chỉ Commercial Staff — OGS-195, W39): nút Gửi OT mở form 5 ô; bảng phiếu của tôi; phiếu Trả sửa có nút Sửa và gửi lại.
 // Số giờ trên form chỉ để xem — máy chủ tính lại khi lưu (không gửi giờ lên). Lỗi (trùng giờ, kỳ khoá, chưa có Manager) hiện đúng câu
-// máy chủ trả về.
+// máy chủ trả về. OGS-423: ô Bằng chứng (không bắt buộc, 0–5 ảnh / PDF) trên form + cột Bằng chứng trong bảng.
 
 const URL = "/api/v1/attendance/ot";
 
@@ -68,6 +69,11 @@ export function OtMinePanel({ today }: { today: string }) {
     { key: "type", header: t("col.type"), cell: (r) => typeLabel(r.ot_type) },
     { key: "description", header: t("col.description"), cell: (r) => <span className="line-clamp-2 break-words">{r.description}</span> },
     { key: "status", header: t("col.status"), mobile: "status", cell: (r) => <OtStatusChip status={r.status} /> },
+    {
+      key: "evidence",
+      header: t("col.evidence"),
+      cell: (r) => (r.evidence && r.evidence.length > 0 ? <EvidenceList items={r.evidence} /> : <span className="text-slate-500">{t("empty")}</span>),
+    },
     { key: "reason", header: t("col.returnReason"), cell: (r) => <span className="break-words">{r.return_reason ?? t("empty")}</span> },
     {
       key: "action",
@@ -145,6 +151,8 @@ function OtFormDialog({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [evidence, setEvidence] = useState<UploadedEvidence[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const from = parseClock(form.from_time);
   const to = parseClock(form.to_time);
@@ -154,10 +162,17 @@ function OtFormDialog({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const submit = async () => {
-    if (!ready || busy) return;
+    if (!ready || busy || uploading) return;
     setBusy(true);
     setError(null);
-    const body = { ot_date: form.ot_date, from_time: form.from_time, to_time: form.to_time, ot_type: form.ot_type, description: form.description };
+    const body = {
+      ot_date: form.ot_date,
+      from_time: form.from_time,
+      to_time: form.to_time,
+      ot_type: form.ot_type,
+      description: form.description,
+      evidence: evidence.map((e) => e.key),
+    };
     const r = editingRow
       ? await otCall<OtRequestApi>(`${URL}/${encodeURIComponent(editingRow.id)}`, { method: "PATCH", body })
       : await otCall<OtRequestApi>(URL, { method: "POST", body });
@@ -177,7 +192,7 @@ function OtFormDialog({
           <button type="button" onClick={onClose} disabled={busy} className={OT_BTN_SECONDARY}>
             {t("form.cancel")}
           </button>
-          <button type="button" data-ot-submit onClick={() => void submit()} disabled={!ready || busy} aria-busy={busy || undefined} className={OT_BTN_PRIMARY}>
+          <button type="button" data-ot-submit onClick={() => void submit()} disabled={!ready || busy || uploading} aria-busy={busy || undefined} className={OT_BTN_PRIMARY}>
             {busy ? t("form.saving") : editingRow ? t("form.resubmit") : t("form.submit")}
           </button>
         </>
@@ -245,6 +260,14 @@ function OtFormDialog({
           className={cn(OS_INPUT_CLASS, "h-auto py-2")}
         />
       </label>
+
+      {editingRow?.evidence && editingRow.evidence.length > 0 && (
+        <div>
+          <span className="mb-1 block text-[12px] font-medium text-slate-600">{t("form.evidenceSent")}</span>
+          <EvidenceList items={editingRow.evidence} />
+        </div>
+      )}
+      <EvidencePicker value={evidence} onChange={setEvidence} disabled={busy} onBusyChange={setUploading} existing={editingRow?.evidence?.length ?? 0} />
 
       <div className="flex items-baseline justify-between rounded-lg border border-os-line px-3 py-2">
         <span className="text-[12px] text-slate-600">{t("form.hours")}</span>

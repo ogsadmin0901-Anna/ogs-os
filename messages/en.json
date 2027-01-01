@@ -739,7 +739,9 @@
           "plan": "Plans",
           "budget": "Budgets",
           "task": "Tasks",
-          "code": "Code review"
+          "code": "Code review",
+          "ot": "OT requests",
+          "correction": "Attendance corrections"
         },
         "capMot": "Level 1",
         "capCeo": "CEO level",
@@ -779,7 +781,9 @@
           "plan": "plan",
           "budget": "budget",
           "task": "task",
-          "code": "code"
+          "code": "code",
+          "ot": "OT request",
+          "correction": "correction request"
         },
         "duyetMaHoi": "Approve code?",
         "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
@@ -796,7 +800,8 @@
         "lyDoGoiYMa": "Describe what Agent Dev needs to fix",
         "choDuyet": "Awaiting approval",
         "gopLauTieuDe": "Still waiting to merge — check the PR",
-        "gopLauMoTa": "The code hasn't merged after more than 4 minutes. Open the PR to see its status."
+        "gopLauMoTa": "The code hasn't merged after more than 4 minutes. Open the PR to see its status.",
+        "tuChoi": "Reject"
       }
     },
     "branding": {
@@ -14675,7 +14680,10 @@
           "user": "Submitted by",
           "department": "Department",
           "pick": "Select",
-          "action": "Action"
+          "action": "Action",
+          "evidence": "Evidence",
+          "level": "Step",
+          "detail": "Details"
         },
         "mine": {
           "title": "My OT requests",
@@ -14703,7 +14711,8 @@
           "resubmit": "Resubmit",
           "saving": "Sending…",
           "cancel": "Cancel",
-          "returnReason": "Return reason"
+          "returnReason": "Return reason",
+          "evidenceSent": "Evidence already sent"
         },
         "approve": {
           "title": "OT requests awaiting your approval",
@@ -14725,7 +14734,19 @@
           "returnTitle": "Return {count} OT requests",
           "returnReason": "Return reason",
           "returnPlaceholder": "Say what needs fixing, the submitter will see this",
-          "returnHint": "A reason is required. Requests go back to the submitter to edit and resubmit."
+          "returnHint": "A reason is required. Requests go back to the submitter to edit and resubmit.",
+          "level": {
+            "mgr": "Direct manager",
+            "hr": "HR",
+            "ceo": "CEO"
+          },
+          "view": "View",
+          "detailTitle": "Request {code}",
+          "close": "Close",
+          "evidence": "Evidence",
+          "history": "Approval history",
+          "notApprover": "You have no OT requests to approve",
+          "notApproverHint": "Requests from people you manage directly (per employee profile), or requests at the HR / CEO step, show here."
         },
         "report": {
           "period": "Period",
@@ -14761,7 +14782,13 @@
             "otWeekend": "Sat / Sun OT hours",
             "otHoliday": "Holiday OT hours",
             "otTotal": "Total approved hours",
-            "pending": "Pending requests"
+            "pending": "Pending requests",
+            "workDays": "Days worked",
+            "late": "Late",
+            "early": "Left early",
+            "missingOut": "Missed check-out",
+            "unmarked": "Not checked in",
+            "anomaly": "Anomalies"
           },
           "none": "Not available",
           "cards": {
@@ -14773,7 +14800,31 @@
             "pending": "Pending OT requests",
             "pendingHint": "Awaiting Manager, HR or CEO"
           },
-          "holidayUnconfirmed": "Some holidays are unconfirmed — standard days don't subtract them yet."
+          "holidayUnconfirmed": "Some holidays are unconfirmed — standard days don't subtract them yet.",
+          "noData": "No data yet",
+          "employee": "Employee",
+          "allEmployees": "All employees",
+          "teamScope": "People you manage directly",
+          "presenceTitle": "Attendance by person · period {period}",
+          "presenceNote": "Anomalies = late + left early + missed check-out + unchecked work days. Unchecked days are not counted as leave. Leave data isn't available yet.",
+          "day": {
+            "title": "Day by day",
+            "subtitle": "Work days without a record show “Not checked in” — not counted as leave.",
+            "date": "Date",
+            "in": "In",
+            "out": "Out",
+            "state": "Status",
+            "inactive": "Outside employment",
+            "unmarked": "Not checked in",
+            "late": "Late",
+            "early": "Left early",
+            "missingOut": "Missed check-out",
+            "ok": "On time",
+            "holiday": "Holiday",
+            "weekend": "Day off",
+            "future": "Upcoming",
+            "today": "Today"
+          }
         }
       },
       "late": "Late",
@@ -14794,7 +14845,9 @@
           "lateHint": "Check IN after {time} counts as Late.",
           "annualLeaveHint": "Annual leave is stored only, not used in calculations yet (waiting for the Leave feature).",
           "notSaved": "Using default values. Press Save to confirm the rules.",
-          "saved": "Working-day rules saved"
+          "saved": "Working-day rules saved",
+          "shiftEnd": "Shift end",
+          "earlyHint": "Checking out before {time} on a work day counts as leaving early."
         },
         "holidays": {
           "title": "Public holidays",
@@ -14830,7 +14883,104 @@
           "monthsTitle": "Standard days by month",
           "monthLine": "Standard days {month} = {days}",
           "monthsHint": "Read-only, based on the saved rules and Confirmed holidays."
+        },
+        "otRules": {
+          "title": "OT rules",
+          "subtitle": "Read only — rules currently applied to OT requests.",
+          "type": {
+            "weekday": "Weekday",
+            "weekend": "Sat, Sun",
+            "holiday": "Holiday"
+          },
+          "typeHint": {
+            "weekday": "Extra hours after shift end on a work day.",
+            "weekend": "Work on Saturday or Sunday.",
+            "holiday": "Work on a confirmed holiday."
+          },
+          "flow": "3-step approval: direct manager (per employee profile) → HR → CEO. Approved only after the CEO approves.",
+          "hours": "OT hours = To − From, rounded to 2 decimals. OT past midnight is split into 2 requests.",
+          "noMoney": "No OT pay or OT rates here — they're calculated in payroll with separate access."
         }
+      },
+      "colCorrection": "Correction",
+      "correctionRequest": "Request correction",
+      "correctionPending": "Pending approval",
+      "correctionSent": "Correction request sent — waiting for your direct manager",
+      "evidence": {
+        "labelRequired": "Evidence",
+        "labelOptional": "Evidence (optional)",
+        "hint": "JPG, PNG image or PDF, up to {max} files",
+        "add": "Add file",
+        "uploading": "Uploading…",
+        "remove": "Remove {name}",
+        "wrongType": "{name} is not a JPG, PNG image or PDF",
+        "tooMany": "At most {max} files",
+        "uploadFailed": "Couldn't upload {name}, try again",
+        "none": "No evidence files",
+        "open": "Open {name}"
+      },
+      "history": {
+        "action": {
+          "submitted": "Submitted",
+          "approved": "Approved",
+          "returned": "Returned",
+          "rejected": "Rejected"
+        },
+        "level": {
+          "mgr": "Direct manager",
+          "hr": "HR",
+          "ceo": "CEO"
+        },
+        "unknownActor": "Unknown"
+      },
+      "correction": {
+        "status": {
+          "pending_mgr": "Waiting for manager",
+          "pending_hr": "Waiting for HR",
+          "approved": "Approved",
+          "rejected": "Rejected"
+        },
+        "original": "Original",
+        "proposed": "Requested",
+        "noRecord": "Not checked in",
+        "noTime": "—",
+        "reason": "Reason",
+        "evidence": "Evidence",
+        "showHistory": "Show history",
+        "hideHistory": "Hide history",
+        "showDetail": "Show details",
+        "hideDetail": "Hide details",
+        "approve": "Approve",
+        "reject": "Reject",
+        "working": "Working…",
+        "cancel": "Cancel",
+        "approveTitle": "Attendance corrections waiting for you",
+        "approveSubtitle": {
+          "mgr": "Requests from people you manage directly, waiting for manager approval.",
+          "hr": "Requests waiting for HR — approving updates the attendance record."
+        },
+        "approveEmpty": "No correction requests waiting for you",
+        "approveEmptyHint": "Requests that reach your approval step will show here.",
+        "approvedToast": "Approved the correction for {date}",
+        "rejectedToast": "Rejected the correction for {date}",
+        "rejectTitle": "Reject the correction for {date}",
+        "rejectReason": "Reason for rejecting",
+        "rejectPlaceholder": "The requester will see this reason",
+        "loadError": "Couldn't load correction requests",
+        "formTitle": "Request attendance correction",
+        "formHint": "Past days only. A reason and at least 1 evidence file are required. The attendance record is updated after your direct manager and then HR approve.",
+        "date": "Work date",
+        "checkIn": "Requested check-in",
+        "checkOut": "Requested check-out",
+        "datePastOnly": "Pick a past day",
+        "outAfterIn": "Check-out must be after check-in",
+        "reasonPlaceholder": "E.g. forgot to check out, device error, met a client in the morning…",
+        "send": "Send request",
+        "sending": "Sending…",
+        "mineTitle": "My correction requests",
+        "mineSubtitle": "Status, rejection reason and approval history.",
+        "mineEmpty": "You haven't sent any correction requests",
+        "mineEmptyHint": "Tap “Request correction” on the day you need to fix."
       }
     },
     "companyHub": {
@@ -19475,7 +19625,7 @@
     "otNhapNoiDung": "Enter the work done",
     "otNoiDungToiDa": "Work done is limited to {max} characters",
     "otTrungGio": "Overlaps your OT request {codes} on the same day",
-    "otChuaCoManager": "No Manager to approve yet, contact People",
+    "otChuaCoManager": "You don't have a valid direct manager in your employee profile — ask HR to update it, then submit again",
     "otKyDaKhoaKhongGui": "Period {period} is locked, OT requests in it can't be submitted, edited or approved",
     "otKhongTimThayPhieu": "OT request not found",
     "otChiSuaPhieuTraSua": "Only returned requests can be edited and resubmitted",
@@ -19829,6 +19979,31 @@
     "finBnkConDotChi": "This transaction is linked to a payment — delete the payment first",
     "finMatchTheoDotChi": "This match line follows a payment — only the note can be edited; change the amount on the expense's payment",
     "finPayLyDoQuaDai": "Reason is too long",
-    "finMatchDotThuVuotGomVat": "Invoice {code}: adding this receipt would push the total OGS legs above the VAT-inclusive amount — check the matched amount, or link the existing receipt leg to the transaction on the invoice page"
+    "finMatchDotThuVuotGomVat": "Invoice {code}: adding this receipt would push the total OGS legs above the VAT-inclusive amount — check the matched amount, or link the existing receipt leg to the transaction on the invoice page",
+    "otKhongDuyetPhieuCuaMinh": "You can't approve your own request: {codes}. Nothing was changed",
+    "otNhanVienKhongHopLe": "Invalid employee or outside what you can view",
+    "ccGioRaCaKhongHopLe": "Invalid shift end time (hours:minutes, e.g. 18:00)",
+    "ccGioRaCaPhaiSauGioVao": "Shift end must be after shift start",
+    "chinhCongNgayKhongHopLe": "Invalid work date",
+    "chinhCongChiNgayDaQua": "You can only request a correction for a past day",
+    "chinhCongGioVaoKhongHopLe": "Invalid check-in time (hours:minutes)",
+    "chinhCongGioRaKhongHopLe": "Invalid check-out time (hours:minutes)",
+    "chinhCongGioRaSauGioVao": "Check-out must be after check-in",
+    "chinhCongNhapLyDo": "Enter a reason for the correction",
+    "chinhCongLyDoToiDa": "Reason can be at most {max} characters",
+    "chinhCongCanBangChung": "Attach at least 1 evidence file (jpg, png image or PDF)",
+    "chinhCongToiDaBangChung": "At most {max} evidence files",
+    "chinhCongBangChungKhongHopLe": "Evidence file is invalid or already used on another request — upload it again",
+    "chinhCongTrungPhieuDangCho": "{date} already has a correction request waiting for approval",
+    "chinhCongChuaCoHoSo": "You don't have an employee profile yet — ask HR to create one before requesting a correction",
+    "chinhCongKyDaKhoa": "Period {period} is locked, days in it can't be corrected",
+    "chinhCongKhongTimThay": "Correction request not found",
+    "chinhCongThieuQuyetDinh": "Missing decision: Approve or Reject",
+    "chinhCongNhapLyDoTuChoi": "Enter a reason for rejecting",
+    "chinhCongKhongChoBanDuyet": "This request is not waiting for your approval",
+    "chinhCongKhongTuDuyet": "You can't approve your own request",
+    "chinhCongDaDoiTrangThai": "The request has changed — reload and try again",
+    "bangChungChuaCoHoSo": "You don't have an employee profile yet — ask HR to create one before uploading evidence",
+    "bangChungTaiNhieuChuaDung": "You have uploaded many unused files — submit a request or reload the page and try again"
   }
 }

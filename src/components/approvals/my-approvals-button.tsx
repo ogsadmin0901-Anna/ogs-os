@@ -374,7 +374,7 @@ function ApprovalRow({
               className={BTN_TOUCH}
               data-approval-request-changes
             >
-              {t("traSua")}
+              {item.kind === "correction" ? t("tuChoi") : t("traSua")}
             </Button>
           )}
           <Button

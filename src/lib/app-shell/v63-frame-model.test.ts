@@ -86,6 +86,11 @@ test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => 
   assert.deepEqual(visibleAttendanceTabs(null), ["mine"]);
   assert.equal(attendanceTabAllowed("report", "mgr"), false);
   assert.equal(attendanceTabAllowed("my-ot", "ceo"), false);
+  // OGS-423 (D6): quản lý trực tiếp theo hồ sơ (không cần vai Quản lý) thấy Duyệt OT + Báo cáo team, không thấy Cài đặt.
+  assert.deepEqual(visibleAttendanceTabs("staff", { directManager: true }), ["mine", "my-ot", "ot-approve", "report"]);
+  assert.deepEqual(visibleAttendanceTabs("mgr", { directManager: true }), ["mine", "ot-approve", "report"]);
+  assert.equal(attendanceTabAllowed("settings", "staff", { directManager: true }), false);
+  assert.deepEqual(visibleAttendanceTabs("staff", { directManager: false }), ["mine", "my-ot"]);
   assert.equal(parseAttendanceTab("report"), "report");
   assert.equal(parseAttendanceTab("x"), "mine");
 });
@@ -105,7 +110,7 @@ test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý chỉ CEO/Adm
 
 test("AC9: trang có tab ẩn theo vai chặn ở máy chủ (forbidden) khi mở link trực tiếp", () => {
   const read = (p: string) => readFileSync(new URL(`../../app/(dashboard)/${p}`, import.meta.url), "utf8");
-  assert.match(read("attendance/page.tsx"), /if \(!attendanceTabAllowed\(tab, role\)\) forbidden\(\);/);
+  assert.match(read("attendance/page.tsx"), /if \(!attendanceTabAllowed\(tab, role, facts\)\) forbidden\(\);/);
   assert.match(read("feedback/page.tsx"), /if \(!feedbackTabAllowed\(tab, role, systemAdmin\)\) forbidden\(\);/);
   assert.match(read("team/page.tsx"), /if \(!canOpenMyTeam\(await v63RolesOf\(session\.user\.id\)\)\) forbidden\(\);/);
 });
