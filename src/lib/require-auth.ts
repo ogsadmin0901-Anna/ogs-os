@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
@@ -13,6 +14,8 @@ import { getUserGrants } from "@/lib/rbac/can";
 import { blockedSpaceTypesOf } from "@/lib/rbac/project-gate-model";
 import { loadWorkViewScope } from "@/lib/tasks/work-view-server";
 import { CHANGE_PASSWORD_PATH, isSessionRevoked, mobileLoginAtMs } from "@/lib/users/password-reset-model";
+import { LOGIN_SESSION_KIND, appSessionKey, sessionLoginAt, webSessionKey } from "@/lib/users/login-session-model";
+import { isLoginSessionStillOpen, trackLoginSession, type TrackInput } from "@/lib/users/login-session-server";
 
 // Xác thực người gọi. Server-only, KHÔNG "use server": export ở đây không thành endpoint.
 // JWT (30 ngày) không bị thu hồi khi user bị khoá / xoá, nên mỗi lần gọi đều đọc lại user từ DB:
@@ -26,6 +29,9 @@ import { CHANGE_PASSWORD_PATH, isSessionRevoked, mobileLoginAtMs } from "@/lib/u
 // Session trả về mang brand VerifiedSessionBrand: chỉ nó mới truyền được vào các helper của @/lib/authz.
 // OGS-236: phiên web / token app đăng nhập TRƯỚC lúc Admin / CEO đặt lại mật khẩu → coi như chưa đăng nhập. Phiên web (cookie) của
 // người đang phải đổi mật khẩu → requireAuth chuyển về /change-password (trừ action đổi mật khẩu), route API trả 401. App không bị chặn.
+// OGS-436: mỗi phiên web (cookie) / token app có 1 dòng login_session (tự tạo ở lượt gọi đầu — cả phiên đăng nhập trước bản này). CEO đăng
+// xuất 1 phiên (dòng có revokedAt) → lượt gọi kế tiếp của đúng phiên đó coi như chưa đăng nhập; phiên khác của người đó vẫn chạy.
+// Session trả về mang thêm loginSessionId (mã dòng phiên — không phải token) để đánh dấu "phiên bạn đang dùng" và cho stream SSE kiểm lại.
 
 async function loadActiveSession(request?: Request) {
   // Bot AI (route agent đã xác thực token) / người dùng app (route mobile): không có cookie đăng nhập, người gọi = user của ngữ cảnh.
@@ -36,6 +42,9 @@ async function loadActiveSession(request?: Request) {
   // bị thu hồi khi đặt lại, route app đã kiểm token ở getActiveRouteSession(request) trước khi vào runAsMobileUser).
   let loginAtMs: number | null = null;
   let isWebCookie = false;
+  // OGS-436: phiên cần ghi / kiểm ở login_session (chỉ cookie web + token app; bot / connector / lượt trong runAsMobileUser thì không).
+  let tracked: Omit<TrackInput, "userId"> | null = null;
+  const userAgent = async () => request?.headers.get("user-agent") ?? (await headers()).get("user-agent");
   if (contextUserId) session = await contextSession(contextUserId);
   else {
     // Route dùng chung Web + app: có token app trong header → chỉ tin token đó (sai / hết hạn = chưa đăng nhập, không rơi về cookie).
@@ -43,11 +52,17 @@ async function loadActiveSession(request?: Request) {
     if (mobileToken) {
       const payload = verifyMobileToken(mobileToken);
       session = payload ? await contextSession(payload.userId) : null;
-      if (payload) loginAtMs = mobileLoginAtMs(payload.issuedAt);
+      if (payload) {
+        loginAtMs = mobileLoginAtMs(payload.issuedAt);
+        const kind = LOGIN_SESSION_KIND.app;
+        tracked = { kind, sessionKey: appSessionKey(payload.issuedAt), loginAt: sessionLoginAt(kind, payload.issuedAt), userAgent };
+      }
     } else {
       session = await auth();
       isWebCookie = true;
       loginAtMs = session?.user?.loginAt ?? 0;
+      const kind = LOGIN_SESSION_KIND.web;
+      tracked = { kind, sessionKey: webSessionKey(session?.user?.loginAt), loginAt: sessionLoginAt(kind, session?.user?.loginAt), userAgent };
     }
   }
   if (!isId(session?.user?.id)) return { status: "anonymous" } as const;
@@ -59,6 +74,9 @@ async function loadActiveSession(request?: Request) {
   if (!user || user.accountStatus === "LOCKED") return { status: "inactive" } as const;
   // OGS-236: đăng nhập trước lúc đặt lại mật khẩu → phiên đã bị cắt.
   if (loginAtMs !== null && isSessionRevoked(loginAtMs, user.passwordResetAt)) return { status: "anonymous" } as const;
+  // OGS-436: phiên đã bị CEO đăng xuất → coi như chưa đăng nhập (như phiên bị cắt khi đặt lại mật khẩu).
+  const loginSession = tracked ? await trackLoginSession({ ...tracked, userId: session.user.id }) : null;
+  if (loginSession?.revoked) return { status: "anonymous" } as const;
   const mustChangePassword = isWebCookie && user.mustChangePassword;
   // OGS-146: khu Dự án & Công việc theo quyền "projects.view" (Admin có qua bypass, bot không bị chặn) — đọc 1 lần / request (cache).
   // OGS-174: phạm vi xem việc theo vai trò × Không gian (bảng quyền V6.3) — tính lại mỗi lượt, không lưu qua request.
@@ -66,7 +84,12 @@ async function loadActiveSession(request?: Request) {
     (async () => blockedSpaceTypesOf(await getUserGrants(session.user.id)))(),
     loadWorkViewScope(session.user.id),
   ]);
-  const verified = { ...session, user: { ...session.user, role: user.role, blockedSpaceTypes, workScope } };
+  const verified = {
+    ...session,
+    user: { ...session.user, role: user.role, blockedSpaceTypes, workScope },
+    /** OGS-436: mã dòng login_session của phiên (null = bot / connector / lượt trong ngữ cảnh app / chưa ghi được). */
+    loginSessionId: loginSession?.id ?? null,
+  };
   return { status: "active", mustChangePassword, session: verified as typeof verified & VerifiedSessionBrand } as const;
 }
 
@@ -113,10 +136,12 @@ export async function getActiveRouteSession(request?: Request): Promise<AuthSess
 /**
  * User còn tồn tại, không bị khoá, và (OGS-236) chưa bị Admin / CEO đặt lại mật khẩu sau mốc `sinceMs`. Stream SSE đang mở dùng để kiểm
  * lại định kỳ rồi đóng stream nếu false — `sinceMs` = lúc mở stream (phiên đã qua kiểm tra lúc đó, nên đặt lại sau mốc này = phiên bị cắt).
+ * OGS-436: `loginSessionId` (session.loginSessionId) → phiên đó bị CEO đăng xuất cũng trả false.
  */
-export async function isActiveUser(userId: string, sinceMs?: number): Promise<boolean> {
+export async function isActiveUser(userId: string, sinceMs?: number, loginSessionId?: string | null): Promise<boolean> {
   if (!isId(userId)) return false;
   const user = await db.user.findUnique({ where: { id: userId }, select: { accountStatus: true, passwordResetAt: true } });
   if (user === null || user.accountStatus === "LOCKED") return false;
-  return sinceMs === undefined || !isSessionRevoked(sinceMs, user.passwordResetAt);
+  if (sinceMs !== undefined && isSessionRevoked(sinceMs, user.passwordResetAt)) return false;
+  return !loginSessionId || (await isLoginSessionStillOpen(loginSessionId));
 }

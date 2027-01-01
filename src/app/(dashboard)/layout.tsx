@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { dueWaitingReminderKey, runWaitingReminder } from "@/lib/waiting/waiting-reminder";
 import { claimReminderSweep, sendDueTaskReminders } from "@/lib/work-item-reminder";
 import { requireAuth } from "@/lib/require-auth";
+import { ActionError } from "@/lib/action-error";
 import { auth, signOut } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DesktopSidebar, type AppShellProps } from "@/components/sidebar";
@@ -77,7 +78,9 @@ export default async function DashboardLayout({
 
   // Nhắc "Chờ tôi" hằng ngày (lần tải trang đầu sau 08:00 VN): session + khoá đọc NGAY lúc render — trong after() không được đọc
   // cookies / headers; after() chỉ còn việc DB. Lỗi chỉ ghi log, không làm hỏng trang.
-  const authzSession = await requireAuth().catch(() => null);
+  // OGS-436: cookie còn hạn nhưng phiên đã bị CEO đăng xuất ("Unauthorized") → xoá cookie rồi về màn đăng nhập.
+  const authzSession = await requireAuth().catch((err: unknown) => (err instanceof ActionError && err.message === "Unauthorized" ? "ended" : null));
+  if (authzSession === "ended") redirect("/api/force-logout");
   if (!authzSession) redirect("/login");
   const reminderKey = await dueWaitingReminderKey(dbUser.id).catch(() => null);
   if (reminderKey) after(() => runWaitingReminder(authzSession, reminderKey));
