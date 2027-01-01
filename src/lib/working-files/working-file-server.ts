@@ -17,10 +17,20 @@ import {
   type WorkingFileArea,
 } from "@/lib/working-files/working-file-model";
 import { finBrandColumn, finColumns, finTypeColumn, parseFinColumnPref, type FinBrandOption } from "@/lib/working-files/fin-working-file-model";
+import {
+  PEOPLE_TYPE_COLUMN_ID,
+  peopleTypeColumn,
+  visiblePeopleFiles,
+  withEffectiveTypeCell,
+  type PeopleFileAccess,
+} from "@/lib/working-files/people-working-file-model";
+import { canAccessSalary } from "@/lib/hr/salary-server";
 
 // OGS-302 — lớp DB của tab "Working File" (Tài chính / Nhân sự). Server-only, KHÔNG "use server". Luật: working-file-model.ts.
 //  - Vai người gọi đọc lại từ DB mỗi lượt (đổi vai có hiệu lực ngay). Chỉ CEO (v63_ceo) và vai gộp Tài chính & Nhân sự (v63_finppl).
 //  - Người không có quyền: loadWorkingFiles trả null (trang không dựng tab, không gửi dòng nào ra trình duyệt); action ném ActionError.
+//  - OGS-424: khu Nhân sự lọc thêm theo độ nhạy cảm (people-working-file-model.ts): file Type Lương (kể cả dòng cũ Nhóm Lương, Type trống)
+//    chỉ gửi ra khi người gọi có quyền xem lương (canAccessSalary — bot / MCP / API luôn không). Lọc TRƯỚC khi dựng dòng gửi ra trình duyệt.
 
 /** Vai của người gọi cho luật Working File. */
 export async function loadWorkingFileActor(session: AuthSession): Promise<WorkingFileActor> {
@@ -48,6 +58,12 @@ type Tx = Prisma.TransactionClient | typeof db;
 
 const COLUMN_SELECT = { id: true, key: true, name: true, type: true, position: true, hidden: true, options: true } as const;
 
+/** Quyền xem riêng của khu Nhân sự (OGS-424): file lương theo canAccessSalary (đọc lại mỗi lượt; gọi qua bot / MCP / API → false). */
+export async function loadPeopleFileAccess(actor: WorkingFileActor): Promise<PeopleFileAccess> {
+  if (!canAccessWorkingFiles(actor)) return { canSalary: false };
+  return { canSalary: await canAccessSalary(actor.userId) };
+}
+
 /** Cột của 1 khu, đúng thứ tự. Khu chưa có cột hệ thống nào (file SQL chưa chạy) → tạo 6 cột mặc định. */
 export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db): Promise<WorkingLinkColumn[]> {
   const where = { area: WORKING_FILE_AREA_DB[area] };
@@ -69,9 +85,10 @@ export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db)
     rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
   }
   // OGS-396: khu Tài chính cần cột Type (file SQL 2026-12-30-ogs396 tạo khi phát hành); OGS-431: cột Brand (file SQL 2026-12-31-ogs431-2).
-  // DB chưa chạy file → tạo đúng cột đó, id cố định. Khu Nhân sự không có 2 cột này.
-  if (area === "finance") {
-    const missing = [finTypeColumn(), finBrandColumn()].filter((c) => !rows.some((r) => r.key === c.key));
+  // DB chưa chạy file → tạo đúng cột đó, id cố định. Khu Nhân sự: chỉ cột Type (OGS-424, file SQL 2027-01-01-ogs424), không Brand.
+  {
+    const wanted = area === "finance" ? [finTypeColumn(), finBrandColumn()] : [peopleTypeColumn()];
+    const missing = wanted.filter((c) => !rows.some((r) => r.key === c.key));
     if (missing.length > 0) {
       await tx.officeWorkingFileColumn.createMany({
         data: missing.map((c) => ({
@@ -98,7 +115,7 @@ const LIMIT = 500;
 export async function loadWorkingFiles(session: AuthSession, area: WorkingFileArea): Promise<WorkingLinkBoardData | null> {
   const actor = await loadWorkingFileActor(session);
   if (!canAccessWorkingFiles(actor)) return null;
-  const [columns, files, users] = await Promise.all([
+  const [columns, allFiles, users, access] = await Promise.all([
     loadWorkingFileColumns(area),
     db.officeWorkingFile.findMany({
       where: { area: WORKING_FILE_AREA_DB[area] },
@@ -111,7 +128,11 @@ export async function loadWorkingFiles(session: AuthSession, area: WorkingFileAr
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+    area === "hr" ? loadPeopleFileAccess(actor) : null,
   ]);
+  // OGS-424: khu Nhân sự bỏ file người gọi không được xem (tên, URL không ra khỏi máy chủ; X/Y không đếm).
+  const files = access ? visiblePeopleFiles(allFiles, access) : allFiles;
+  const typeColumn = area === "hr" ? (columns.find((c) => c.id === PEOPLE_TYPE_COLUMN_ID) ?? null) : null;
   const valueColumns = columns.filter((c) => c.key !== "name" && c.key !== "url" && c.type !== "CREATED_TIME");
   const rows = files.slice(0, LIMIT).map((f): WorkingLinkRow => {
     const values = typeof f.values === "object" && f.values !== null && !Array.isArray(f.values) ? (f.values as Record<string, unknown>) : {};
@@ -124,7 +145,7 @@ export async function loadWorkingFiles(session: AuthSession, area: WorkingFileAr
       id: f.id,
       name: f.name,
       url: f.url,
-      cells,
+      cells: typeColumn ? withEffectiveTypeCell(cells, f.values, typeColumn) : cells,
       createdByName: f.createdBy?.name ?? null,
       createdAt: f.createdAt.toISOString(),
       canEdit: true,
@@ -143,7 +164,7 @@ export async function loadWorkingFiles(session: AuthSession, area: WorkingFileAr
     people,
     canAdd: true,
     canConfigure: true,
-    truncated: files.length > LIMIT,
+    truncated: allFiles.length > LIMIT,
   };
 }
 
@@ -159,14 +180,17 @@ export interface FinWorkingFilesData extends WorkingLinkBoardData {
   canManageColumns: boolean;
 }
 
-/** Cột đã bật của 1 người ở khu Tài chính (null = chưa lưu / dữ liệu lỗi → mặc định). */
-export async function loadFinColumnPref(userId: string): Promise<string[] | null> {
+/** Cột đã bật của 1 người ở 1 khu (null = chưa lưu / dữ liệu lỗi → mặc định). */
+export async function loadWorkingFileColumnPref(userId: string, area: WorkingFileArea): Promise<string[] | null> {
   const pref = await db.officeWorkingFileColumnPref.findUnique({
-    where: { userId_area: { userId, area: WORKING_FILE_AREA_DB.finance } },
+    where: { userId_area: { userId, area: WORKING_FILE_AREA_DB[area] } },
     select: { visible: true },
   });
   return pref ? parseFinColumnPref(pref.visible) : null;
 }
+
+/** Cột đã bật của 1 người ở khu Tài chính (null = chưa lưu / dữ liệu lỗi → mặc định). */
+export const loadFinColumnPref = (userId: string): Promise<string[] | null> => loadWorkingFileColumnPref(userId, "finance");
 
 /** Bảng Working File của Tài chính cho bản FIN. Người gọi không có quyền → null (KHÔNG đọc dòng nào). */
 export async function loadFinWorkingFiles(session: AuthSession): Promise<FinWorkingFilesData | null> {
@@ -194,4 +218,23 @@ export async function loadFinBrands(columns: readonly WorkingLinkColumn[], rows:
     take: BRAND_LIMIT,
   });
   return list.map((b) => ({ id: b.id, name: b.name, customerName: b.customer.name, archived: b.archivedAt !== null }));
+}
+
+// ---------- OGS-424: bản People Studio (/hr/files) ----------
+
+/** Dữ liệu tab Working File của Nhân sự (bản kiểu FIN, không Brand): dòng đã lọc theo quyền + cột đã bật của người xem. */
+export interface PeopleWorkingFilesData extends WorkingLinkBoardData {
+  /** Id cột người xem đã bật (đã lưu); null = chưa lưu → 6 cột mặc định. */
+  visible: string[] | null;
+  /** Thêm / đổi tên / xoá cột (cả khu): chỉ CEO (như FIN). */
+  canManageColumns: boolean;
+}
+
+/** Bảng Working File của Nhân sự. Người gọi không qua cổng → null (KHÔNG đọc dòng nào); file lương chỉ khi có quyền xem lương. */
+export async function loadPeopleWorkingFiles(session: AuthSession): Promise<PeopleWorkingFilesData | null> {
+  const actor = await loadWorkingFileActor(session);
+  if (!canAccessWorkingFiles(actor)) return null;
+  const [data, visible] = await Promise.all([loadWorkingFiles(session, "hr"), loadWorkingFileColumnPref(actor.userId, "hr")]);
+  if (!data) return null;
+  return { ...data, columns: finColumns(data.columns), visible, canManageColumns: actor.isCeo };
 }

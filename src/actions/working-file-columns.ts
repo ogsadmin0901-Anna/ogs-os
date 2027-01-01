@@ -28,13 +28,15 @@ import { WORKING_FILE_AREA_DB, WORKING_FILE_MSG, WORKING_FILE_PATH, isWorkingFil
 
 /**
  * Người gọi có quyền Working File + khu hợp lệ. OGS-396 (FIN Studio V4, PO chốt Q4): cấu trúc cột của khu Tài chính (thêm / đổi tên / xoá /
- * ẩn chung / thứ tự) chỉ CEO — người khác chỉ bật / tắt cột cho riêng mình (fin-working-files.ts). Khu Nhân sự giữ như OGS-302.
+ * ẩn chung / thứ tự) chỉ CEO — người khác chỉ bật / tắt cột cho riêng mình (fin-working-files.ts). OGS-424: khu Nhân sự theo cùng template
+ * FIN — cấu trúc cột chỉ CEO; người khác bật / tắt cột riêng (people-working-files.ts).
  */
 async function assertConfigure(area: unknown): Promise<WorkingFileArea> {
   const session = await requireAuth();
   const actor = await requireWorkingFileActor(session);
   if (!isWorkingFileArea(area)) throw new ActionError(WORKING_FILE_MSG.notFound);
   if (area === "finance" && !actor.isCeo) throw new ActionError(WORKING_FILE_MSG.columnsCeoOnly);
+  if (area === "hr" && !actor.isCeo) throw new ActionError(WORKING_FILE_MSG.columnsCeoOnlyHr);
   return area;
 }
 
@@ -78,6 +80,8 @@ export async function updateWorkingFileColumn(area: WorkingFileArea, columnId: s
   const parsed = parseColumnDraft(draft, column, columns);
   if ("error" in parsed) throw new ActionError(parsed.error);
   const { name, type } = parsed.value;
+  // OGS-424: Type của Nhân sự quyết định quyền xem file lương / hồ sơ — không đổi kiểu (đổi kiểu sẽ chuyển / xoá giá trị Type đã lưu).
+  if (a === "hr" && column.key === "type" && type !== column.type) throw new ActionError(WORKING_FILE_MSG.typeLockedHr);
   await db.$transaction(async (tx) => {
     let options = parsed.value.options;
     if (type !== column.type && column.key !== "name" && column.key !== "url") {
@@ -132,6 +136,8 @@ export async function deleteWorkingFileColumn(area: WorkingFileArea, columnId: s
   if (isLockedColumn(column)) throw new ActionError(WORKING_LINK_COLUMN_MSG.columnLocked);
   // OGS-396: Type là trường bắt buộc của Working File Tài chính — không xoá được (đổi tên / sửa lựa chọn vẫn được).
   if (a === "finance" && column.key === "type") throw new ActionError(WORKING_FILE_MSG.typeLocked);
+  // OGS-424: Type của Nhân sự (quyền xem file lương / hồ sơ) cũng không xoá được.
+  if (a === "hr" && column.key === "type") throw new ActionError(WORKING_FILE_MSG.typeLockedHr);
   // OGS-431: cột Brand (kiểu BRAND) của Tài chính cũng không xoá được (đổi tên được).
   if (column.type === "BRAND") throw new ActionError(WORKING_FILE_MSG.brandLocked);
   const dbArea = WORKING_FILE_AREA_DB[a];

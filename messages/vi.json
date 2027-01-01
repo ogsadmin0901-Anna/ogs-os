@@ -16471,6 +16471,13 @@
         "khoiPhucMacDinh": "Khôi phục mặc định",
         "daKhoiPhuc": "Đã khôi phục 6 cột mặc định",
         "cotMoTaCeo": "Chỉ CEO thêm, đổi tên hay xoá cột. Áp dụng cho bảng Working File của Tài chính."
+      },
+      "people": {
+        "moTa": "Link file của Nhân sự (Drive, Sheet, Doc, Slides) · bản gốc không sao chép, không đổi quyền Drive. File Lương chỉ người có quyền xem lương thấy.",
+        "trungUrl": "Link này đã có ở {n} dòng khác: {names}. Không lưu được link trùng.",
+        "cotMoTaCeo": "Chỉ CEO thêm, đổi tên hay xoá cột. Áp dụng cho bảng Working File của Nhân sự.",
+        "suaCotMoTaCeo": "Bật / tắt cột cho riêng bạn. Bấm ✎ để đổi tên, sửa lựa chọn hay xoá cột — áp dụng cho cả bảng Working File Nhân sự.",
+        "daKhoiPhuc": "Đã khôi phục 6 cột mặc định"
       }
     },
     "taskRow": {
@@ -19976,6 +19983,10 @@
     "workingFileKhongXoaType": "Cột Type của Working File Tài chính không xoá được",
     "workingFileKhongXoaBrand": "Cột Brand của Working File Tài chính không xoá được",
     "workingFileBrandKhongDung": "Brand này không còn dùng — chọn Brand khác hoặc để trống",
+    "workingFileLinkDaCo": "Link này đã có",
+    "workingFileChiQuyenLuong": "Chỉ người có quyền xem lương mới thêm hoặc đổi file sang loại Lương",
+    "workingFileChiCeoSuaCotNhanSu": "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Nhân sự",
+    "workingFileKhongXoaTypeNhanSu": "Cột Type của Working File Nhân sự không xoá hay đổi kiểu được",
     "workingFileCotKhongHopLe": "Danh sách cột không hợp lệ — tải lại trang",
     "waitingTenQuaDai": "Tên người được chờ tối đa 100 ký tự",
     "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",

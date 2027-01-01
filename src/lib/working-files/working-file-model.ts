@@ -32,6 +32,11 @@ export const WORKING_FILE_MSG = {
   // OGS-431 — cột Brand của Working File Tài chính.
   brandLocked: "Cột Brand của Working File Tài chính không xoá được",
   brandInvalid: "Brand này không còn dùng — chọn Brand khác hoặc để trống",
+  // OGS-424 — bản People Studio của khu Nhân sự.
+  duplicate: "Link này đã có",
+  salaryDenied: "Chỉ người có quyền xem lương mới thêm hoặc đổi file sang loại Lương",
+  columnsCeoOnlyHr: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Nhân sự",
+  typeLockedHr: "Cột Type của Working File Nhân sự không xoá hay đổi kiểu được",
 } as const;
 
 // ---------- Quyền ----------

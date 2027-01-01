@@ -213,6 +213,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-431 — cột Brand của Working File Tài chính (actions/working-file-columns.ts + working-files.ts).
   workingFileKhongXoaBrand: "Cột Brand của Working File Tài chính không xoá được",
   workingFileBrandKhongDung: "Brand này không còn dùng — chọn Brand khác hoặc để trống",
+  // OGS-424 — People Studio · Working File Nhân sự (actions/working-files.ts + working-file-columns.ts).
+  workingFileLinkDaCo: "Link này đã có",
+  workingFileChiQuyenLuong: "Chỉ người có quyền xem lương mới thêm hoặc đổi file sang loại Lương",
+  workingFileChiCeoSuaCotNhanSu: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Nhân sự",
+  workingFileKhongXoaTypeNhanSu: "Cột Type của Working File Nhân sự không xoá hay đổi kiểu được",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",

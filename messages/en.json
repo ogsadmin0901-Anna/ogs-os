@@ -16471,6 +16471,13 @@
         "khoiPhucMacDinh": "Restore defaults",
         "daKhoiPhuc": "Restored the 6 default columns",
         "cotMoTaCeo": "Only the CEO can add, rename or delete columns. Applies to the Finance Working File table."
+      },
+      "people": {
+        "moTa": "People file links (Drive, Sheet, Doc, Slides) · originals are not copied, Drive access is unchanged. Payroll files are visible only to people with salary access.",
+        "trungUrl": "This link already exists in {n} other rows: {names}. Duplicate links can't be saved.",
+        "cotMoTaCeo": "Only the CEO can add, rename or delete columns. Applies to the People Working File table.",
+        "suaCotMoTaCeo": "Show / hide columns just for you. Click ✎ to rename, edit options or delete a column — applies to the whole People Working File table.",
+        "daKhoiPhuc": "Restored the 6 default columns"
       }
     },
     "taskRow": {
@@ -19976,6 +19983,10 @@
     "workingFileKhongXoaType": "The Type column of the Finance Working File can't be deleted",
     "workingFileKhongXoaBrand": "The Brand column of the Finance Working File can't be deleted",
     "workingFileBrandKhongDung": "This Brand is no longer in use — pick another Brand or leave it blank",
+    "workingFileLinkDaCo": "This link already exists",
+    "workingFileChiQuyenLuong": "Only people with salary access can add files or change a file to the Payroll type",
+    "workingFileChiCeoSuaCotNhanSu": "Only the CEO can add, rename or delete columns of the People Working File",
+    "workingFileKhongXoaTypeNhanSu": "The Type column of the People Working File can't be deleted or change type",
     "workingFileCotKhongHopLe": "Invalid column list — reload the page",
     "waitingTenQuaDai": "The waited-for name can be at most 100 characters",
     "waitingChoGiQuaDai": "\"Waiting for what\" can be at most 200 characters",

@@ -97,8 +97,43 @@ test("AC1 / AC2: /hr — tab Working File chỉ khi có quyền; trang /hr/files
   assert.deepEqual(hrNavTabs({ ...base, canFiles: true }).at(-1), { key: "files", href: "/hr/files", paths: ["/hr/files"], subs: [], extra: null });
   assert.match(read("src/lib/hr/access.ts"), /canSeeWorkingFiles\(session\)/);
   const page = read("src/app/(dashboard)/hr/files/page.tsx");
-  assert.match(page, /loadWorkingFiles\(session, "hr"\)/);
-  before(page, 'if (!data) redirect(deniedRedirectHref(MY_WORK_HREF, "hr"));', "<WorkingFilesTab", "HrFilesPage");
+  // OGS-424: bản People Studio (bảng kiểu FIN) — loader tự kiểm quyền, null = không đọc dòng nào.
+  assert.match(page, /loadPeopleWorkingFiles\(session\)/);
+  before(page, 'if (!data) redirect(deniedRedirectHref(MY_WORK_HREF, "hr"));', "<PeopleWorkingFilesTab data={data} />", "HrFilesPage");
+});
+
+test("OGS-424 AC2: máy chủ lọc file Lương TRƯỚC khi dựng dòng gửi ra; action kiểm quyền theo từng file + chặn trùng trước khi ghi", () => {
+  const server = read("src/lib/working-files/working-file-server.ts");
+  const load = body(server, "loadWorkingFiles");
+  before(load, 'area === "hr" ? loadPeopleFileAccess(actor) : null', "const files = access ? visiblePeopleFiles(allFiles, access) : allFiles;", "loadWorkingFiles");
+  before(load, "const files = access ? visiblePeopleFiles(allFiles, access) : allFiles;", "files.slice(0, LIMIT)", "loadWorkingFiles");
+  const people = body(server, "loadPeopleWorkingFiles");
+  before(people, "if (!canAccessWorkingFiles(actor)) return null;", 'loadWorkingFiles(session, "hr")', "loadPeopleWorkingFiles");
+  // Quyền lương = canAccessSalary (bot / MCP / API → false).
+  assert.match(body(server, "loadPeopleFileAccess"), /canSalary: await canAccessSalary\(actor\.userId\)/);
+
+  const src = read("src/actions/working-files.ts");
+  const find = src.slice(src.indexOf("async function findFile("), src.indexOf("function assertPeopleType("));
+  assert.match(find, /if \(access && !canSeePeopleFile\(file\.values, access\)\) throw new ActionError\(WORKING_FILE_MSG\.notFound\);/);
+  for (const fn of ["updateWorkingFile", "setWorkingFileStatus", "deleteWorkingFile"]) assert.match(body(src, fn), /findFile\(a, fileId, (access|await accessOf\(a, actor\))\)/, fn);
+  const create = body(src, "createWorkingFile");
+  before(create, "assertPeopleType(access, parsed.value.values);", "db.officeWorkingFile.create(", "createWorkingFile");
+  before(create, "await assertNoPeopleDuplicate(a, parsed.value.url, null);", "db.officeWorkingFile.create(", "createWorkingFile");
+  const update = body(src, "updateWorkingFile");
+  before(update, "assertPeopleType(access, parsed.value.values);", "db.officeWorkingFile.update(", "updateWorkingFile");
+  before(update, "await assertNoPeopleDuplicate(a, parsed.value.url, file.id);", "db.officeWorkingFile.update(", "updateWorkingFile");
+  // Trùng: so với MỌI file Nhân sự, chỉ báo "Link này đã có" (không lộ tên).
+  assert.match(src, /if \(findPeopleDuplicate\(url, files, exceptId\)\) throw new ActionError\(WORKING_FILE_MSG\.duplicate\);/);
+
+  const cols = read("src/actions/working-file-columns.ts");
+  assert.match(cols, /if \(area === "hr" && !actor\.isCeo\) throw new ActionError\(WORKING_FILE_MSG\.columnsCeoOnlyHr\);/);
+  before(body(cols, "deleteWorkingFileColumn"), 'if (a === "hr" && column.key === "type") throw', "db.$transaction(", "deleteWorkingFileColumn");
+  before(body(cols, "updateWorkingFileColumn"), 'if (a === "hr" && column.key === "type" && type !== column.type) throw', "db.$transaction(", "updateWorkingFileColumn");
+  const prefs = body(read("src/actions/people-working-files.ts"), "savePeopleWorkingFileColumns");
+  before(prefs, "await requireWorkingFileActor(session)", "db.officeWorkingFileColumnPref", "savePeopleWorkingFileColumns");
+  assert.doesNotMatch(prefs, /userId: (?!actor\.userId)/);
+  // Không có nút Xuất CSV ở People (G5).
+  assert.match(read("src/components/hr/people-working-files-tab.tsx"), /exportHref: null,/);
 });
 
 test("AC5: tab Working link của Khách hàng vẫn gọi đúng action cũ của khách; Working File giữ bảng chung", () => {
