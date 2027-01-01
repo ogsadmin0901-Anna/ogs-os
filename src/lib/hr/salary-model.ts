@@ -5,7 +5,7 @@
 export const SALARY_MONEY_FIELDS = ["baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance"] as const;
 export type SalaryMoneyField = (typeof SALARY_MONEY_FIELDS)[number];
 
-export const SALARY_FIELD_LABEL: Record<SalaryMoneyField | "effectiveFrom" | "gross" | "reason", string> = {
+export const SALARY_FIELD_LABEL: Record<SalaryMoneyField | "effectiveFrom" | "gross" | "reason" | "bonusAmount" | "bonusNote", string> = {
   effectiveFrom: "Hiệu lực từ",
   baseSalary: "Lương căn bản",
   phoneAllowance: "PC điện thoại",
@@ -13,6 +13,8 @@ export const SALARY_FIELD_LABEL: Record<SalaryMoneyField | "effectiveFrom" | "gr
   mealAllowance: "PC cơm",
   gross: "Gross",
   reason: "Lý do",
+  bonusAmount: "Thưởng / Commission",
+  bonusNote: "Ghi chú thưởng",
 };
 
 export const TAX_FIELD_LABEL = {
@@ -32,6 +34,12 @@ export const SALARY_MSG = {
   employeeNotFound: "Không tìm thấy nhân viên",
   reasonRequired: "Nhập lý do thay đổi lương",
   effectiveRequired: "Chọn ngày hiệu lực",
+  // OGS-422
+  approverNotFound: "Không tìm thấy người duyệt",
+  policyTypeInvalid: "Loại chính sách không hợp lệ",
+  policyContentRequired: "Nhập nội dung chính sách",
+  insuranceKindInvalid: "Loại bảo hiểm không hợp lệ",
+  rateInvalid: "Tỷ lệ phải là số phần trăm từ 0 đến 100, tối đa 2 số lẻ",
 } as const;
 
 export type SalaryAmounts = Record<SalaryMoneyField, number>;
@@ -99,7 +107,7 @@ export function salaryRowStatus(row: SalaryRowLike, currentId: string | null, to
 }
 
 /** Mã nhóm dữ liệu ghi vào nhật ký truy cập (HrAccessLog.section). */
-export const HR_ACCESS_SECTIONS = ["SALARY", "TAX_INSURANCE", "EMPLOYEE_LIST"] as const;
+export const HR_ACCESS_SECTIONS = ["SALARY", "TAX_INSURANCE", "EMPLOYEE_LIST", "SALARY_BOARD", "SALARY_POLICY", "INSURANCE_RATE"] as const;
 export type HrAccessSection = (typeof HR_ACCESS_SECTIONS)[number];
 
 // ---------- Dữ liệu trả về client (chỉ sau khi server đã kiểm quyền lương) ----------
@@ -113,8 +121,19 @@ export interface SalaryRowView {
   mealAllowance: number;
   gross: number;
   reason: string;
+  /** Thưởng / commission HR nhập tay (OGS-422) — null = chưa nhập. */
+  bonusAmount: number | null;
+  bonusNote: string | null;
+  /** Người duyệt — chỉ để ghi lại (OGS-422). */
+  approvedByName: string | null;
   createdByName: string | null;
   createdAt: string;
+}
+
+/** Người chọn được ở ô "Người duyệt" (tài khoản thật, chưa khoá). */
+export interface SalaryApproverOption {
+  id: string;
+  name: string;
 }
 
 export interface TaxInsuranceView {
@@ -134,6 +153,8 @@ export interface SalaryPanel {
   /** Mới nhất trên cùng. */
   rows: SalaryRowView[];
   taxInsurance: TaxInsuranceView;
+  /** Ô chọn người duyệt khi thêm mức lương (OGS-422). */
+  approvers: SalaryApproverOption[];
 }
 
 /** Cột lương cho file Excel (lương hiện hành + thuế / BH) của từng NV. */

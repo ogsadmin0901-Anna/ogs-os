@@ -239,8 +239,8 @@
         },
         "salary": {
           "page": {
-            "title": "Salary effective history",
-            "subtitle": "Each employee's salary levels by effective date. Every view is logged."
+            "title": "Salary & benefits",
+            "subtitle": "Company-wide salaries by effective date, 13th-month / benefit / incentive policies and insurance rates. Every view is logged."
           }
         },
         "accounts": {
@@ -6709,8 +6709,6 @@
         "quanLyKhongTinh": "The direct manager in the profile has resigned or is a Bot account."
       },
       "salaryTab": {
-        "hienHanh": "Current",
-        "sapApDung": "Upcoming",
         "khongTaiDuocDuLieu": "Couldn't load salary data",
         "chonNgayHieuLuc": "Choose the effective date",
         "nhapLyDoThayDoi": "Enter the reason for the salary change",
@@ -6720,7 +6718,7 @@
         "khongLuuDuocThongTin": "Couldn't save tax & insurance information",
         "dangTaiDuLieuLuong": "Loading salary data",
         "thuLai": "Try again",
-        "chiNguoiCoVaiTro": "Only people with the HR or CEO role can view this. Every view and edit is logged.",
+        "chiNguoiCoVaiTro": "Only the CEO and people the CEO has granted salary access can view this. Every view and edit is logged.",
         "themMucLuongMoi": "Add new salary",
         "luongHienHanh": "Current salary",
         "chuaCoDuLieuLuong": "No salary data yet",
@@ -6735,14 +6733,99 @@
         "mucMoiDuocThemThanh": "A new salary is added as 1 history row; older rows stay unchanged. If the effective date is in the future, the current salary applies until that date.",
         "tuTinhLuongCanBan": "Auto-calculated = base salary + 3 allowances",
         "vdTangLuongDinhKy": "E.g. periodic raise, promotion, allowance adjustment…",
-        "nhanTien": "{label} (VND)"
+        "nhanTien": "{label} (VND)",
+        "trangThai": "Status",
+        "phuCap": "Allowances",
+        "thuong": "Bonus / commission",
+        "nguoiDuyet": "Approver",
+        "nguoiDuyetHint": "For the record only — there is no approval step.",
+        "khongChon": "None",
+        "thuongHint": "Entered by hand; leave blank if none. Not taken from Finance payouts.",
+        "deTrong": "Leave blank if none",
+        "ghiChuThuong": "Bonus / commission note",
+        "vdBaPhanTram": "E.g. 3% of sales"
       },
       "salaryHistory": {
-        "nhanVien": "Employee",
-        "chonNhanVien": "Select employee",
-        "khongTimThay": "No employee found",
-        "nhacChon": "Select an employee to see their salary effective history.",
-        "chuaCoNhanVien": "No employees yet."
+        "quayLaiBangLuong": "Salary table"
+      },
+      "salaryBoard": {
+        "ghiChu": "Only the CEO and people the CEO has granted salary access can view this. Every view, edit and export is logged. Finance still runs payroll, pays salaries and records P&L.",
+        "khuVuc": "Salary & benefits sections",
+        "view": {
+          "board": "Salary table",
+          "policy": "Policies",
+          "rates": "Insurance rates"
+        },
+        "dangTai": "Loading salary table",
+        "khongTaiDuoc": "Couldn't load the salary table",
+        "thuLai": "Try again",
+        "chuaCoDuLieu": "No data yet",
+        "col": {
+          "code": "Emp. code",
+          "role": "Role",
+          "base": "Base salary",
+          "allowance": "Allowances",
+          "insurance": "SI / HI / UI",
+          "bonus": "Bonus / commission",
+          "effective": "Effective date",
+          "status": "Status"
+        },
+        "status": {
+          "current": "In effect",
+          "upcoming": "Upcoming",
+          "past": "Expired"
+        },
+        "nldCty": "employee / company",
+        "bhHint": "Insurance salary × the rate in effect. For viewing only — payroll is done by Finance.",
+        "hoTen": "Full name",
+        "ghiChuThuong": "Bonus note",
+        "bhNld": "{kind} – employee",
+        "bhCty": "{kind} – company",
+        "timTheoTenMaNV": "Search by name / employee code",
+        "timNhanVien": "Search employees",
+        "soNhanVien": "{count} employees",
+        "xuatExcel": "Export Excel",
+        "dangXuat": "Exporting…",
+        "daXuat": "Exported {length} employees",
+        "khongXuatDuoc": "Couldn't export the Excel file",
+        "khongCoNhanVienNao": "No employees to export",
+        "chuaCoNhanVien": "No employees yet.",
+        "khongTimThay": "No employee matches “{q}”.",
+        "xemLichSu": "View salary history of {name}"
+      },
+      "salarySettings": {
+        "policyType": {
+          "THIRTEENTH_MONTH": "13th-month salary",
+          "BENEFIT": "Benefits",
+          "INCENTIVE": "Incentive scheme"
+        },
+        "chinhSachHint": "Each update is saved as a new version with an effective date; older versions are kept.",
+        "tyLeHint": "Enter after Finance confirms the regulation. Until then the insurance column of the salary table shows “No data yet”.",
+        "hieuLucTu": "Effective from {date}",
+        "themBoi": "Added by {name}, {time}",
+        "cacBanCu": "Older versions ({count})",
+        "anBanCu": "Hide older versions",
+        "capNhat": "Update",
+        "capNhatChinhSach": "Update: {name}",
+        "capNhatTyLe": "Update insurance rate",
+        "chuaCoDuLieu": "No data yet",
+        "banMoiHint": "Saved as a new version; older versions are kept. With a future effective date, the current version applies until then.",
+        "ngayHieuLuc": "Effective date",
+        "noiDung": "Content",
+        "loaiBH": "Insurance type",
+        "phanNld": "Employee share (%)",
+        "phanCty": "Company share (%)",
+        "nld": "Employee share",
+        "congTy": "Company share",
+        "nhapNoiDung": "Enter the policy content",
+        "chonNgay": "Choose the effective date",
+        "nhapTyLe": "Enter the employee and company shares: a percentage from 0 to 100, up to 2 decimals",
+        "daLuuChinhSach": "New policy version saved",
+        "daLuuTyLe": "New insurance rate saved",
+        "khongLuuDuoc": "Couldn't save",
+        "huy": "Cancel",
+        "luu": "Save",
+        "dangLuu": "Saving…"
       }
     },
     "mainContent": {
@@ -18366,6 +18449,11 @@
     }
   },
   "serverErrors": {
+    "khongTimThayNguoiDuyetLuong": "Approver not found",
+    "loaiChinhSachLuongKhongHopLe": "Invalid policy type",
+    "nhapNoiDungChinhSachLuong": "Enter the policy content",
+    "loaiBaoHiemKhongHopLe": "Invalid insurance type",
+    "tyLeBaoHiemKhongHopLe": "The rate must be a percentage from 0 to 100, up to 2 decimals",
     "chiCeoXemNgatKetNoiAi": "Only the CEO can view and disconnect other people's AI connections",
     "ketNoiKhongConHoatDong": "This connection is no longer active",
     "ketNoiAiKhongHopLe": "Invalid AI connection",

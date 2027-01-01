@@ -239,8 +239,8 @@
         },
         "salary": {
           "page": {
-            "title": "Lịch sử hiệu lực lương",
-            "subtitle": "Các mức lương của từng nhân viên theo ngày hiệu lực. Mỗi lần xem đều được ghi nhật ký."
+            "title": "Lương & phúc lợi",
+            "subtitle": "Lương cả công ty theo ngày hiệu lực, chính sách lương tháng 13 / phúc lợi / thưởng và tỷ lệ bảo hiểm. Mỗi lần xem đều được ghi nhật ký."
           }
         },
         "accounts": {
@@ -6709,8 +6709,6 @@
         "quanLyKhongTinh": "Quản lý trực tiếp trong hồ sơ đã nghỉ việc hoặc là tài khoản Bot."
       },
       "salaryTab": {
-        "hienHanh": "Hiện hành",
-        "sapApDung": "Sắp áp dụng",
         "khongTaiDuocDuLieu": "Không tải được dữ liệu lương",
         "chonNgayHieuLuc": "Chọn ngày hiệu lực",
         "nhapLyDoThayDoi": "Nhập lý do thay đổi lương",
@@ -6720,7 +6718,7 @@
         "khongLuuDuocThongTin": "Không lưu được thông tin thuế & bảo hiểm",
         "dangTaiDuLieuLuong": "Đang tải dữ liệu lương",
         "thuLai": "Thử lại",
-        "chiNguoiCoVaiTro": "Chỉ người có vai trò HR hoặc CEO xem được. Mỗi lần xem, sửa đều được ghi nhật ký.",
+        "chiNguoiCoVaiTro": "Chỉ CEO và người được CEO bật quyền lương xem được. Mỗi lần xem, sửa đều được ghi nhật ký.",
         "themMucLuongMoi": "Thêm mức lương mới",
         "luongHienHanh": "Lương hiện hành",
         "chuaCoDuLieuLuong": "Chưa có dữ liệu lương",
@@ -6735,14 +6733,99 @@
         "mucMoiDuocThemThanh": "Mức mới được thêm thành 1 dòng lịch sử, các dòng cũ giữ nguyên. Ngày hiệu lực ở tương lai thì mức hiện hành giữ tới ngày đó.",
         "tuTinhLuongCanBan": "Tự tính = lương căn bản + 3 phụ cấp",
         "vdTangLuongDinhKy": "Vd: tăng lương định kỳ, lên cấp, điều chỉnh phụ cấp…",
-        "nhanTien": "{label} (₫)"
+        "nhanTien": "{label} (₫)",
+        "trangThai": "Trạng thái",
+        "phuCap": "Phụ cấp",
+        "thuong": "Thưởng / hoa hồng",
+        "nguoiDuyet": "Người duyệt",
+        "nguoiDuyetHint": "Chỉ để ghi lại, không có bước chờ duyệt.",
+        "khongChon": "Không chọn",
+        "thuongHint": "Nhập tay, để trống nếu không có. Không lấy từ số Tài chính đã chi.",
+        "deTrong": "Để trống nếu không có",
+        "ghiChuThuong": "Ghi chú thưởng / hoa hồng",
+        "vdBaPhanTram": "Vd: 3% doanh số"
       },
       "salaryHistory": {
-        "nhanVien": "Nhân viên",
-        "chonNhanVien": "Chọn nhân viên",
-        "khongTimThay": "Không tìm thấy nhân viên",
-        "nhacChon": "Chọn 1 nhân viên để xem lịch sử hiệu lực lương của người đó.",
-        "chuaCoNhanVien": "Chưa có nhân viên nào."
+        "quayLaiBangLuong": "Bảng lương"
+      },
+      "salaryBoard": {
+        "ghiChu": "Chỉ CEO và người được CEO bật quyền lương xem được. Mỗi lần xem, sửa, xuất file đều được ghi nhật ký. Tài chính vẫn làm bảng lương tháng, chi lương và ghi lãi lỗ.",
+        "khuVuc": "Khu vực lương & phúc lợi",
+        "view": {
+          "board": "Bảng lương",
+          "policy": "Chính sách",
+          "rates": "Tỷ lệ bảo hiểm"
+        },
+        "dangTai": "Đang tải bảng lương",
+        "khongTaiDuoc": "Không tải được bảng lương",
+        "thuLai": "Thử lại",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "col": {
+          "code": "Mã NV",
+          "role": "Chức danh",
+          "base": "Lương cơ bản",
+          "allowance": "Phụ cấp",
+          "insurance": "BHXH / BHYT / BHTN",
+          "bonus": "Thưởng / hoa hồng",
+          "effective": "Ngày hiệu lực",
+          "status": "Trạng thái"
+        },
+        "status": {
+          "current": "Đang áp dụng",
+          "upcoming": "Sắp áp dụng",
+          "past": "Hết hiệu lực"
+        },
+        "nldCty": "NLĐ / công ty",
+        "bhHint": "Mức lương đóng BH × tỷ lệ đang áp dụng. Chỉ để xem, bảng lương tháng do Tài chính làm.",
+        "hoTen": "Họ tên",
+        "ghiChuThuong": "Ghi chú thưởng",
+        "bhNld": "{kind} – NLĐ",
+        "bhCty": "{kind} – công ty",
+        "timTheoTenMaNV": "Tìm theo tên / mã NV",
+        "timNhanVien": "Tìm nhân viên",
+        "soNhanVien": "{count} nhân viên",
+        "xuatExcel": "Xuất Excel",
+        "dangXuat": "Đang xuất…",
+        "daXuat": "Đã xuất {length} nhân viên",
+        "khongXuatDuoc": "Không xuất được file Excel",
+        "khongCoNhanVienNao": "Không có nhân viên nào để xuất",
+        "chuaCoNhanVien": "Chưa có nhân viên nào.",
+        "khongTimThay": "Không tìm thấy nhân viên khớp “{q}”.",
+        "xemLichSu": "Xem lịch sử lương của {name}"
+      },
+      "salarySettings": {
+        "policyType": {
+          "THIRTEENTH_MONTH": "Lương tháng 13",
+          "BENEFIT": "Phúc lợi",
+          "INCENTIVE": "Thưởng khuyến khích"
+        },
+        "chinhSachHint": "Mỗi lần cập nhật được lưu thành bản mới có ngày hiệu lực, bản cũ giữ nguyên.",
+        "tyLeHint": "Nhập sau khi Tài chính xác nhận theo quy định. Chưa nhập thì cột BH ở bảng lương ghi “Chưa có dữ liệu”.",
+        "hieuLucTu": "Hiệu lực từ {date}",
+        "themBoi": "Thêm bởi {name}, {time}",
+        "cacBanCu": "Các bản cũ ({count})",
+        "anBanCu": "Ẩn bản cũ",
+        "capNhat": "Cập nhật",
+        "capNhatChinhSach": "Cập nhật: {name}",
+        "capNhatTyLe": "Cập nhật tỷ lệ bảo hiểm",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "banMoiHint": "Lưu thành bản mới, bản cũ giữ nguyên. Ngày hiệu lực ở tương lai thì bản hiện tại áp dụng tới ngày đó.",
+        "ngayHieuLuc": "Ngày hiệu lực",
+        "noiDung": "Nội dung",
+        "loaiBH": "Loại bảo hiểm",
+        "phanNld": "Phần NLĐ (%)",
+        "phanCty": "Phần công ty (%)",
+        "nld": "Phần NLĐ",
+        "congTy": "Phần công ty",
+        "nhapNoiDung": "Nhập nội dung chính sách",
+        "chonNgay": "Chọn ngày hiệu lực",
+        "nhapTyLe": "Nhập tỷ lệ phần NLĐ và phần công ty: số phần trăm từ 0 đến 100, tối đa 2 số lẻ",
+        "daLuuChinhSach": "Đã lưu bản chính sách mới",
+        "daLuuTyLe": "Đã lưu tỷ lệ bảo hiểm mới",
+        "khongLuuDuoc": "Không lưu được",
+        "huy": "Huỷ",
+        "luu": "Lưu",
+        "dangLuu": "Đang lưu…"
       }
     },
     "mainContent": {
@@ -18366,6 +18449,11 @@
     }
   },
   "serverErrors": {
+    "khongTimThayNguoiDuyetLuong": "Không tìm thấy người duyệt",
+    "loaiChinhSachLuongKhongHopLe": "Loại chính sách không hợp lệ",
+    "nhapNoiDungChinhSachLuong": "Nhập nội dung chính sách",
+    "loaiBaoHiemKhongHopLe": "Loại bảo hiểm không hợp lệ",
+    "tyLeBaoHiemKhongHopLe": "Tỷ lệ phải là số phần trăm từ 0 đến 100, tối đa 2 số lẻ",
     "chiCeoXemNgatKetNoiAi": "Chỉ CEO xem và ngắt được kết nối AI của người khác",
     "ketNoiKhongConHoatDong": "Kết nối không còn hoạt động",
     "ketNoiAiKhongHopLe": "Kết nối AI không hợp lệ",

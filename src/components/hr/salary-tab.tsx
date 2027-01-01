@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { Pencil, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, HrModal, inputClass } from "@/components/hr/hr-ui";
+import { CustomSelect } from "@/components/custom-select";
+import { SalaryStatusBadge } from "@/components/hr/salary-status-badge";
+import { BONUS_NOTE_MAX, versionStatuses } from "@/lib/hr/salary-board-model";
 import { addEmployeeSalary, getEmployeeSalary, saveEmployeeTaxInsurance } from "@/actions/hr-salary";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
@@ -14,17 +17,17 @@ import {
   parseMoney,
   REASON_MAX,
   SALARY_MONEY_FIELDS,
-  salaryRowStatus,
   type SalaryMoneyField,
   type SalaryPanel,
 } from "@/lib/hr/salary-model";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import type { Translate } from "@/i18n/translate";
 import { useFormat } from "@/components/i18n/use-format";
 
 // Tab "Lương" của hồ sơ NV (OGS-68). Chỉ render khi server báo người xem có quyền lương; dữ liệu tự tải qua getEmployeeSalary
 // (server kiểm quyền lần nữa + ghi log XEM). Thêm mức lương mới = thêm dòng hiệu lực (không sửa dòng cũ); Gross tự tính, chỉ đọc.
+// OGS-422: thêm thưởng / commission (số + ghi chú), người duyệt (chỉ ghi lại), trạng thái Đang áp dụng / Sắp áp dụng / Hết hiệu lực;
+// lịch sử đổi thành thẻ dưới md (390px không tràn ngang).
 
 
 function Box({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -48,7 +51,13 @@ function Row({ label, children, strong }: { label: string; children: ReactNode; 
   );
 }
 
-type SalaryDraft = Record<SalaryMoneyField, string> & { effectiveFrom: string; reason: string };
+type SalaryDraft = Record<SalaryMoneyField, string> & {
+  effectiveFrom: string;
+  reason: string;
+  bonusAmount: string;
+  bonusNote: string;
+  approvedById: string;
+};
 const emptySalaryDraft = (): SalaryDraft => ({
   effectiveFrom: "",
   baseSalary: "",
@@ -56,6 +65,9 @@ const emptySalaryDraft = (): SalaryDraft => ({
   travelAllowance: "",
   mealAllowance: "",
   reason: "",
+  bonusAmount: "",
+  bonusNote: "",
+  approvedById: "",
 });
 
 interface TaxDraft {
@@ -65,11 +77,14 @@ interface TaxDraft {
   insuranceSalary: string;
 }
 
-const STATUS_BADGE = (tr: Translate) => ({
-  current: { label: tr("hienHanh"), className: "bg-emerald-50 text-emerald-700" },
-  upcoming: { label: tr("sapApDung"), className: "bg-amber-50 text-amber-700" },
-  past: null,
-} as const);
+function MiniItem({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={cn("min-w-0", wide && "col-span-2")}>
+      <dt className="text-slate-400">{label}</dt>
+      <dd className="break-words tabular-nums text-slate-800">{children}</dd>
+    </div>
+  );
+}
 
 export function SalaryTab({ employeeId }: { employeeId: string }) {
   const fmt = useFormat();
@@ -104,6 +119,11 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const allowanceTitle = (r: SalaryPanel["rows"][number]) =>
+    SALARY_MONEY_FIELDS.filter((k) => k !== "baseSalary")
+      .map((k) => `${tlSalaryField(k)}: ${fmt.number(r[k], 0)}`)
+      .join(" · ");
 
   const amounts = draft
     ? (Object.fromEntries(SALARY_MONEY_FIELDS.map((k) => [k, parseMoney(draft[k]) ?? 0])) as Record<SalaryMoneyField, number>)
@@ -185,6 +205,11 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
   const current = panel.rows.find((r) => r.id === panel.currentId) ?? null;
   const upcoming = panel.rows.filter((r) => r.effectiveFrom > panel.today);
   const t = panel.taxInsurance;
+  const statuses = versionStatuses(
+    panel.rows.map((r) => ({ id: r.id, effectiveDate: r.effectiveFrom, createdAt: r.createdAt })),
+    panel.today,
+  );
+  const approverOptions = [{ value: "", label: tr("khongChon") }, ...panel.approvers.map((a) => ({ value: a.id, label: a.name }))];
 
   return (
     <div className="space-y-4">
@@ -311,47 +336,85 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
         {panel.rows.length === 0 ? (
           <p className="py-2 text-[13px] text-slate-400">{tr("chuaCoDuLieuLuong")}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-[13px]">
-              <thead>
-                <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-3">{tlSalaryField("effectiveFrom")}</th>
-                  {SALARY_MONEY_FIELDS.map((k) => (
-                    <th key={k} className="py-2 pr-3 text-right">
-                      {tlSalaryField(k)}
-                    </th>
-                  ))}
-                  <th className="py-2 pr-3 text-right">{tlSalaryField("gross")}</th>
-                  <th className="py-2 pr-3">{tlSalaryField("reason")}</th>
-                  <th className="py-2">{tr("nguoiThem")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {panel.rows.map((r) => {
-                  const badge = STATUS_BADGE(tr)[salaryRowStatus(r, panel.currentId, panel.today)];
-                  return (
+          <>
+            {/* Máy tính: bảng. */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <th className="py-2 pr-3">{tlSalaryField("effectiveFrom")}</th>
+                    <th className="py-2 pr-3">{tr("trangThai")}</th>
+                    <th className="py-2 pr-3 text-right">{tlSalaryField("baseSalary")}</th>
+                    <th className="py-2 pr-3 text-right">{tr("phuCap")}</th>
+                    <th className="py-2 pr-3 text-right">{tlSalaryField("gross")}</th>
+                    <th className="py-2 pr-3 text-right">{tr("thuong")}</th>
+                    <th className="py-2 pr-3">{tlSalaryField("reason")}</th>
+                    <th className="py-2 pr-3">{tr("nguoiDuyet")}</th>
+                    <th className="py-2">{tr("nguoiThem")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {panel.rows.map((r) => (
                     <tr key={r.id} className="border-b border-slate-50 align-top last:border-0">
-                      <td className="whitespace-nowrap py-2 pr-3 text-slate-800">
-                        {fmt.date(r.effectiveFrom)}
-                        {badge && <span className={cn("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium", badge.className)}>{badge.label}</span>}
+                      <td className="whitespace-nowrap py-2 pr-3 text-slate-800">{fmt.date(r.effectiveFrom)}</td>
+                      <td className="py-2 pr-3">
+                        <SalaryStatusBadge status={statuses.get(r.id) ?? "past"} />
                       </td>
-                      {SALARY_MONEY_FIELDS.map((k) => (
-                        <td key={k} className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-slate-700">
-                          {fmt.number(r[k], 0)}
-                        </td>
-                      ))}
+                      <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-slate-700">{fmt.number(r.baseSalary, 0)}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-slate-700" title={allowanceTitle(r)}>
+                        {fmt.number(r.phoneAllowance + r.travelAllowance + r.mealAllowance, 0)}
+                      </td>
                       <td className="whitespace-nowrap py-2 pr-3 text-right font-semibold tabular-nums text-slate-900">{fmt.number(r.gross, 0)}</td>
-                      <td className="max-w-[240px] py-2 pr-3 text-slate-600">{r.reason}</td>
+                      <td className="py-2 pr-3 text-right">
+                        {r.bonusAmount == null && !r.bonusNote ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <>
+                            {r.bonusAmount != null && <div className="whitespace-nowrap tabular-nums text-slate-700">{fmt.number(r.bonusAmount, 0)}</div>}
+                            {r.bonusNote && <div className="text-[11px] text-slate-500">{r.bonusNote}</div>}
+                          </>
+                        )}
+                      </td>
+                      <td className="max-w-[240px] break-words py-2 pr-3 text-slate-600">{r.reason}</td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{r.approvedByName ?? "—"}</td>
                       <td className="whitespace-nowrap py-2 text-[12px] text-slate-500">
                         {r.createdByName ?? "—"}
                         <div className="text-slate-400">{fmt.dateTime(r.createdAt)}</div>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Điện thoại: mỗi dòng lịch sử 1 thẻ. */}
+            <ul className="space-y-2 md:hidden">
+              {panel.rows.map((r) => (
+                <li key={r.id} className="rounded-lg border border-slate-100 p-3 text-[12px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-slate-900">{fmt.date(r.effectiveFrom)}</span>
+                    <SalaryStatusBadge status={statuses.get(r.id) ?? "past"} />
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                    <MiniItem label={tlSalaryField("baseSalary")}>{fmt.money(r.baseSalary)}</MiniItem>
+                    <MiniItem label={tr("phuCap")}>{fmt.money(r.phoneAllowance + r.travelAllowance + r.mealAllowance)}</MiniItem>
+                    <MiniItem label={tlSalaryField("gross")}>{fmt.money(r.gross)}</MiniItem>
+                    <MiniItem label={tr("thuong")}>
+                      {r.bonusAmount == null && !r.bonusNote ? "—" : [r.bonusAmount == null ? null : fmt.money(r.bonusAmount), r.bonusNote].filter(Boolean).join(" · ")}
+                    </MiniItem>
+                    <MiniItem label={tlSalaryField("reason")} wide>
+                      {r.reason}
+                    </MiniItem>
+                    <MiniItem label={tr("nguoiDuyet")}>{r.approvedByName ?? "—"}</MiniItem>
+                    <MiniItem label={tr("nguoiThem")}>
+                      {r.createdByName ?? "—"}
+                      <span className="block text-slate-400">{fmt.dateTime(r.createdAt)}</span>
+                    </MiniItem>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Box>
 
@@ -410,6 +473,37 @@ export function SalaryTab({ employeeId }: { employeeId: string }) {
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                 value={draft.reason}
                 onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("nhanTien", { label: tr("thuong") })} htmlFor="salary-bonus" hint={tr("thuongHint")}>
+              <input
+                id="salary-bonus"
+                className={inputClass}
+                inputMode="numeric"
+                placeholder={tr("deTrong")}
+                value={draft.bonusAmount}
+                onChange={(e) => setDraft({ ...draft, bonusAmount: formatMoneyInput(e.target.value) })}
+              />
+            </Field>
+            <Field label={tr("ghiChuThuong")} htmlFor="salary-bonus-note">
+              <input
+                id="salary-bonus-note"
+                className={inputClass}
+                maxLength={BONUS_NOTE_MAX}
+                placeholder={tr("vdBaPhanTram")}
+                value={draft.bonusNote}
+                onChange={(e) => setDraft({ ...draft, bonusNote: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("nguoiDuyet")} hint={tr("nguoiDuyetHint")} className="sm:col-span-2">
+              <CustomSelect
+                value={draft.approvedById}
+                onChange={(v) => setDraft({ ...draft, approvedById: v })}
+                options={approverOptions}
+                placeholder={tr("khongChon")}
+                aria-label={tr("nguoiDuyet")}
+                alwaysSearchable
+                fullWidth
               />
             </Field>
             {saveError && (
