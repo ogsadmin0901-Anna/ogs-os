@@ -25,6 +25,7 @@ import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { legForBankMatch, unlinkLegacy } from "@/lib/finance/bank-match-sync";
 import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
 import { bankMatchSnapshot, bankTxnSnapshot, writeFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
+import { syncDepositsFromBank } from "@/lib/finance/deposit-queries";
 
 // Giao dịch ngân hàng BNK-YYYY-#### (OGS-69) + Đối soát ngân hàng (OGS-250). Chỉ finance.manage (requireFinanceManage — kiểm ĐẦU TIÊN).
 //  - Giao dịch: các cột nhập của sheet 05 (form Thêm / Sửa). Money In / Money Out → Chiều + Số tiền (1 dòng chỉ có 1 trong 2). Khóa kỳ theo
@@ -86,10 +87,13 @@ export async function createFinBankTransaction(input: unknown): Promise<{ id: st
       await assertPeriodsOpen(tx, [data.date]);
       if (data.code) await assertCodeFree(tx, data.code);
       const code = data.code ?? (await nextFinanceCode(tx, "BNK"));
-      return tx.finBankTransaction.create({
+      const row = await tx.finBankTransaction.create({
         data: { ...bankData(data, "OUT"), code, sourceFile: SOURCE_FILE_OS, createdById: session.user.id },
         select: { id: true, code: true },
       });
+      // OGS-449: giao dịch "Gửi tiền có kỳ hạn" / "Tất toán tiền gửi" → sổ Tiền gửi & CCTG.
+      await syncDepositsFromBank(tx, session.user.id);
+      return row;
     })
     .catch(rethrowCode);
   revalidatePath("/finance", "layout");
@@ -97,7 +101,7 @@ export async function createFinBankTransaction(input: unknown): Promise<{ id: st
 }
 
 export async function updateFinBankTransaction(id: unknown, input: unknown): Promise<void> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const bankId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(bankSchema, input);
   await db
@@ -116,6 +120,8 @@ export async function updateFinBankTransaction(id: unknown, input: unknown): Pro
       const code = data.code ?? old.code;
       if (code !== old.code) await assertCodeFree(tx, code, bankId);
       await tx.finBankTransaction.update({ where: { id: bankId }, data: { ...next, code } });
+      // OGS-449: đổi phân loại / số tiền → sổ Tiền gửi & CCTG theo (khoản đã gắn chỉ cập nhật).
+      await syncDepositsFromBank(tx, session.user.id);
     })
     .catch(rethrowCode);
   revalidatePath("/finance", "layout");

@@ -16,17 +16,20 @@ const num = (d: Prisma.Decimal | number | null | undefined): number => (d == nul
 const numOrNull = (d: Prisma.Decimal | null | undefined): number | null => (d == null ? null : Number(d));
 
 /**
- * Dòng Bảng B (buildSheet06B — đúng cách tính tab Đối soát) của các tháng [fromMonth, toMonth]. KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi
- * gọi đã kiểm finance.view.
+ * Dòng Bảng B (buildSheet06B — đúng cách tính tab Đối soát) của các tháng [fromMonth, toMonth]. OGS-449: nạp thêm các tháng từ kỳ đầu tiên
+ * (tháng sớm nhất có Opening FO) để số dư đầu kỳ = cuối kỳ trước trên OS (carriedOpeningOf). KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi gọi
+ * đã kiểm finance.view.
  */
 export async function buildBankMonthRows(fromMonth: string, toMonth: string): Promise<MonthRow[]> {
+  const first = await db.finBankMonthStatement.findFirst({ where: { opening: { not: null }, month: { lte: fromMonth } }, orderBy: { month: "asc" }, select: { month: true } });
+  const start = first && first.month < fromMonth ? first.month : fromMonth;
   const [statements, txns] = await Promise.all([
     db.finBankMonthStatement.findMany({
-      where: { month: { gte: fromMonth, lte: toMonth } },
+      where: { month: { gte: start, lte: toMonth } },
       select: { month: true, opening: true, totalCredit: true, totalDebit: true, closing: true },
     }),
     db.finBankTransaction.findMany({
-      where: { date: { gte: dbDay(monthBounds(fromMonth).from), lte: dbDay(monthBounds(toMonth).to) } },
+      where: { date: { gte: dbDay(monthBounds(start).from), lte: dbDay(monthBounds(toMonth).to) } },
       select: { date: true, direction: true, amount: true, fee: true, feeVat: true },
     }),
   ]);
@@ -39,7 +42,7 @@ export async function buildBankMonthRows(fromMonth: string, toMonth: string): Pr
   );
 }
 
-/** Số dư ngân hàng của kỳ [fromMonth, toMonth] ("YYYY-MM") — đầu kỳ từ FO + vào − ra. Tự kiểm finance.view. */
+/** Số dư ngân hàng của kỳ [fromMonth, toMonth] ("YYYY-MM") — đầu kỳ (kỳ đầu: Opening FO; sau: cuối kỳ trước) + vào − ra. Tự kiểm finance.view. */
 export async function loadBankBalance(fromMonth: string, toMonth: string = fromMonth): Promise<BankBalance> {
   await requireFinanceView();
   return bankBalanceOf(await buildBankMonthRows(fromMonth, toMonth), fromMonth, toMonth);

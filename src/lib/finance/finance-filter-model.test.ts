@@ -31,7 +31,7 @@ test("AC6: đúng 9 tab đúng thứ tự; 1 tab Đang xây dựng (OGS-202 làm
   );
   assert.deepEqual([...FINANCE_PLACEHOLDER_TABS], ["model2027"]);
   assert.deepEqual([...FINANCE_RECON_TABS], ["arap"]);
-  assert.deepEqual(subtabsOf("bank"), ["transactions", "reconciliation"]);
+  assert.deepEqual(subtabsOf("bank"), ["transactions", "reconciliation", "deposits"]);
   assert.deepEqual(subtabsOf("revenue"), ["invoices", "contracts", "annexes"]);
   assert.deepEqual(subtabsOf("expense"), ["expenses", "vendors", "subcategories"]);
   assert.deepEqual(subtabsOf("pnl"), ["report", "locks"]);

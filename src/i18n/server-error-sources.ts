@@ -1787,4 +1787,16 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   epicChiXoaOTrangChiTiet: "Epic chỉ xoá được ở trang chi tiết việc",
   chuaXoaDuocViecThuLai: "Chưa xoá được việc, vui lòng thử lại",
   dongLienKetCuChiSuaGhiChu: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+  // OGS-449 — sổ Tiền gửi & CCTG (src/lib/finance/deposit-model.ts DEPOSIT_MSG + kiểm dữ liệu src/actions/finance-deposit.ts).
+  finDepKhongTimThay: "Không tìm thấy khoản tiền gửi",
+  finDepCanNgayTatToan: "Khoản Đã tất toán cần ngày tất toán (hoặc chọn giao dịch tất toán)",
+  finDepGdMoPhaiRa: "Giao dịch mở phải là giao dịch chiều Ra",
+  finDepGdTatToanPhaiVao: "Giao dịch tất toán phải là giao dịch chiều Vào",
+  finDepGdDaGan: "Giao dịch ngân hàng này đã gắn cho một khoản tiền gửi khác",
+  finDepGdMoTatToanKhac: "Giao dịch mở và giao dịch tất toán phải khác nhau",
+  finDepDaCoTatToan: "Khoản này đã có giao dịch tất toán — gỡ giao dịch cũ trước khi ghép giao dịch khác",
+  finDepKyHanLaSo: "Kỳ hạn phải là số tháng",
+  finDepKyHanSoNguyen: "Kỳ hạn phải là số tháng nguyên",
+  finDepKyHanToiThieu: "Kỳ hạn tối thiểu 1 tháng",
+  finDepKyHanToiDa: "Kỳ hạn tối đa {max} tháng",
 };

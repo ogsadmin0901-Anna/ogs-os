@@ -7,6 +7,8 @@ import { VendorsTab } from "@/components/finance/finance-tabs";
 import { PeriodLocksTab } from "@/components/finance/period-locks-tab";
 import { ExpensesV4Tab } from "@/components/finance/expense-v4-tabs";
 import { BankReconTab, BankTransactionsTab } from "@/components/finance/bank-v4-tabs";
+import { DepositsTab } from "@/components/finance/deposit-tab";
+import { loadDepositTabData } from "@/lib/finance/deposit-queries";
 import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
@@ -283,7 +285,8 @@ async function renderTab(
         expenses: href("expense", "expenses"),
       };
       const pnlHref = `${href("pnl", "report")}&period=${pnlPeriodKeyOf(view.range)}`;
-      return <FinanceDashboard view={view} locale={locale} links={links} pnlHref={pnlHref} />;
+      // OGS-449: link từ ô Tổng tiền sang sub-tab Tiền gửi & CCTG (cùng kỳ).
+      return <FinanceDashboard view={view} locale={locale} links={links} pnlHref={pnlHref} depositsHref={href("bank", "deposits")} />;
     }
     case "tasks": {
       // OGS-396: kỳ đã lưu của người xem (cookie riêng tab) + ?date= (ngày mốc) — mặc định Tuần chứa hôm nay.
@@ -337,6 +340,12 @@ async function renderTab(
         const [view, recon] = await Promise.all([loadBankTabView(filters, account), loadReconciliation({ withOptions: canManage })]);
         onBankAccounts(view.accounts);
         return <BankReconTab view={view} recon={recon} status={status} accountSelected={!!account} canManage={canManage} />;
+      }
+      if (loc.sub === "deposits") {
+        // OGS-449: sổ Tiền gửi & CCTG + 4 ô tại ngày cuối kỳ (Tài khoản thanh toán = Cuối kỳ của tab). Lựa chọn của form chỉ nạp khi có finance.manage.
+        const [view, deposits] = await Promise.all([loadBankTabView(filters, account), loadDepositTabData(canManage)]);
+        onBankAccounts(view.accounts);
+        return <DepositsTab bank={view} data={deposits} accountSelected={!!account} canManage={canManage} />;
       }
       const view = await loadBankTabView(filters, account);
       onBankAccounts(view.accounts);
