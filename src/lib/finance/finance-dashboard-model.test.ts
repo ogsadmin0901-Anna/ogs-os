@@ -253,3 +253,33 @@ test("P&L theo tháng (file Xuất Excel): cùng dòng / cách tính tab P&L, th
   assert.deepEqual(row("EBITDA"), [100 * M, 160 * M, -11 * M]);
   assert.deepEqual(row("NPAT"), [100 * M, 160 * M, -11 * M]);
 });
+
+test("OGS-449 (AC3): Thu / Chi thực tế bỏ giao dịch Gửi tiền có kỳ hạn / Tất toán tiền gửi → 2 dòng riêng; số dư tài khoản giữ nguyên; biểu đồ cũng bỏ", () => {
+  const v = dash({
+    bankRows: bankRows(
+      [{ month: "2026-12", opening: 250 * M }],
+      [
+        { date: "2026-12-02", moneyIn: 900 * M },
+        { date: "2026-12-03", moneyOut: 600 * M, fee: 18 * M, feeVat: 2 * M },
+        { date: "2026-12-16", moneyOut: 50 * M },
+        { date: "2026-12-20", moneyIn: 31 * M },
+      ],
+    ),
+    depositTxns: [
+      { date: "2026-12-16", direction: "OUT", amount: 50 * M, cashflowCategory: "Gửi tiền có kỳ hạn" },
+      { date: "2026-12-20", direction: "IN", amount: 31 * M, cashflowCategory: "Tất toán tiền gửi" },
+    ],
+    deposits: [{ kind: "CD", status: "HOLDING", openDate: "2026-12-16", closedDate: null, principal: 50 * M, faceValue: null }],
+  });
+  // Số dư tài khoản thanh toán = đầu kỳ + mọi tiền vào − mọi tiền ra (không đổi).
+  assert.equal(v.bank.closing, (250 + 900 + 31 - 620 - 50) * M);
+  assert.deepEqual(v.cash, { actualIn: 900 * M, actualOut: 620 * M, net: 280 * M, toDeposit: 50 * M, fromDeposit: 31 * M });
+  // Dòng tiền ròng KHÔNG còn bằng mức thay đổi số dư (chênh đúng phần tiền gửi).
+  assert.equal(v.bank.closing! - v.bank.opening! - v.cash.net, v.cash.fromDeposit - v.cash.toDeposit);
+  assert.deepEqual(v.chart.at(-1), { month: "2026-12", moneyIn: 900 * M, totalOut: 620 * M });
+  // 4 ô tại ngày cuối kỳ: CCTG chưa có mệnh giá → giá mua + đếm cảnh báo.
+  assert.deepEqual(
+    { checking: v.assets.checking, savings: v.assets.savings, cd: v.assets.cd, total: v.assets.total, missing: v.assets.cdMissingFace, asOf: v.assets.asOf },
+    { checking: v.bank.closing, savings: 0, cd: 50 * M, total: v.bank.closing! + 50 * M, missing: 1, asOf: "2026-12-31" },
+  );
+});

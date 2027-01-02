@@ -216,6 +216,7 @@ export const FINANCE_TABS = [
   { key: "revenue" },
   { key: "expense" },
   // OGS-404 (FIN Studio V4 Tab 5): "Ngân hàng & Đối soát" = Giao dịch NH + Đối soát gộp 1 tab, 2 sub-tab (?sub=transactions|reconciliation).
+  // OGS-449: + sub-tab Tiền gửi & CCTG (?sub=deposits).
   { key: "bank" },
   { key: "arap" },
   { key: "pnl" },
@@ -262,8 +263,8 @@ export const FINANCE_SUBTABS = {
   // OGS-338: Sub-category (danh mục chi + cột "Nhóm CEO" Lương / Bảo hiểm cho khối P&L của /ceo).
   expense: ["expenses", "vendors", "subcategories"],
   pnl: ["report", "locks"],
-  // OGS-404: Giao dịch | Đối soát.
-  bank: ["transactions", "reconciliation"],
+  // OGS-404: Giao dịch | Đối soát. OGS-449: + Tiền gửi & CCTG (chỉ cần finance.view).
+  bank: ["transactions", "reconciliation", "deposits"],
   // OGS-405: Phải thu (AR) | Phải trả (AP).
   arap: ["ar", "ap"],
 } as const satisfies Partial<Record<FinanceTab, readonly string[]>>;

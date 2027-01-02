@@ -12,8 +12,8 @@ import { fullYearOf, inPeriod, isYearPeriod, missingMonthsOf, yearMonths } from 
 //    Closing sao kê: chỉ hiện, không tự điều chỉnh. MỘT hàm cho Finance và CEO Command Center: Đầu / Vào / Ra / Cuối qua bankBalanceOf (bank-balance-model.ts, OGS-401).
 //  - Gợi ý khớp đơn giản: cùng số tiền (±1 ₫), ngày lệch ≤ 7 — chỉ là gợi ý, người có quyền bấm xác nhận mới tạo dòng khớp.
 
-/** 2 sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. */
-export const BANK_SUBTABS = ["transactions", "reconciliation"] as const;
+/** Sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. OGS-449: + Tiền gửi & CCTG. */
+export const BANK_SUBTABS = ["transactions", "reconciliation", "deposits"] as const;
 export type BankSubtab = (typeof BANK_SUBTABS)[number];
 
 // ---------- Trạng thái đối soát ----------

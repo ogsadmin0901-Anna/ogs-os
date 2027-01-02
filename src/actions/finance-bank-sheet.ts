@@ -18,6 +18,7 @@ import { payablePartsOf, paymentForBankMatch } from "@/lib/finance/expense-payme
 import { expensePayableOf } from "@/lib/finance/expense-tab-model";
 import { ymd } from "@/lib/finance/finance-model";
 import { legForBankMatch } from "@/lib/finance/bank-match-sync";
+import { syncDepositsFromBank } from "@/lib/finance/deposit-queries";
 import { foWorkbookFromUpload, type FoSourceError } from "@/lib/finance/bank-sheet-source";
 import { bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
 import { codeKey, locateSheet06, monthInputsOf, type Sheet06FileError } from "@/lib/finance/bank-sheet06-model";
@@ -373,6 +374,8 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
           await assertPeriodsOpen(tx, [monthStart(u.plan.month)]);
           await tx.finBankMonthStatement.update({ where: { month: u.plan.month }, data: { ...monthData(u.plan.patch), updatedById: userId } });
         }
+        // 6. OGS-449: sổ Tiền gửi & CCTG theo "Phân loại dòng tiền" (Gửi tiền có kỳ hạn / Tất toán tiền gửi) — giao dịch đã gắn khoản chỉ cập nhật.
+        await syncDepositsFromBank(tx, userId);
       },
       { timeout: 120_000 },
     );

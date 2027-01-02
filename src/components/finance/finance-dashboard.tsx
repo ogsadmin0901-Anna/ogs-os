@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 // (Doanh thu ghi nhận · Số dư NH · Phải thu · Phải trả) → Thu / Chi thực tế / Dòng tiền ròng → biểu đồ thu – chi + P&L nhanh → Việc cần xử lý
 // → callout đối chiếu. Tiền đủ chữ số, căn phải (không viết tắt "tr" / "tỷ"); chưa có số → "Chưa có dữ liệu" / N/A, không hiện 0 giả.
 // Điện thoại: KPI 2 cột, bảng cuộn ngang với cột tên dính trái (V4Table). Đang tải: khung (finance-frame.tsx); lỗi: page.tsx (Thử lại).
+// OGS-449: thêm hàng 4 ô tiền tại ngày cuối kỳ (Tài khoản thanh toán · Tiền gửi có kỳ hạn · CCTG · Tổng tiền — như app ngân hàng) và 2 ô
+// "Chuyển vào tiền gửi" / "Tất toán tiền gửi" ở Dòng tiền; Thu / Chi thực tế, biểu đồ đã bỏ 2 loại này (finance-dashboard-model.ts).
 // OGS-434: kỳ "Cả năm YYYY" → tiêu đề "Cả năm 2026", biểu đồ 12 cột (nhãn ngắn "01…12" để đọc được ở 390px; tháng chưa có dữ liệu / chưa
 // tới để trống), ghi chú "Chưa có dữ liệu: 12/2026" dưới đúng thẻ số (ngân hàng / doanh thu / chi phí).
 
@@ -64,6 +66,7 @@ export function FinanceDashboard({
   locale,
   links,
   pnlHref,
+  depositsHref,
 }: {
   view: DashboardView;
   locale: FinLocale;
@@ -71,6 +74,8 @@ export function FinanceDashboard({
   links: Record<DashAlertTarget, string | null>;
   /** Tab P&L cùng kỳ, cùng bộ lọc. */
   pnlHref: string;
+  /** OGS-449: sub-tab Tiền gửi & CCTG của tab Ngân hàng (cùng kỳ). */
+  depositsHref?: string;
 }) {
   const t = useTranslations("components.finance.dashboard");
   const f = useFinFmt();
@@ -110,7 +115,7 @@ export function FinanceDashboard({
   }
 
   const hasCash = bank.hasActivity;
-  const net = bank.moneyIn - bank.totalOut;
+  const { cash, assets } = view;
   const max = Math.max(0, ...view.chart.flatMap((c) => [c.moneyIn ?? 0, c.totalOut ?? 0]));
   const height = (v: number) => (max > 0 ? `${Math.max(v > 0 ? 2 : 0, Math.round((v / max) * 100))}%` : "0%");
   const lastFlow = view.chart[view.chart.length - 1];
@@ -222,10 +227,47 @@ export function FinanceDashboard({
         />
       </div>
 
-      <div role="group" aria-label={t("nhomDongTien")} className="mb-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
-        <Card label={t("thuThucTe")} value={hasCash ? money(bank.moneyIn) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("thuGoiY")}{bankMissing}</>} />
-        <Card label={t("chiThucTe")} value={hasCash ? money(bank.totalOut) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("chiGoiY")}{bankMissing}</>} />
-        <Card label={t("dongTienRong")} value={hasCash ? money(net) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("dongTienGoiY")}{bankMissing}</>} />
+      <div role="group" aria-label={t("nhomTaiSan", { date: f.ymd(assets.asOf) })} data-fin-assets className="mb-2 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Card
+          label={t("tkThanhToan")}
+          value={assets.checking === null ? t("chuaCoDauKy") : money(assets.checking)}
+          muted={assets.checking === null}
+          hint={<>{t("tkThanhToanGoiY", { date: f.ymd(assets.asOf) })}{scopedNote}</>}
+        />
+        <Card label={t("tienGuiKyHan")} value={money(assets.savings)} hint={t("tienGuiGoiY", { count: assets.savingsCount })} />
+        <Card
+          label={t("cctg")}
+          value={money(assets.cd)}
+          hint={
+            <>
+              {t("cctgGoiY", { count: assets.cdCount })}
+              {assets.cdMissingFace > 0 && <span className="mt-0.5 block font-semibold text-amber-700">{t("chuaCoMenhGia", { count: assets.cdMissingFace })}</span>}
+            </>
+          }
+        />
+        <Card
+          label={t("tongTien")}
+          value={assets.total === null ? t("chuaCoDuLieu") : money(assets.total)}
+          muted={assets.total === null}
+          hint={
+            <>
+              {assets.total === null ? t("tongTienThieu") : t("tongTienGoiY")}
+              {depositsHref && (
+                <Link href={depositsHref} className="mt-0.5 block font-semibold text-os-accent hover:underline">
+                  {t("xemTienGui")}
+                </Link>
+              )}
+            </>
+          }
+        />
+      </div>
+
+      <div role="group" aria-label={t("nhomDongTien")} className="mb-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
+        <Card label={t("thuThucTe")} value={hasCash ? money(cash.actualIn) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("thuGoiY")}{bankMissing}</>} />
+        <Card label={t("chiThucTe")} value={hasCash ? money(cash.actualOut) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("chiGoiY")}{bankMissing}</>} />
+        <Card label={t("dongTienRong")} value={hasCash ? money(cash.net) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("dongTienGoiY")}{bankMissing}</>} />
+        <Card label={t("chuyenVaoTienGui")} value={hasCash ? money(cash.toDeposit) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("chuyenVaoGoiY")} />
+        <Card label={t("tatToanTienGui")} value={hasCash ? money(cash.fromDeposit) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("tatToanGoiY")} />
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_1fr]">

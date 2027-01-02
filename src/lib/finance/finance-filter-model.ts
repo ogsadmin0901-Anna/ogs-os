@@ -128,7 +128,8 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
     case "expense":
       return loc.sub === "vendors" || loc.sub === "subcategories" ? NONE_FIELDS : { scope: true, status: "expense", dates: true };
     case "bank":
-      return { scope: false, status: "bank", dates: false };
+      // OGS-449: sub-tab Tiền gửi & CCTG không có trạng thái đối soát (chỉ Kỳ + Tài khoản của tab).
+      return loc.sub === "deposits" ? { scope: false, status: null, dates: false } : { scope: false, status: "bank", dates: false };
     case "arap":
       return { scope: true, status: "arap", dates: false };
     case "pnl":

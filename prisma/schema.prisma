@@ -2641,6 +2641,7 @@ model User {
   finExpenseSubCategoriesCreated FinExpenseSubCategory[] @relation("FinExpenseSubCategoryCreator")
   finBankTxnsCreated             FinBankTransaction[]    @relation("FinBankTransactionCreator")
   finBankMatchesCreated          FinBankMatch[]          @relation("FinBankMatchCreator")
+  finDepositsCreated             FinDeposit[]            @relation("FinDepositCreator")
   finBankMonthStatementsEdited   FinBankMonthStatement[] @relation("FinBankMonthStatementEditor")
   finPeriodLocks                 FinPeriodLock[]         @relation("FinPeriodLockBy")
   finPeriodLockLogs              FinPeriodLockLog[]      @relation("FinPeriodLockLogActor")
@@ -7226,10 +7227,48 @@ model FinBankTransaction {
   matches  FinBankMatch[]
   /// OGS-403: đợt chi gắn giao dịch này (chiều Ra).
   expensePayments FinExpensePayment[]
+  /// OGS-449: khoản tiền gửi / CCTG mở bằng giao dịch này (mỗi giao dịch tối đa 1 khoản).
+  depositOpened   FinDeposit?         @relation("FinDepositOpenTxn")
+  /// OGS-449: khoản tiền gửi / CCTG tất toán bằng giao dịch này (mỗi giao dịch tối đa 1 khoản).
+  depositClosed   FinDeposit?         @relation("FinDepositCloseTxn")
 
   @@index([date])
   @@index([createdById])
   @@map("fin_bank_txn")
+}
+
+/// OGS-449: sổ theo dõi Tiền gửi có kỳ hạn & Chứng chỉ tiền gửi (tab Ngân hàng → Tiền gửi & CCTG). Tiền chuyển vào / rút ra là chuyển nội bộ
+/// (không vào Thu / Chi thực tế). Luật: src/lib/finance/deposit-model.ts. Tự tạo / cập nhật khi nhập sheet 05 theo "Phân loại dòng tiền".
+/// kind SAVINGS (Tiết kiệm) | CD (CCTG). status HOLDING (Đang giữ) | CLOSED (Đã tất toán). Giá trị CCTG = mệnh giá, trống → giá mua.
+model FinDeposit {
+  id               String              @id @default(cuid(2)) @db.VarChar(30)
+  kind             String              @db.VarChar(10)
+  /// Số sổ / mã giao dịch (chữ tự do).
+  number           String?             @db.VarChar(60)
+  openDate         DateTime?           @map("open_date") @db.Date
+  termMonths       Int?                @map("term_months")
+  maturityDate     DateTime?           @map("maturity_date") @db.Date
+  /// Gốc (Tiết kiệm) / Giá mua (CCTG) — VND, lấy từ giao dịch mở.
+  principal        Decimal?            @db.Decimal(18, 0)
+  /// Mệnh giá (chỉ CCTG, nhập tay).
+  faceValue        Decimal?            @map("face_value") @db.Decimal(18, 0)
+  interestReceived Decimal             @default(0) @map("interest_received") @db.Decimal(18, 0)
+  status           String              @default("HOLDING") @db.VarChar(10)
+  /// Ngày tất toán — theo giao dịch tất toán, hoặc nhập tay khi sửa sang Đã tất toán.
+  closedDate       DateTime?           @map("closed_date") @db.Date
+  openTxnId        String?             @unique @map("open_txn_id") @db.VarChar(30)
+  openTxn          FinBankTransaction? @relation("FinDepositOpenTxn", fields: [openTxnId], references: [id], onDelete: SetNull)
+  closeTxnId       String?             @unique @map("close_txn_id") @db.VarChar(30)
+  closeTxn         FinBankTransaction? @relation("FinDepositCloseTxn", fields: [closeTxnId], references: [id], onDelete: SetNull)
+  note             String?             @db.Text
+  createdById      String?             @map("created_by_id") @db.VarChar(30)
+  createdBy        User?               @relation("FinDepositCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([status])
+  @@index([createdById])
+  @@map("fin_deposit")
 }
 
 /// OGS-250: bảng A của sheet "06 Bank Reconciliation" — 1 dòng khớp MAT-NNNN = 1 giao dịch NH × 1 chứng từ (nhiều – nhiều).

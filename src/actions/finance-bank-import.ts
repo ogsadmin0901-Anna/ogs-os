@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { parseDateOnly } from "@/lib/date-only";
+import { syncDepositsFromBank } from "@/lib/finance/deposit-queries";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode, raiseFinanceCounter } from "@/lib/finance/finance-codes";
 import { isUniqueViolationError } from "@/lib/finance/finance-idempotency";
@@ -139,6 +140,8 @@ export async function confirmBankImport(formData: FormData): Promise<BankImportC
             });
           }
           await tx.finBankTransaction.createMany({ data });
+          // OGS-449: sổ Tiền gửi & CCTG theo "Phân loại dòng tiền".
+          await syncDepositsFromBank(tx, session.user.id);
         },
         { timeout: 60_000 },
       );
