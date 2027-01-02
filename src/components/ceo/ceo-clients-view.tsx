@@ -17,7 +17,8 @@ import { BarRow, MOCK_COLORS } from "@/components/ceo/ceo-clients-bars";
 // Tab 4 «Danh mục khách hàng» (OGS-190 → OGS-341) — phần HIỂN THỊ (trang /ceo nạp dữ liệu qua ceo-clients-tab.tsx). Dựng theo mockup Anna
 // 28/12 (Bộ nhớ OS: "Mockup CEO Command Center · Tab 4"): [phần đầu chung CeoTabHero ở page.tsx — OGS-380, vẽ ngay ngoài Suspense, Kỳ chỉ
 // 1 lần] → banner Portfolio health → 4 thẻ KPI (+ Renewal / Churn «Chưa có dữ liệu» theo spec) → 2 thẻ thanh ngang (Doanh thu theo khách / PIC / Tier · Pipeline) → bảng 5 trạng thái (spec
-// giữ) → bảng «Client portfolio» có tìm + lọc. Tiền đủ chữ số, canh phải; tab không có biểu đồ svg. Chỉ xem — không có nút tạo / sửa nào.
+// giữ) → bảng «Client portfolio» có tìm + lọc. Tiền đủ chữ số, canh phải; tab không có biểu đồ svg. Chỉ xem — không có nút tạo / sửa nào; riêng
+// CEO V6.3 có nút ⋯ Xoá trên dòng khách (OGS-444 — xoá hẳn kèm dữ liệu phụ).
 
 type Tr = ReturnType<typeof useTranslations>;
 
@@ -318,7 +319,18 @@ function StatusTable({ p, locale, clientsHref, t }: { p: ClientPortfolio; locale
 
 // ---------- Màn ----------
 
-export function CeoClientsView({ data, locale, clientsHref }: { data: ClientPortfolio; locale: BizLocale; clientsHref: string }) {
+export function CeoClientsView({
+  data,
+  locale,
+  clientsHref,
+  canDelete = false,
+}: {
+  data: ClientPortfolio;
+  locale: BizLocale;
+  clientsHref: string;
+  /** OGS-444: CEO V6.3 xoá được khách → dòng khách có nút ⋯ Xoá (xoá hẳn kèm dữ liệu phụ). */
+  canDelete?: boolean;
+}) {
   const t = useTranslations("components.ceo.clientsTab");
   const c = data.charts;
   return (
@@ -348,6 +360,7 @@ export function CeoClientsView({ data, locale, clientsHref }: { data: ClientPort
         contractsError={data.contractsError}
         riskUnchecked={data.riskUnchecked}
         locale={locale}
+        canDelete={canDelete}
       />
     </div>
   );
