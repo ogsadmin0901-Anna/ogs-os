@@ -24,7 +24,7 @@ import { TaskTick } from "./my-task-tick";
 import { useSpaceLabel } from "./my-work-spaces";
 import { MT_BUTTON_PRIMARY, MT_FOCUS, MT_GAVATAR, MT_SEG, mtSegButton } from "./work-v3-style";
 import { useSortableRows, type SortableHandleProps, type SortableRowProps } from "@/components/sortable/use-sortable-rows";
-import { WORK_TABLE_DEFAULT_COLUMNS, WORK_TABLE_STICKY_HANDLE, workTableLayout, type WorkTableColumns, type WorkTableLayout } from "./work-table-model";
+import { WORK_TABLE_DEFAULT_COLUMNS, WORK_TABLE_STICKY_HANDLE, workRowStatus, workTableLayout, type WorkTableColumns, type WorkTableLayout } from "./work-table-model";
 import { SortHandle, SortIndicator } from "@/components/sortable/sort-handle";
 
 // OGS-318 — các khối của trang Công việc V3 (máy tính): 2 tab Công việc · Hộp xử lý (+ nút Việc mới) · 4 thẻ số bấm để lọc · hàng công cụ
@@ -474,6 +474,8 @@ export interface WorkBlockHead {
   name: string;
   avatar: string | null;
   color: string;
+  /** OGS-437: chữ gợi ý nhỏ sau tên khối (People: gợi ý của nhóm Backlog). */
+  hint?: string;
 }
 
 /** Tên + biểu tượng đầu khối (PIC: avatar chữ tắt; khác: chấm màu). */
@@ -560,6 +562,7 @@ function TaskRow({
   active,
   onOpen,
   rowOpens,
+  waitingAsBlocked,
   tick,
   complete,
   touch,
@@ -580,6 +583,8 @@ function TaskRow({
   onOpen: (entry: MyWorkEntry) => void;
   /** OGS-437: bấm cả dòng để mở chi tiết (tab FIN / People); mặc định chỉ tên việc + mã task. */
   rowOpens: boolean;
+  /** OGS-437: việc cha có cờ chờ hiện "Đang chờ" (tab Khách hàng / FIN / People); mặc định tắt (My Work). */
+  waitingAsBlocked: boolean;
   /** OGS-437: có ô tick (người chỉ xem ở 3 tab: ô trống). */
   tick: boolean;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
@@ -595,6 +600,7 @@ function TaskRow({
   const brandCell = v3BrandCell(entry, hideCustomer || columns.brand === "brand");
   const parentTitle = parentNote && entry.kind === "subtask" ? entry.parent.title : null;
   const priority = PRIORITY_META[entry.priority];
+  const status = workRowStatus(entry, waitingAsBlocked);
   const dash = <span className="text-[#b5beb6]">—</span>;
   const open = () => onOpen(entry);
   return (
@@ -668,10 +674,10 @@ function TaskRow({
       )}
       <span role="cell" className="min-w-0">
         <span
-          className={cn("inline-block max-w-full truncate whitespace-nowrap rounded-[6px] px-1.5 py-[3px] text-center text-[12px] leading-[1.45]", STATUS_TONE[entry.status])}
-          data-work-row-status={entry.status}
+          className={cn("inline-block max-w-full truncate whitespace-nowrap rounded-[6px] px-1.5 py-[3px] text-center text-[12px] leading-[1.45]", STATUS_TONE[status])}
+          data-work-row-status={status}
         >
-          {V3_STATUS_LABEL(tFormat, t)[entry.status]}
+          {V3_STATUS_LABEL(tFormat, t)[status]}
         </span>
       </span>
       <span role="cell" className={cn("inline-flex items-center gap-[5px] text-[12px] font-[720]", priority.text)} title={PRIORITY_LABEL(tFormat)[entry.priority]} data-work-row-priority={priority.code}>
@@ -786,6 +792,7 @@ export function WorkRowsTable({
   columns = WORK_TABLE_DEFAULT_COLUMNS,
   tick = true,
   rowOpens = false,
+  waitingAsBlocked = false,
   overdueOf = isOverdueEntry,
   fitHead = false,
 }: {
@@ -807,6 +814,8 @@ export function WorkRowsTable({
   tick?: boolean;
   /** OGS-437: bấm cả dòng để mở chi tiết. */
   rowOpens?: boolean;
+  /** OGS-437: việc cha có cờ chờ hiện "Đang chờ" như thẻ số / ô lọc của tab (mặc định tắt — My Work hiện đúng trạng thái). */
+  waitingAsBlocked?: boolean;
   /** OGS-437: luật quá hạn của màn (mặc định luật My Work). */
   overdueOf?: (entry: MyWorkEntry, now: Date) => boolean;
   /**
@@ -841,6 +850,7 @@ export function WorkRowsTable({
               active={activeKey === entryKey(item.entry)}
               onOpen={onOpen}
               rowOpens={rowOpens}
+              waitingAsBlocked={waitingAsBlocked}
               tick={tick}
               complete={complete}
               touch={touch}
@@ -889,6 +899,11 @@ export function WorkRowsTable({
                         </span>
                       )}
                       <span className="min-w-0 truncate">{head.name}</span>
+                      {head.hint && (
+                        <span className="min-w-0 truncate text-[12px] font-normal text-[#849084]" title={head.hint} data-work-block-hint>
+                          {head.hint}
+                        </span>
+                      )}
                     </span>
                     <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[#657168]" data-work-block-count>
                       {block.count}

@@ -310,6 +310,7 @@ export function FinWorkTab({ initial, canEdit }: { initial: FinWorkLoad; canEdit
           columns={{ brand: "brand" }}
           tick={canEdit}
           rowOpens
+          waitingAsBlocked
           fitHead
         />
       </div>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { WORK_TABLE_DEFAULT_COLUMNS, countChangedFilters, workTableColumnKeys, workTableLayout } from "./work-table-model";
+import { WORK_TABLE_DEFAULT_COLUMNS, countChangedFilters, workRowStatus, workTableColumnKeys, workTableLayout } from "./work-table-model";
 
 // OGS-437 — bảng 1 dòng / việc dùng chung: khoá bộ 7 cột mặc định của My Work (cả kéo thả + tay nắm), các tab Khách hàng / FIN / People
 // chỉ chọn cột Brand.
@@ -47,6 +47,20 @@ test("không Brand (People): bỏ đúng cột Brand, các cột khác giữ th�
   assert.deepEqual(workTableLayout({ brand: "brand" }, false, true), workTableLayout(WORK_TABLE_DEFAULT_COLUMNS, false, true));
 });
 
+test("ô Status: My Work hiện đúng trạng thái; 3 tab (waitingAsBlocked) hiện việc cha có cờ chờ là Đang chờ như bảng máy tính / ô lọc", () => {
+  const waiting = { userId: null, name: "Khách", what: "Duyệt", followUpDate: null };
+  const item = { kind: "item" as const, status: "IN_PROGRESS" as const, waiting };
+  // My Work (mặc định tắt): không đổi.
+  assert.equal(workRowStatus(item, false), "IN_PROGRESS");
+  // Tab: có cờ chờ → BLOCKED ("Đang chờ", màu BLOCKED của My Work).
+  assert.equal(workRowStatus(item, true), "BLOCKED");
+  assert.equal(workRowStatus({ ...item, status: "TODO" }, true), "BLOCKED");
+  // Đã xong / không cờ chờ / việc con: giữ trạng thái (như statusChip của tab).
+  assert.equal(workRowStatus({ ...item, status: "DONE" }, true), "DONE");
+  assert.equal(workRowStatus({ ...item, waiting: null }, true), "IN_PROGRESS");
+  assert.equal(workRowStatus({ ...item, kind: "subtask" as const }, true), "IN_PROGRESS");
+});
+
 test("số trên nút Bộ lọc = số ô lọc khác mặc định", () => {
   assert.equal(countChangedFilters([]), 0);
   assert.equal(countChangedFilters([["all", "all"], ["__all__", "__all__"]]), 0);
@@ -60,7 +74,7 @@ test("My Work giữ nguyên: WorkTable vẽ bằng bảng dùng chung với cấ
   assert.match(call, /sort=\{sort\}/);
   assert.match(call, /touch=\{touch\}/);
   // Không đổi cột / ô tick / bấm dòng / đầu khối của My Work.
-  assert.doesNotMatch(call, /columns=|tick=|rowOpens=|overdueOf=|fitHead/);
+  assert.doesNotMatch(call, /columns=|tick=|rowOpens=|waitingAsBlocked|overdueOf=|fitHead/);
   assert.match(table, /head: block\.kind === "all" \? null : headOf\(block\)/);
   assert.match(table, /t\("soViecKhoiXong", \{ shown: block\.rows\.length, done: block\.shownDone \}\)/);
   assert.match(src, /<SortHandle handle=\{sort\.handle\}/);
@@ -82,7 +96,11 @@ test("3 tab Công việc (điện thoại): bảng dùng chung + nút Bộ lọc
     assert.match(ui, /<table aria-label=/, name);
     assert.doesNotMatch(ui, /className="mobilecard|className="mobilecards"/, name);
     assert.match(ui, /creator=\{/, name);
+    // Việc có cờ chờ ghi "Đang chờ" như bảng máy tính, thẻ số và ô lọc của tab.
+    assert.match(ui, /\n\s+waitingAsBlocked\n/, name);
   }
+  // People: đầu nhóm Backlog trên điện thoại giữ dòng gợi ý như máy tính.
+  assert.match(tabs.people, /hint: t\("backlogGoiY"\)/);
   assert.match(tabs.clients, /columns=\{\{ brand: "brand" \}\}/);
   assert.match(tabs.fin, /columns=\{\{ brand: "brand" \}\}/);
   assert.match(tabs.people, /columns=\{\{ brand: null \}\}/);

@@ -427,6 +427,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           touch
           columns={{ brand: "brand" }}
           tick={can.editWork}
+          waitingAsBlocked
           fitHead
         />
       </div>

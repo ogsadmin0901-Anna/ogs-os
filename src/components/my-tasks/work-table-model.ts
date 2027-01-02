@@ -2,6 +2,10 @@
 // Khách hàng, FIN, People. Chọn được cột Brand (có / không, nội dung ô); mặc định = đúng 7 cột của My Work (OGS-364). Chuỗi class viết
 // nguyên văn (Tailwind chỉ sinh class thấy trong mã) — test khoá bộ mặc định của My Work: work-table-model.test.ts.
 
+import type { WorkItemStatus } from "@prisma/client";
+import type { MyWorkEntry } from "@/lib/my-work-types";
+import { isV3WaitingEntry } from "@/lib/my-work-v3-model";
+
 /** Nội dung ô Brand: "brandCustomer" = "Nhãn · Khách" (My Work — OGS-345) · "brand" = chỉ tên nhãn (Khách hàng / FIN) · null = không có cột (People). */
 export type WorkTableBrand = "brandCustomer" | "brand" | null;
 
@@ -86,6 +90,15 @@ export function workTableLayout(columns: WorkTableColumns, sortable: boolean, to
   if (!sortable) return { grid: GRID[cols], min: MIN[cols], tick: STICKY_TICK, name: STICKY_NAME, sortable };
   const l = touch ? SORT_LAYOUT.touch : SORT_LAYOUT.desk;
   return { grid: l.grid[cols], min: l.min[cols], tick: l.tick, name: l.name, sortable };
+}
+
+/**
+ * Trạng thái hiện ở ô Status. My Work (mặc định): đúng trạng thái của việc. Tab Công việc Khách hàng / FIN / People (`waitingAsBlocked`):
+ * việc cha có cờ chờ (luật thẻ Đang chờ của V3 — isV3WaitingEntry) hiện "Đang chờ" (BLOCKED) như bảng máy tính, thẻ số và ô lọc của tab.
+ */
+export function workRowStatus(entry: Pick<MyWorkEntry, "kind" | "status" | "waiting">, waitingAsBlocked: boolean): WorkItemStatus {
+  if (waitingAsBlocked && entry.kind === "item" && isV3WaitingEntry(entry)) return "BLOCKED";
+  return entry.status;
 }
 
 /** Số trên nút "Bộ lọc" (tab Công việc Khách hàng / FIN / People trên điện thoại): số ô lọc đang khác mặc định. */

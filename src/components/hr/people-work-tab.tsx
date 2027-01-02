@@ -349,7 +349,7 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
       key: g.key,
       kind: isBacklog ? "backlog" : "pic",
       head: isBacklog
-        ? { name: t("backlog"), avatar: null, color: WORK_BLOCK_NEUTRAL }
+        ? { name: t("backlog"), avatar: null, color: WORK_BLOCK_NEUTRAL, hint: t("backlogGoiY") }
         : { name: g.name ?? tFin("chuaGiao"), avatar: g.name ? getInitials(g.name) : "?", color: WORK_BLOCK_NEUTRAL },
       count: tFin("nhomXong", { done: g.done, total: g.total }),
       rows: g.rows.map((e) => ({ entry: e })),
@@ -375,6 +375,7 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
           columns={{ brand: null }}
           tick={canEdit}
           rowOpens
+          waitingAsBlocked
           overdueOf={isPeopleWorkOverdue}
           fitHead
         />
