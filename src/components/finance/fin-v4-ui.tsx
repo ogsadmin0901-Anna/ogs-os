@@ -4,13 +4,15 @@
 //  - FinDrawer: ngăn kéo bên phải (điện thoại: phủ cả màn), createPortal ra document.body, Esc / bấm nền để đóng, giữ focus trong ngăn.
 //  - V4Table: bảng cuộn ngang, cột đầu dính bên trái (iPhone 390px vẫn đọc được tên khách khi cuộn), cột tiền căn phải đủ chữ số,
 //    bấm dòng → mở (drawer / trang chi tiết); bàn phím: Tab tới dòng + Enter.
-//  - V4KpiCards: thẻ số liệu 2 cột (điện thoại) / 4 cột (máy tính).
+//  - V4KpiCards: thẻ số liệu 2 cột (điện thoại) / 4 cột (máy tính); số luôn trọn 1 dòng (OGS-441).
 
 import { useEffect, useId, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
+import { groupValueEm } from "@/lib/finance/kpi-fit-model";
+import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/finance/use-kpi-fit";
 
 // ---------- Drawer ----------
 
@@ -178,7 +180,11 @@ export function V4Table<T>({
 
 // ---------- Thẻ KPI ----------
 
-/** `note`: giá trị là câu chữ (vd "Chưa có số dư đầu kỳ từ FO" — OGS-404), không phải con số → chữ nhỏ hơn, màu cảnh báo. */
+/**
+ * `note`: giá trị là câu chữ (vd "Chưa có số dư đầu kỳ từ FO" — OGS-404), không phải con số → chữ nhỏ hơn, màu cảnh báo, được xuống dòng.
+ * OGS-441: số luôn nằm trọn 1 dòng, đủ chữ số — cỡ chữ số chung cả nhóm, co theo bề rộng thẻ (17px điện thoại / 20px máy tính, sàn 14px);
+ * phải dưới 14px mới vừa thì chia hàng đều hơn (7 → 4 → 2 → 1 cột) — xem use-kpi-fit.ts.
+ */
 export function V4KpiCards({
   items,
   ariaLabel,
@@ -189,19 +195,30 @@ export function V4KpiCards({
   /** OGS-405: 7 thẻ tuổi nợ (Tab 6) — 2 cột điện thoại, 4 cột máy tính, 7 cột màn rộng. */
   cols?: 3 | 4 | 7;
 }) {
+  const nums = items.filter((it) => !it.note).map((it) => it.value);
+  const fit = useKpiFit(nums.join("\u0001"));
+  const fontSize = kpiValueFontSize(groupValueEm(nums));
   return (
     <div
+      ref={fit.ref}
       role="group"
       aria-label={ariaLabel}
-      className={cn("mb-3 grid grid-cols-2 gap-2", cols === 7 ? "sm:grid-cols-4 2xl:grid-cols-7" : cols === 3 ? "sm:grid-cols-3" : "lg:grid-cols-4")}
+      style={fit.style}
+      className={cn(
+        "mb-3 gap-2 [--kpi-cols:2] [--kpi-max:17px] sm:[--kpi-max:20px]",
+        KPI_FIT_GRID_CLASS,
+        cols === 7 ? "sm:[--kpi-cols:4] 2xl:[--kpi-cols:7]" : cols === 3 ? "sm:[--kpi-cols:3]" : "lg:[--kpi-cols:4]",
+      )}
     >
       {items.map((it) => (
-        <article key={it.label} className="min-w-0 rounded-xl border border-os-line bg-os-surface px-3 py-2.5">
+        <article key={it.label} data-kpi-card className="@container min-w-0 rounded-xl border border-os-line bg-os-surface px-3 py-2.5">
           <p className="text-[11px] font-medium text-slate-500">{it.label}</p>
           {it.note ? (
             <p className="mt-1 text-[13px] font-semibold leading-snug text-amber-700">{it.value}</p>
           ) : (
-            <p className="mt-0.5 break-all text-[17px] font-bold tabular-nums text-os-ink sm:text-[20px]">{it.value}</p>
+            <p className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-os-ink" style={{ fontSize }}>
+              <span data-kpi-num>{it.value}</span>
+            </p>
           )}
           <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{it.hint}</p>
         </article>

@@ -7,6 +7,7 @@ import type { CustomerFinance, CustomerFinanceContract, CustomerFinanceInvoice }
 import { PaymentChip, UnverifiedChip } from "@/components/finance/finance-ui";
 import { useFinValueLabels } from "@/components/finance/fin-labels";
 import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
+import { groupValueEm, kpiFallbackFontSize } from "@/lib/finance/kpi-fit-model";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 
@@ -15,6 +16,20 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // Mã CON / INV có link sang /finance khi người xem có thêm quyền Xem Finance.
 // OGS-170: người không có quyền money.collected.view nhận dữ liệu đã bỏ các khoá thu tiền ở máy chủ → không có ô / dòng Đã về OGS,
 // Outstanding, trạng thái thanh toán, quá hạn, chặng thu (không hiện ô trống).
+
+/**
+ * OGS-441: số ô tổng nằm trọn 1 dòng — trong hộp thoại hẹp (3 ô / hàng) số hàng chục tỷ ở cỡ 26px tràn khỏi ô. Cỡ chữ co theo bề rộng
+ * ô (tối đa 26px như KpiCard, sàn 14px), chung cho cả hàng (theo số dài nhất). Chỉ dùng ở tab này — KpiCard dùng chung giữ nguyên.
+ */
+function FitTotal({ value, em }: { value: string; em: number }) {
+  return (
+    <span className="block @container">
+      <span className="block whitespace-nowrap tabular-nums" style={{ fontSize: kpiFallbackFontSize(em, "26px") }}>
+        {value}
+      </span>
+    </span>
+  );
+}
 
 function Code({ href, code, canOpen }: { href: string; code: string; canOpen: boolean }) {
   return canOpen ? (
@@ -100,13 +115,17 @@ function ContractBlock({ c, canOpen }: { c: CustomerFinanceContract; canOpen: bo
 export function CustomerFinanceTab({ data }: { data: CustomerFinance }) {
   const locale = useAppLocale();
   const t = useTranslations("components.finance.customerFinanceTab");
+  const gross = formatVnd(data.totals.gross, locale);
+  const received = data.totals.received !== undefined ? formatVnd(data.totals.received, locale) : null;
+  const outstanding = data.totals.outstanding !== undefined ? formatVnd(data.totals.outstanding, locale) : null;
+  const em = groupValueEm([gross, received ?? "", outstanding ?? ""]);
   return (
     <div className="space-y-3" aria-label={t("hopDongThanhToan")}>
       <KpiGrid>
-        <KpiCard label={t("giaTriGomVAT")} value={formatVnd(data.totals.gross, locale)} hint={t("tongHopDongPhuLuc")} />
-        {data.totals.received !== undefined && <KpiCard label={t("daVeOGS2")} value={formatVnd(data.totals.received, locale)} hint={t("changVeOGSDaNoi")} />}
-        {data.totals.outstanding !== undefined && (
-          <KpiCard label={t("outstanding2")} value={formatVnd(data.totals.outstanding, locale)} danger={data.totals.outstanding > 0} hint={t("gomVATDaVeOGS")} />
+        <KpiCard label={t("giaTriGomVAT")} value={<FitTotal value={gross} em={em} />} hint={t("tongHopDongPhuLuc")} />
+        {received !== null && <KpiCard label={t("daVeOGS2")} value={<FitTotal value={received} em={em} />} hint={t("changVeOGSDaNoi")} />}
+        {outstanding !== null && (
+          <KpiCard label={t("outstanding2")} value={<FitTotal value={outstanding} em={em} />} danger={(data.totals.outstanding ?? 0) > 0} hint={t("gomVATDaVeOGS")} />
         )}
       </KpiGrid>
       {data.contracts.length === 0 ? (
