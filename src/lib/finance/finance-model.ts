@@ -291,6 +291,8 @@ export interface ExpenseRow {
   excludeFromPnl: boolean;
   foApprovalStatus: string | null;
   dataSource: string | null;
+  /** OGS-439: "Tên file hóa đơn" (chữ gốc "Link hóa đơn" của sheet 04 khi không phải link) — chỉ hiện ở chi tiết, không vào Xuất Excel. */
+  invoiceFileName?: string | null;
 }
 
 /** OGS-250: 1 giao dịch NH = dữ liệu lưu (Sheet05Source) + 25 cột sheet 05 đã tính (bank-sheet05-model.ts). */

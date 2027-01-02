@@ -5463,7 +5463,7 @@
       "invoiceImport": {
         "nutNhapExcel": "Nhập Excel",
         "tieuDe": "Nhập Excel hóa đơn",
-        "goiY": "Chọn file Excel có sheet 03 Revenue & Invoice (tiêu đề ở hàng 4). Invoice_ID chưa có sẽ được tạo hóa đơn mới; Invoice_ID đã có chỉ đối chiếu, không bị sửa. Không tạo lần thu từ file.",
+        "goiY": "Chọn file Excel có sheet 03 Revenue & Invoice (tiêu đề ở hàng 4). Invoice_ID chưa có sẽ được tạo hóa đơn mới. Invoice_ID đã có được đối chiếu; số tiền file khác thì cập nhật theo file khi kỳ chưa khóa, các trường khác không bị sửa. Dòng có Collected Amount và Collected Date sẽ tạo lần thu cho hóa đơn chưa có lần thu nào.",
         "chonFile": "Chọn file",
         "chonFileKhac": "Chọn file khác",
         "dangDoc": "Đang đọc file…",
@@ -5488,7 +5488,10 @@
         "seTao": "Sẽ tạo hóa đơn mới",
         "seTaoSo": "Sẽ tạo {count} hóa đơn mới{warn, plural, =0 {} other { (trong đó # có cảnh báo)}}. Dòng Khớp, Lệch, Lỗi không được ghi.",
         "seTaoCanhBao": "Vẫn tạo hóa đơn khi Xác nhận",
-        "khongCoDongMoi": "Không có dòng Mới để tạo.",
+        "seTaoLanThu": "Sẽ tạo lần thu {amount} ngày {date}",
+        "seTaoLanThuNoi": "Sẽ tạo lần thu {amount} ngày {date}, nối giao dịch {bank}",
+        "seGhiSo": "Sẽ tạo {count} hóa đơn mới{warn, plural, =0 {} other { (trong đó # có cảnh báo)}} · {collections} lần thu · cập nhật số tiền {updates} hóa đơn. Dòng Lỗi không được ghi.",
+        "khongCoDongMoi": "Không có gì để ghi: không có hóa đơn mới, lần thu hay số tiền cần cập nhật.",
         "lech": "{col}: file {file} · OS {os}",
         "trong": "(trống)",
         "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
@@ -5496,7 +5499,7 @@
         "xacNhan": "Xác nhận",
         "dangTao": "Đang tạo…",
         "huy": "Hủy",
-        "ketQua": "Đã tạo {created} hóa đơn{warn, plural, =0 {} other { (trong đó # có cảnh báo)}} · {diff} dòng lệch · {error} dòng lỗi",
+        "ketQua": "Đã tạo {created} hóa đơn{warn, plural, =0 {} other { (trong đó # có cảnh báo)}} · {collections} lần thu · cập nhật số tiền {updates} hóa đơn · {diff} dòng lệch · {error} dòng lỗi",
         "err": {
           "needFile": "Chưa chọn file",
           "tooBig": "File quá lớn (tối đa {max} MB)",
@@ -5525,7 +5528,6 @@
           "revenueTypeUnknown": "{col} không hợp lệ: {value}",
           "paymentMethodUnknown": "{col} không hợp lệ: {value}",
           "servicePeriodFormat": "{col} phải có dạng YYYY-MM ({value})",
-          "dueBeforeIssue": "{col} phải từ ngày hóa đơn trở đi",
           "periodLocked": "Kỳ {value} đã chốt, không tạo được hóa đơn trong kỳ này",
           "textTooLong": "{col} quá dài (tối đa {value} ký tự)",
           "badLink": "{col}: đường link không hợp lệ"
@@ -5534,7 +5536,16 @@
           "customerBlankFinancial": "Thu nhập tài chính không có {col}: tạo hóa đơn không gắn khách",
           "customerNotFoundFinancial": "Không tìm thấy {col} {value}: Thu nhập tài chính, tạo hóa đơn không gắn khách",
           "contractNotLinked": "Không tìm thấy {col} {value} trên Ogs OS: tạo hóa đơn không gắn hợp đồng, giữ mã gốc để gắn sau",
-          "contractNotFound": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa"
+          "contractNotFound": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa",
+          "dueBeforeIssue": "Due Date sớm hơn Invoice Date, vẫn tạo theo file",
+          "collectedNoDate": "Có Collected Amount nhưng thiếu Collected Date, không tạo lần thu",
+          "collectionNotLinked": "Lần thu chưa nối được giao dịch ngân hàng",
+          "collectionTotalDiff": "Hóa đơn đã có lần thu, tổng {old} khác file {new}, không tạo thêm",
+          "collectionOverGross": "Thu vượt số hóa đơn: Collected Amount {new} lớn hơn số hóa đơn {old}, vẫn tạo lần thu theo file",
+          "collectionHeld": "Dòng cọc / thu hộ: lần thu tính vào Cọc / thu hộ, không cộng vào Đã thu",
+          "collectionPeriodLocked": "Kỳ {value} của Collected Date đã chốt, không tạo lần thu",
+          "amountChanged": "Số tiền đổi: cũ {old} → mới {new}",
+          "amountChangedLocked": "Số tiền đổi: cũ {old} → mới {new}, kỳ đã khóa, không cập nhật"
         },
         "loaiKhongNhan": "Không nhận được"
       },
@@ -5614,7 +5625,8 @@
           "vendorCodeOtherName": "{col} {value} trên Ogs OS là nhà cung cấp tên khác — không dùng mã này, tạo nhà cung cấp mới theo tên",
           "costCenterBlank": "Thiếu {col} — khoản chi vào nhóm Chưa phân loại ở báo cáo",
           "totalPayableDiff": "{col} của file {file} khác Ogs OS tính {os}",
-          "foApprovalOther": "Approval Status bên FO là \"{value}\" — không nằm trong lượt CEO duyệt một lượt"
+          "foApprovalOther": "Approval Status bên FO là \"{value}\" — không nằm trong lượt CEO duyệt một lượt",
+          "invoiceFileName": "Link hóa đơn không phải link, đã giữ tên file: {value}"
         },
         "batch": {
           "nut": "Duyệt các khoản FO đã Approved",
@@ -6176,6 +6188,7 @@
           "approvedBy": "Người duyệt",
           "docs": "Hóa đơn / chứng từ",
           "docLink": "Link chứng từ",
+          "invoiceFileName": "Tên file hóa đơn",
           "accountCode": "Account code",
           "payments": "Đợt chi",
           "paymentsNote": "Đã thanh toán = tổng các đợt chi. Chỉ ghi Đã thanh toán đủ khi tổng các đợt bằng Tổng phải trả.",

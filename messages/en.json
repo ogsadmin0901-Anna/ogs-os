@@ -5463,7 +5463,7 @@
       "invoiceImport": {
         "nutNhapExcel": "Import Excel",
         "tieuDe": "Import invoices from Excel",
-        "goiY": "Choose an Excel file with sheet 03 Revenue & Invoice (headers on row 4). New Invoice_IDs become new invoices; existing Invoice_IDs are only compared, never changed. No collections are created from the file.",
+        "goiY": "Choose an Excel file with sheet 03 Revenue & Invoice (headers on row 4). New Invoice_IDs become new invoices. Existing Invoice_IDs are compared; if the file amount differs it is updated when the period is not locked, other fields are never changed. Rows with Collected Amount and Collected Date create a collection for invoices that have none yet.",
         "chonFile": "Choose file",
         "chonFileKhac": "Choose another file",
         "dangDoc": "Reading file…",
@@ -5488,7 +5488,10 @@
         "seTao": "Will create a new invoice",
         "seTaoSo": "Will create {count} new invoices{warn, plural, =0 {} other { (# with warnings)}}. Match, Mismatch and Error rows are not saved.",
         "seTaoCanhBao": "Still created on Confirm",
-        "khongCoDongMoi": "No new rows to create.",
+        "seTaoLanThu": "Will create a collection of {amount} on {date}",
+        "seTaoLanThuNoi": "Will create a collection of {amount} on {date}, linked to transaction {bank}",
+        "seGhiSo": "Will create {count} new invoices{warn, plural, =0 {} other { (# with warnings)}} · {collections} collections · update amounts of {updates} invoices. Error rows are not saved.",
+        "khongCoDongMoi": "Nothing to save: no new invoices, collections or amount updates.",
         "lech": "{col}: file {file} · OS {os}",
         "trong": "(blank)",
         "khongCoKetQua": "No results for this filter.",
@@ -5496,7 +5499,7 @@
         "xacNhan": "Confirm",
         "dangTao": "Creating…",
         "huy": "Cancel",
-        "ketQua": "Created {created} invoices{warn, plural, =0 {} other { (# with warnings)}} · {diff} mismatched rows · {error} error rows",
+        "ketQua": "Created {created} invoices{warn, plural, =0 {} other { (# with warnings)}} · {collections} collections · updated amounts of {updates} invoices · {diff} mismatched rows · {error} error rows",
         "err": {
           "needFile": "No file chosen",
           "tooBig": "File too large (max {max} MB)",
@@ -5525,7 +5528,6 @@
           "revenueTypeUnknown": "Invalid {col}: {value}",
           "paymentMethodUnknown": "Invalid {col}: {value}",
           "servicePeriodFormat": "{col} must be YYYY-MM ({value})",
-          "dueBeforeIssue": "{col} must be on or after the invoice date",
           "periodLocked": "Period {value} is locked, invoices can't be created in it",
           "textTooLong": "{col} too long (max {value} characters)",
           "badLink": "{col}: invalid link"
@@ -5534,7 +5536,16 @@
           "customerBlankFinancial": "Financial income without {col}: invoice created with no customer",
           "customerNotFoundFinancial": "{col} {value} not found: financial income, invoice created with no customer",
           "contractNotLinked": "{col} {value} not found in Ogs OS: invoice created with no contract, original code kept for later",
-          "contractNotFound": "{col} {value} not found in Ogs OS: compared only, invoice not changed"
+          "contractNotFound": "{col} {value} not found in Ogs OS: compared only, invoice not changed",
+          "dueBeforeIssue": "Due Date is earlier than Invoice Date, still created as in the file",
+          "collectedNoDate": "Collected Amount without Collected Date, no collection created",
+          "collectionNotLinked": "Collection not linked to a bank transaction yet",
+          "collectionTotalDiff": "Invoice already has collections, total {old} differs from file {new}, none added",
+          "collectionOverGross": "Over-collected: Collected Amount {new} is more than the invoice amount {old}, collection still created as in the file",
+          "collectionHeld": "Deposit / collection on behalf: counted under Deposits / on behalf, not in Collected",
+          "collectionPeriodLocked": "Period {value} of Collected Date is locked, no collection created",
+          "amountChanged": "Amount changed: old {old} → new {new}",
+          "amountChangedLocked": "Amount changed: old {old} → new {new}, period locked, not updated"
         },
         "loaiKhongNhan": "Not recognized"
       },
@@ -5614,7 +5625,8 @@
           "vendorCodeOtherName": "{col} {value} in Ogs OS belongs to a vendor with a different name — code not used, a new vendor is created by name",
           "costCenterBlank": "Missing {col} — the expense goes to Unclassified in reports",
           "totalPayableDiff": "{col} in the file {file} differs from Ogs OS {os}",
-          "foApprovalOther": "FO Approval Status is \"{value}\" — not included in the CEO batch approval"
+          "foApprovalOther": "FO Approval Status is \"{value}\" — not included in the CEO batch approval",
+          "invoiceFileName": "Invoice link is not a link, file name kept: {value}"
         },
         "batch": {
           "nut": "Approve FO-approved expenses",
@@ -6176,6 +6188,7 @@
           "approvedBy": "Approved by",
           "docs": "Invoice / documents",
           "docLink": "Document link",
+          "invoiceFileName": "Invoice file name",
           "accountCode": "Account code",
           "payments": "Payments",
           "paymentsNote": "Paid = sum of payments. Marked fully paid only when payments equal the total payable.",

@@ -4,6 +4,8 @@ import { FO_EXPENSE_COLUMNS, type FoExpenseColumn } from "./expense-tab-model";
 import {
   expenseSeqOf,
   foApprovalOf,
+  INVOICE_FILE_NAME_MAX,
+  isInvoiceLink,
   foSaysNoPnl,
   locateSheet04,
   planSheet04Import,
@@ -280,4 +282,43 @@ test("CEO duyệt một lượt: chỉ khoản FO Approved; khoản thuộc kỳ
     locked.map((r) => r.code),
     ["EXP-2026-0001"],
   );
+});
+
+test("OGS-439 AC1: Link hóa đơn là tên file → Cảnh báo, vẫn tạo; ô link trống, giữ tên file; link đúng giữ nguyên ở ô link", () => {
+  const p = plan([
+    base({ Transaction_ID: "EXP-2026-0001", "Link hóa đơn": "Copy of C26TDH2.pdf" }),
+    base({ Transaction_ID: "EXP-2026-0002", "Link hóa đơn": "[TO CHECK] HĐ CTV _Mai Anh" }),
+    base({ Transaction_ID: "EXP-2026-0003", "Link hóa đơn": "https://drive.google.com/file/d/abc" }),
+    base({ Transaction_ID: "EXP-2026-0004", "Link hóa đơn": "https://x.vn/a b.pdf" }),
+  ]);
+  assert.deepEqual(
+    p.rows.map((r) => [r.label, r.issues.map((i) => i.code), r.warnings.map((w) => w.code)]),
+    [
+      ["WARN", [], ["invoiceFileName"]],
+      ["WARN", [], ["invoiceFileName"]],
+      ["NEW", [], []],
+      ["WARN", [], ["invoiceFileName"]],
+    ],
+  );
+  assert.equal(p.rows[0].warnings[0].value, "Copy of C26TDH2.pdf");
+  assert.deepEqual(
+    p.creates.map((c) => [c.code, c.docUrl, c.invoiceFileName]),
+    [
+      ["EXP-2026-0001", null, "Copy of C26TDH2.pdf"],
+      ["EXP-2026-0002", null, "[TO CHECK] HĐ CTV _Mai Anh"],
+      ["EXP-2026-0003", "https://drive.google.com/file/d/abc", null],
+      ["EXP-2026-0004", null, "https://x.vn/a b.pdf"],
+    ],
+  );
+});
+
+test("OGS-439: link trống → không cảnh báo; tên file dài quá giới hạn → Lỗi (không lưu được)", () => {
+  const p = plan([base({ Transaction_ID: "EXP-2026-0010" }), base({ Transaction_ID: "EXP-2026-0011", "Link hóa đơn": "a".repeat(INVOICE_FILE_NAME_MAX + 1) })]);
+  assert.equal(p.rows[0].label, "NEW");
+  assert.equal(p.creates[0].invoiceFileName, null);
+  assert.equal(p.rows[1].label, "ERROR");
+  assert.deepEqual(p.rows[1].issues.map((i) => i.code), ["textTooLong"]);
+  assert.equal(isInvoiceLink("http://a.vn/x"), true);
+  assert.equal(isInvoiceLink("ftp://a.vn/x"), false);
+  assert.equal(isInvoiceLink(`https://a.vn/${"x".repeat(1000)}`), false);
 });

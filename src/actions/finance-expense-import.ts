@@ -32,7 +32,8 @@ import {
 //  2. confirmExpenseImport (finance.manage): đọc lại file, đối chiếu lại; danh sách dòng sẽ tạo khác lúc xem trước → không ghi ("changed").
 //     Trong 1 giao dịch: kiểm khóa kỳ, tạo nhà cung cấp mới (giữ Vendor_ID FO nếu đúng mẫu), tạo khoản chi Mới + Cảnh báo (giữ mã EXP của FO,
 //     luôn CHO_DUYET, Nguồn dữ liệu "Nhập Excel", KHÔNG tạo đợt chi từ Paid Amount), ghi lịch sử TAO, đẩy bộ đếm EXP / VEN lên.
-//     Người chỉ có quyền nhập không làm khoản chi thành Đã duyệt được (không có đường nào ở đây ghi DA_DUYET).
+//     Người chỉ có quyền nhập không làm khoản chi thành Đã duyệt được (không có đường nào ở đây ghi DA_DUYET). OGS-439: "Link hóa đơn"
+//     không phải link → ô link trống, chữ gốc vào invoiceFileName ("Tên file hóa đơn").
 //  3. previewFoBatchApproval / approveFoBatch (quyền duyệt CEO có sẵn — requireFinanceExpenseApprover): khoản Chờ duyệt có Approval Status FO
 //     = "Approved" → Đã duyệt một lượt; khoản thuộc kỳ đã chốt bị chặn (báo rõ mã + kỳ). Khoản FO trống / chữ khác: CEO duyệt từng khoản.
 // Lỗi nghiệp vụ trả mã (chữ ở messages components.finance.expenseImport) — không ném câu tiếng Việt. Không ghi số tiền / tên người nhận vào log.
@@ -171,6 +172,7 @@ export async function confirmExpenseImport(formData: FormData): Promise<ExpenseI
               excludeFromPnl: c.excludeFromPnl,
               foApprovalStatus: c.foApprovalStatus,
               docUrl: c.docUrl,
+              invoiceFileName: c.invoiceFileName,
               dataSource: EXPENSE_DATA_SOURCE_EXCEL,
               approvalStatus: "CHO_DUYET" as const,
               createdById: userId,

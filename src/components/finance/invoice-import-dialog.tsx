@@ -7,16 +7,18 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { OS_ACTION_CLASS, OsTable, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
-import { BTN_GHOST, FinModal } from "@/components/finance/finance-ui";
+import { BTN_GHOST, FinModal, useFinFmt } from "@/components/finance/finance-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import { confirmInvoiceImport, previewInvoiceImport, type InvoiceImportPreview } from "@/actions/finance-invoice-import";
-import { IMPORT_LABELS, SHEET03_COLUMNS, SHEET03_MAX_ROWS, type ImportLabel, type ImportPreviewRow } from "@/lib/finance/invoice-sheet03-model";
+import { IMPORT_LABELS, SHEET03_COLUMNS, SHEET03_MAX_ROWS, type ImportLabel, type ImportPreviewRow, type ImportWarning } from "@/lib/finance/invoice-sheet03-model";
 import { useFinValueLabels } from "@/components/finance/fin-labels";
 import { cn } from "@/lib/utils";
 
 // OGS-249 — nút "Nhập Excel" (cạnh Xuất Excel, tab Doanh thu & Hóa đơn > Hóa đơn; chỉ người được Nhập Thu) + hộp xem trước:
 // chọn file sheet "03 Revenue & Invoice" → máy chủ đối chiếu → mỗi dòng 1 nhãn Mới / Cảnh báo / Khớp / Lệch / Lỗi (dòng đếm + lọc theo
 // nhãn) → "Xác nhận" chỉ tạo dòng Mới + Cảnh báo (OGS-412), "Hủy" đóng không ghi gì. Máy chủ kiểm quyền + đọc lại file khi xác nhận.
+// OGS-439: dòng có cảnh báo luôn có chip "Cảnh báo" (dòng đã có: cạnh chip Khớp / Lệch) + câu cụ thể; dòng sẽ tạo lần thu / cập nhật số tiền
+// ghi rõ việc sẽ làm. Xác nhận bật khi có hóa đơn mới, lần thu hoặc số tiền cần cập nhật.
 
 const LABEL_TONE: Record<ImportLabel, StatusTone> = { NEW: "blue", WARN: "yellow", MATCH: "green", DIFF: "yellow", ERROR: "red" };
 const MAX_MB = 4;
@@ -46,6 +48,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState<"read" | "save" | null>(null);
   const [filter, setFilter] = useState<"" | ImportLabel>("");
   const labels = useFinValueLabels();
+  const f = useFinFmt();
 
   const fileError = (code: string) => (code === "tooManyRows" ? t("err.tooManyRows", { max: SHEET03_MAX_ROWS }) : code === "tooBig" ? t("err.tooBig", { max: MAX_MB }) : t(`err.${code}`));
 
@@ -74,10 +77,10 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       const fd = new FormData();
       fd.set("file", file);
       fd.set("fileHash", preview.fileHash);
-      fd.set("newCodes", JSON.stringify(preview.newCodes));
+      fd.set("signature", preview.signature);
       const r = await confirmInvoiceImport(fd);
       if (r.ok) {
-        toast.success(t("ketQua", { created: r.created, warn: r.warn, diff: r.diff, error: r.error }));
+        toast.success(t("ketQua", { created: r.created, warn: r.warn, diff: r.diff, error: r.error, collections: r.collections, updates: r.updates }));
         router.refresh();
         onClose();
         return;
@@ -98,10 +101,23 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
 
   const rows = preview ? preview.rows.filter((r) => !filter || r.label === filter) : [];
   const labelText = (l: ImportLabel) => t(`label.${l}`);
+  // OGS-439: cảnh báo có cặp số tiền → định dạng VND ({old} → {new}).
+  const warnText = (w: ImportWarning) =>
+    t(`warn.${w.code}`, { col: w.col, value: w.value ?? "", old: w.amounts ? f.vnd(w.amounts[0]) : "", new: w.amounts ? f.vnd(w.amounts[1]) : "" });
   const columns: OsColumn<ImportPreviewRow>[] = [
     { key: "line", header: t("cot.dong"), className: "w-14 text-right tabular-nums", mobile: "meta", cell: (r) => r.line },
     { key: "id", header: SHEET03_COLUMNS[0], mobile: "title", cell: (r) => <span className="font-semibold">{r.invoiceId || "—"}</span> },
-    { key: "label", header: t("cot.nhan"), mobile: "status", cell: (r) => <StatusChip label={labelText(r.label)} tone={LABEL_TONE[r.label]} /> },
+    {
+      key: "label",
+      header: t("cot.nhan"),
+      mobile: "status",
+      cell: (r) => (
+        <span className="inline-flex flex-wrap gap-1">
+          <StatusChip label={labelText(r.label)} tone={LABEL_TONE[r.label]} />
+          {(r.label === "MATCH" || r.label === "DIFF") && r.warnings.length > 0 && <StatusChip label={labelText("WARN")} tone="yellow" />}
+        </span>
+      ),
+    },
     {
       // OGS-432: chữ gốc của file cạnh loại Ogs OS nhận ("Dịch vụ Tháng 11" → Dịch vụ).
       key: "revenueType",
@@ -123,7 +139,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       header: t("cot.chiTiet"),
       mobile: "meta",
       cell: (r) =>
-        r.issues.length === 0 && r.diffs.length === 0 && r.warnings.length === 0 ? (
+        r.issues.length === 0 && r.diffs.length === 0 && r.warnings.length === 0 && !r.collection && !r.amountUpdate ? (
           r.label === "NEW" ? t("seTao") : "—"
         ) : (
           <ul className="space-y-0.5 text-[12px]">
@@ -134,10 +150,17 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
             ))}
             {r.warnings.map((w, k) => (
               <li key={`w${k}`} className="text-amber-700">
-                {t(`warn.${w.code}`, { col: w.col, value: w.value ?? "" })}
+                {warnText(w)}
               </li>
             ))}
             {r.label === "WARN" && <li className="text-slate-600">{t("seTaoCanhBao")}</li>}
+            {r.collection && (
+              <li className="text-slate-700">
+                {r.collection.bankCode
+                  ? t("seTaoLanThuNoi", { amount: f.vnd(r.collection.amount), date: f.ymd(r.collection.date), bank: r.collection.bankCode })
+                  : t("seTaoLanThu", { amount: f.vnd(r.collection.amount), date: f.ymd(r.collection.date) })}
+              </li>
+            )}
             {r.diffs.map((d, k) => (
               <li key={`d${k}`} className="text-amber-800">
                 {t("lech", { col: d.col, file: d.file || t("trong"), os: d.os || t("trong") })}
@@ -148,6 +171,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
     },
   ];
   const newCount = preview?.newCodes.length ?? 0;
+  const actionCount = newCount + (preview?.counts.collections ?? 0) + (preview?.counts.updates ?? 0);
 
   return (
     <FinModal
@@ -158,11 +182,15 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       width={960}
       footer={
         <>
-          {preview && <span className="mr-auto text-[12px] text-slate-600">{newCount > 0 ? t("seTaoSo", { count: newCount, warn: preview.counts.WARN }) : t("khongCoDongMoi")}</span>}
+          {preview && (
+            <span className="mr-auto text-[12px] text-slate-600">
+              {actionCount > 0 ? t("seGhiSo", { count: newCount, warn: preview.counts.WARN, collections: preview.counts.collections, updates: preview.counts.updates }) : t("khongCoDongMoi")}
+            </span>
+          )}
           <button type="button" onClick={onClose} disabled={busy === "save"} className={BTN_GHOST}>
             {t("huy")}
           </button>
-          <button type="button" onClick={confirm} disabled={!preview || newCount === 0 || busy !== null} className={OS_ACTION_CLASS}>
+          <button type="button" onClick={confirm} disabled={!preview || actionCount === 0 || busy !== null} className={OS_ACTION_CLASS}>
             {busy === "save" ? t("dangTao") : t("xacNhan")}
           </button>
         </>
