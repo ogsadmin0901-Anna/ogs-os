@@ -19,7 +19,10 @@ export interface QuickCreateSpaceRef {
   name: string;
 }
 
-/** Ngữ cảnh trang đang mở: hồ sơ khách `/spaces/<s>/customers/<c>` hoặc dự án `/spaces/<s>/projects/<p>`. */
+/**
+ * Ngữ cảnh trang đang mở: hồ sơ khách `/spaces/<s>/customers/<c>`, màn Khách hàng đang chọn 1 khách `/spaces/<s>/customers?customer=<c>`
+ * (Client 360 và các tab khác — OGS-447) hoặc dự án `/spaces/<s>/projects/<p>`.
+ */
 export interface QuickCreatePageContext {
   spaceId: string | null;
   customerId: string | null;
@@ -43,6 +46,8 @@ export interface QuickCreateMenu {
   customer: {
     id: string;
     name: string;
+    /** Mã CUS (OGS-447 — ô Khách hàng của Thêm thương vụ điền sẵn). */
+    code?: string | null;
     spaceId: string;
     /** Tạo được deal cho khách này (quyền tạo deal ở space của khách). */
     canDeal: boolean;
@@ -59,6 +64,10 @@ const SEGMENT = "([^/?#]+)";
 const CUSTOMER_PATH = new RegExp(`^/spaces/${SEGMENT}/customers/${SEGMENT}(?:[/?#]|$)`);
 const PROJECT_PATH = new RegExp(`^/spaces/${SEGMENT}/projects/${SEGMENT}(?:[/?#]|$)`);
 const SPACE_PATH = new RegExp(`^/spaces/${SEGMENT}(?:[/?#]|$)`);
+/** Màn Khách hàng V6.3 (4 tab, khách đang chọn ở ?customer=) — đường dẫn gốc, chưa có id khách. */
+const CLIENTS_PATH = new RegExp(`^/spaces/${SEGMENT}/customers/?$`);
+/** Như parseClientParam (clients-screen-model.ts): id dạng chữ số / gạch, tối đa 40 ký tự. */
+const CLIENT_PARAM = /^[A-Za-z0-9_-]{1,40}$/;
 
 const decode = (s: string) => {
   try {
@@ -68,11 +77,16 @@ const decode = (s: string) => {
   }
 };
 
-/** Đọc ngữ cảnh từ đường dẫn. Ngoài space → mọi trường null. */
-export function quickCreateContextFromPath(pathname: string | null | undefined): QuickCreatePageContext {
+/**
+ * Đọc ngữ cảnh từ đường dẫn (+ `customer` trên URL — `search` = giá trị ?customer= của trang). Ngoài space → mọi trường null.
+ * OGS-447: màn Khách hàng (`/spaces/<s>/customers`) đang chọn 1 khách (?customer=<id>, vd Client 360) → như đứng ở hồ sơ khách đó.
+ */
+export function quickCreateContextFromPath(pathname: string | null | undefined, customerParam?: string | null): QuickCreatePageContext {
   const path = pathname ?? "";
   const customer = CUSTOMER_PATH.exec(path);
   if (customer) return { spaceId: decode(customer[1]), customerId: decode(customer[2]), projectId: null };
+  const clients = CLIENTS_PATH.exec(path);
+  if (clients && customerParam && CLIENT_PARAM.test(customerParam)) return { spaceId: decode(clients[1]), customerId: customerParam, projectId: null };
   const project = PROJECT_PATH.exec(path);
   if (project) return { spaceId: decode(project[1]), customerId: null, projectId: decode(project[2]) };
   const space = SPACE_PATH.exec(path);

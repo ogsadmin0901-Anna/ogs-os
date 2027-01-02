@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, CalendarClock, ChevronDown, Handshake, ListTodo, LoaderCircle, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect } from "@/components/custom-select";
@@ -154,7 +154,9 @@ const KIND_HINT = (tr: Translate): Record<QuickCreateMenuKind, string> => ({
 /** Menu theo ngữ cảnh trang: trang thường dùng menu của layout; hồ sơ khách / dự án hỏi lại server (quyền + điền sẵn). */
 function useQuickCreateMenu(initialMenu: QuickCreateMenu | null) {
   const pathname = usePathname();
-  const ctx = useMemo(() => quickCreateContextFromPath(pathname), [pathname]);
+  // OGS-447: Client 360 / màn Khách hàng ghi khách đang chọn ở ?customer= → điền sẵn khách cho Thương vụ / Task.
+  const customerParam = useSearchParams()?.get("customer") ?? null;
+  const ctx = useMemo(() => quickCreateContextFromPath(pathname, customerParam), [pathname, customerParam]);
   const key = quickCreateContextKey(ctx);
   // Layout không tính được (lỗi) → tự hỏi server 1 lần với khoá "base".
   const fetchKey = key || (initialMenu ? "" : "base");
@@ -303,7 +305,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
       {flow === "customer" && (
         <QuickCreateCustomerFlow spaces={menu.customerSpaces} studio={menu.customerStudio} onClose={close} />
       )}
-      {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
+      {flow === "deal" && <QuickCreateDealFlow customer={menu.customer} onClose={close} />}
       {flow === "task" &&
         (menu.customer?.canTask ? (
           // OGS-171: hồ sơ khách → cùng form Tạo việc, điền sẵn Clients + khách.

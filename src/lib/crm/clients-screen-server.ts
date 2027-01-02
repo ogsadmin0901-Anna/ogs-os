@@ -18,7 +18,8 @@ import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project
 import { EMPTY_CLIENT_LIST_STATS, buildClientListStats } from "@/lib/crm/clients-list-stats-model";
 import { acceptanceSummary } from "@/lib/projects/client-project-model";
 import { vnToday } from "@/lib/calendar-time";
-import { loadProjectMoney } from "@/lib/crm/customer-money";
+import { loadCustomerInvoiceMoney, loadProjectMoney } from "@/lib/crm/customer-money";
+import { totalCustomerInvoiceMoney } from "@/lib/crm/customer-invoice-money-model";
 import { brandProjectIds } from "@/lib/crm/customer-overview";
 import { MONEY_COLLECTED_PERMISSION, projectContractStatus } from "@/lib/crm/customer-overview-model";
 import { clientsViewerOf, compareClientRows, type ClientListRow, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
@@ -121,10 +122,11 @@ export async function loadClientListRows(session: AuthSession, rows: readonly Cl
  * canSeePortfolioMoney (CEO / Tài chính có quyền tiền) — Quản lý kinh doanh / Staff: trang không gọi, không có số nào gửi xuống trình duyệt.
  * Cùng cách tính với Client 360 (OGS-358): dự án đang chạy người xem mở được (buildClientsOverview) → clientFinance. Mỗi PRJ 1 lần dù gắn
  * nhiều khách / nhiều nhãn (uniqueProjectOwners); Giá trị HĐ = HĐ + phụ lục, bỏ HĐ hủy (contractValueOf).
+ * OGS-447: Đã thu / Còn phải thu theo mọi hóa đơn của các khách đang xem (loadCustomerInvoiceMoney — mỗi hóa đơn 1 lần), như Client 360.
  */
 export async function loadPortfolioFinance(session: AuthSession, rows: readonly ClientRow[]): Promise<ClientFinance> {
   const customerIds = rows.map((r) => r.id);
-  if (customerIds.length === 0) return clientFinance({ contractValue: 0, received: 0 });
+  if (customerIds.length === 0) return clientFinance(0, {});
   const links = await db.crmCustomerProject.findMany({
     where: { customerId: { in: customerIds } },
     select: { customerId: true, project: { select: { id: true, spaceId: true, projectCode: true, name: true, contractStatus: true } } },
@@ -133,7 +135,11 @@ export async function loadPortfolioFinance(session: AuthSession, rows: readonly 
   const owners = uniqueProjectOwners(links.map((l) => ({ customerId: l.customerId, projectId: l.project.id })));
   const projects = [...new Map(links.map((l) => [l.project.id, l.project])).values()];
   const projectIds = projects.map((p) => p.id);
-  const [money, readable] = await Promise.all([loadProjectMoney(projectIds), readableProjectIds(session, projectIds)]);
+  const [money, readable, invoiceMoney] = await Promise.all([
+    loadProjectMoney(projectIds),
+    readableProjectIds(session, projectIds),
+    loadCustomerInvoiceMoney(customerIds),
+  ]);
   const overview = buildClientsOverview({
     customers: rows.map((r) => ({ id: r.id, name: r.name })),
     brands: [],
@@ -161,7 +167,7 @@ export async function loadPortfolioFinance(session: AuthSession, rows: readonly 
       };
     }),
   });
-  return clientFinance(overview.totals);
+  return clientFinance(overview.totals.contractValue, totalCustomerInvoiceMoney(invoiceMoney.values()));
 }
 
 // ---------- Tab Tổng quan ----------

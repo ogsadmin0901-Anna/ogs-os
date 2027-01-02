@@ -218,28 +218,40 @@ export function buildClientsOverview(input: {
  * OGS-378 — cách A (Anna chốt 29/12): Giá trị HĐ giữ nguyên (tổng Doanh thu theo HĐ các dự án đang chạy người xem mở được). Đã thu = tổng đã
  * thu của các dự án đó TRỪ phần đã thu trên hóa đơn Đặt cọc và Thu hộ (TK 3388) — tức chỉ tiền dịch vụ; hóa đơn dịch vụ trả bằng cọc cấn trừ
  * vẫn tính (G5 — không đếm 2 lần vì hóa đơn Đặt cọc đã bị loại). Còn phải thu = Giá trị HĐ − Đã thu. % đã thu = Đã thu ÷ Giá trị HĐ, làm
- * tròn; Giá trị HĐ = 0 → 0%. Tiền cọc / Thu hộ = số đã thu thật trên 2 loại hóa đơn đó (G1), hiện thành 2 dòng riêng.
+ * tròn. Tiền cọc / Thu hộ = số đã thu thật trên 2 loại hóa đơn đó (G1), hiện thành 2 dòng riêng.
+ * OGS-447 (PO chốt Q1 = A, Q2 = A): Đã thu / Còn phải thu / Tiền cọc / Thu hộ lấy theo MỌI hóa đơn của khách (loadCustomerInvoiceMoney —
+ * điều kiện lọc Client của tab Tài chính, kể cả hóa đơn chưa gắn hợp đồng, mỗi hóa đơn 1 lần), không còn qua dự án → hợp đồng. Còn phải thu
+ * = tổng còn nợ trên các hóa đơn đó (không còn Giá trị HĐ − Đã thu — khách chưa có hợp đồng sẽ ra số âm). Giá trị HĐ giữ như cũ. Giá trị HĐ
+ * = 0 → % = null (giao diện hiện "—").
  * Trang dự án và file Excel khách KHÔNG đi qua hàm này — giữ số cũ (G2).
  */
 export interface ClientFinance {
   contractValue: number;
   received: number;
   outstanding: number;
-  percent: number;
+  /** % đã thu (làm tròn); Giá trị HĐ = 0 → null (hiện "—"). */
+  percent: number | null;
   depositReceived: number;
   collectionReceived: number;
 }
 
-export function clientFinance(totals: { contractValue: number; received?: number; depositReceived?: number; collectionReceived?: number }): ClientFinance {
-  const contractValue = totals.contractValue;
-  const depositReceived = totals.depositReceived ?? 0;
-  const collectionReceived = totals.collectionReceived ?? 0;
-  const received = (totals.received ?? 0) - depositReceived - collectionReceived;
+/** Tiền theo hóa đơn của khách (OGS-447 — CustomerInvoiceMoney). `received` gồm cả phần Đặt cọc / Thu hộ; bỏ trống = 0. */
+export interface ClientInvoiceTotals {
+  received?: number;
+  outstanding?: number;
+  depositReceived?: number;
+  collectionReceived?: number;
+}
+
+export function clientFinance(contractValue: number, invoices: ClientInvoiceTotals): ClientFinance {
+  const depositReceived = invoices.depositReceived ?? 0;
+  const collectionReceived = invoices.collectionReceived ?? 0;
+  const received = (invoices.received ?? 0) - depositReceived - collectionReceived;
   return {
     contractValue,
     received,
-    outstanding: contractValue - received,
-    percent: contractValue > 0 ? Math.round((received / contractValue) * 100) : 0,
+    outstanding: invoices.outstanding ?? 0,
+    percent: contractValue > 0 ? Math.round((received / contractValue) * 100) : null,
     depositReceived,
     collectionReceived,
   };
