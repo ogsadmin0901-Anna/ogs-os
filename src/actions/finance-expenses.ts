@@ -24,6 +24,7 @@ import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch } from "@/lib/finance/bank-match-sync";
 import { createExpensePayment, lockExpense, logApproval, payablePartsOf, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
 import { approvalAfterEdit, expensePayableOf, moneyChanged, PAY_TOLERANCE, withholdingsAfterEdit } from "@/lib/finance/expense-tab-model";
+import { expensePaymentSnapshot, expenseSnapshot, writeFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -39,6 +40,8 @@ import { approvalAfterEdit, expensePayableOf, moneyChanged, PAY_TOLERANCE, withh
 //  - Đợt chi (finance.manage): chỉ khoản Đã duyệt, không vượt Còn phải trả, BNK chiều Ra chưa gắn đợt khác (expense-payments.ts). Xoá =
 //    xoá mềm. Form Nhập Chi KHÔNG còn ô "Giao dịch NH chiều Ra" — liên kết BNK cũ của khoản chi giữ nguyên (đã tạo bù 1 đợt chi bằng SQL).
 //  - Budget theo Cost Center + kỳ (finance.manage): nhập lại cùng Cost Center + kỳ = cập nhật dòng cũ.
+// OGS-438: xoá khoản chi / đợt chi → 1 dòng nhật ký xoá (khoản chi: kèm lịch sử duyệt + mọi đợt chi, cả đợt đã xoá mềm), cùng giao dịch, sau mọi
+// bước kiểm chặn.
 
 type Tx = Prisma.TransactionClient;
 
@@ -214,7 +217,13 @@ export async function addFinExpensePayment(input: unknown): Promise<{ id: string
 export async function deleteFinExpensePayment(id: unknown): Promise<void> {
   const { session } = await requireFinanceManage();
   const paymentId = parseFinanceInput(idSchema, id);
-  await db.$transaction((tx) => softDeleteExpensePayment(tx, paymentId, session.user.id, { removeMatch: true, requireApproved: true }));
+  await db.$transaction(async (tx) => {
+    // OGS-438: đọc nội dung cũ TRƯỚC (đợt chi + dòng khớp xoá theo), ghi nhật ký SAU khi xoá mềm qua hết các bước kiểm — bị chặn thì cả
+    // giao dịch quay lui, không còn dòng nhật ký.
+    const snapshot = await expensePaymentSnapshot(tx, paymentId, { removeMatch: true });
+    await softDeleteExpensePayment(tx, paymentId, session.user.id, { removeMatch: true, requireApproved: true });
+    if (snapshot) await writeFinDeleteLog(tx, session.user.id, paymentId, snapshot);
+  });
   revalidateFinance();
 }
 
@@ -287,7 +296,7 @@ export async function setFinSubCategoryCeoGroup(input: unknown): Promise<void> {
 }
 
 export async function deleteFinExpense(id: unknown): Promise<void> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const expenseId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
     const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true, _count: { select: { payments: { where: { deletedAt: null } } } } } });
@@ -295,8 +304,11 @@ export async function deleteFinExpense(id: unknown): Promise<void> {
     await assertPeriodsOpen(tx, [old.date]);
     // OGS-403: còn đợt chi → xoá đợt chi trước (đợt đã xoá mềm + lịch sử duyệt xoá theo khoản chi).
     if (old._count.payments > 0) throw new ActionError(FIN_MSG.expenseHasPayments);
+    // OGS-438: đọc nội dung cũ trước khi xoá dòng khớp "OS (cũ)" (để còn ghi lại), ghi nhật ký sau bước kiểm cuối.
+    const snapshot = await expenseSnapshot(tx, expenseId);
     await removeLegacyMatch(tx, expenseLegacyRef(expenseId));
     await assertDocHasNoMatches(tx, { expenseId });
+    await writeFinDeleteLog(tx, session.user.id, expenseId, snapshot);
     await tx.finExpense.delete({ where: { id: expenseId } });
   });
   revalidatePath("/finance", "layout");

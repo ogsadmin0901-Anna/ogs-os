@@ -22,7 +22,7 @@ import {
   type FinStatusKind,
 } from "@/lib/finance/finance-filter-model";
 import { cn } from "@/lib/utils";
-import { Download, Plus } from "lucide-react";
+import { Download, History, Plus } from "lucide-react";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 import { InvoiceImportButton } from "@/components/finance/invoice-import-dialog";
@@ -87,6 +87,8 @@ export interface FinanceFrameActions {
   bankSheet?: boolean;
   /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn; OGS-403: + Chi phí & Thanh toán > Khoản chi; OGS-404: + Ngân hàng & Đối soát. */
   exportCsv?: boolean;
+  /** OGS-438: nút "Nhật ký xoá" (trang /finance/deleted-log) — chỉ CEO (máy chủ kiểm canViewFinDeleteLog; trang + action kiểm lại). */
+  deletedLog?: boolean;
 }
 
 export function FinanceFrame({
@@ -129,6 +131,7 @@ export function FinanceFrame({
   const tTab = useTranslations("common.financeTab");
   const tBank = useTranslations("components.finance.bankV4");
   const tArap = useTranslations("components.finance.arapV4");
+  const tDeleteLog = useTranslations("components.finance.deleteLog");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -346,6 +349,11 @@ export function FinanceFrame({
             </>
           )}
           <FinanceExportMenu query={exportQuery} />
+          {actions.deletedLog && (
+            <Link href="/finance/deleted-log" data-fin-deleted-log-link className={cn(BTN_GHOST, "h-8 px-3 text-[12px]")}>
+              <History size={13} aria-hidden /> {tDeleteLog("nut")}
+            </Link>
+          )}
           {actions.exportCsv && (
             <a href={`/api/finance/export?purpose=view&format=csv&${exportQuery}`} download className={cn(BTN_GHOST, "h-8 px-3 text-[12px]")}>
               <Download size={13} aria-hidden /> {tV4("xuatCsv")}

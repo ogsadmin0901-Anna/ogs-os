@@ -8,12 +8,14 @@ import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { contractSchema, FIN_MSG, idSchema, legacyStatusProblem, parseFinanceInput, type ContractInput } from "@/lib/finance/finance-model";
 import { contractEditProblem } from "@/lib/annexes/annex-model";
+import { contractSnapshot, writeFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
 
 // Hợp đồng / Phụ lục CON### (OGS-69). Chỉ finance.manage. Hợp đồng KHÔNG bị khóa kỳ.
 //  - Hợp đồng: dự án để trống được; OGS-368: không còn cấp PRJ từ hợp đồng (PRJ cấp theo báo giá CEO duyệt + email); hợp đồng đã gắn PRJ cũ thì
 //    không đổi dự án / loại được.
 //  - Phụ lục: bắt buộc hợp đồng gốc + dự án, gốc phải là Hợp đồng (không có phụ lục của phụ lục) và cùng dự án.
 //  - Xóa bị chặn khi còn hóa đơn, phụ lục hoặc khoản chi gắn vào (khóa ngoại Restrict là chốt chặn cuối).
+//  - OGS-438: xoá thành công → 1 dòng nhật ký xoá (nội dung cũ), cùng giao dịch.
 
 type Tx = Prisma.TransactionClient;
 
@@ -100,7 +102,7 @@ export async function updateFinContract(id: unknown, input: unknown): Promise<vo
 }
 
 export async function deleteFinContract(id: unknown): Promise<void> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const contractId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
     const c = await tx.finContract.findUnique({
@@ -109,6 +111,7 @@ export async function deleteFinContract(id: unknown): Promise<void> {
     });
     if (!c) throw new ActionError(FIN_MSG.notFound);
     if (c._count.invoices + c._count.annexes + c._count.expenses > 0) throw new ActionError(FIN_MSG.deleteContract);
+    await writeFinDeleteLog(tx, session.user.id, contractId, await contractSnapshot(tx, contractId));
     await tx.finContract.delete({ where: { id: contractId } });
   });
   revalidatePath("/finance", "layout");

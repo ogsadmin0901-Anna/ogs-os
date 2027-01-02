@@ -135,6 +135,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   "apply-template": "apMauViec",
   // OGS-374: trang Đã xoá (CEO — menu Account → Cài đặt công ty).
   deleted: "daXoa",
+  // OGS-438: trang Nhật ký xoá của Tài chính (/finance/deleted-log — chỉ CEO).
+  "deleted-log": "nhatKyXoa",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */

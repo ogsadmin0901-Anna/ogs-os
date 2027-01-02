@@ -24,6 +24,7 @@ import { bankSeqOf, directionOf, SOURCE_FILE_OS } from "@/lib/finance/bank-sheet
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { legForBankMatch, unlinkLegacy } from "@/lib/finance/bank-match-sync";
 import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
+import { bankMatchSnapshot, bankTxnSnapshot, writeFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
 
 // Giao dịch ngân hàng BNK-YYYY-#### (OGS-69) + Đối soát ngân hàng (OGS-250). Chỉ finance.manage (requireFinanceManage — kiểm ĐẦU TIÊN).
 //  - Giao dịch: các cột nhập của sheet 05 (form Thêm / Sửa). Money In / Money Out → Chiều + Số tiền (1 dòng chỉ có 1 trong 2). Khóa kỳ theo
@@ -38,6 +39,7 @@ import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/exp
 //    chi chỉ sửa Ghi chú; xoá dòng → xoá mềm đợt chi. Giao dịch đang gắn đợt chi → không đổi chiều, không xoá.
 //  - OGS-405: khớp NH cho hóa đơn (giao dịch chiều Vào) = tạo ĐỢT THU (chặng thu về OGS, nối giao dịch — bank-match-sync.ts legForBankMatch)
 //    → Đã về OGS / Còn nợ AR (Tab 6, Tổng quan, CEO) đổi đúng số của đợt. Dòng đi theo đợt thu chỉ sửa Ghi chú; xoá dòng → xoá đợt thu đó.
+//  - OGS-438: xoá giao dịch / dòng khớp → 1 dòng nhật ký xoá (nội dung cũ + phần xoá / gỡ theo), cùng giao dịch, sau mọi bước kiểm chặn.
 
 type Tx = Prisma.TransactionClient;
 
@@ -120,7 +122,7 @@ export async function updateFinBankTransaction(id: unknown, input: unknown): Pro
 }
 
 export async function deleteFinBankTransaction(id: unknown): Promise<void> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const bankId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
     const old = await tx.finBankTransaction.findUnique({
@@ -132,6 +134,7 @@ export async function deleteFinBankTransaction(id: unknown): Promise<void> {
     if (old._count.matches > 0) throw new ActionError(FIN_MSG.bankHasMatches);
     if (old._count.legs + old._count.expenses > 0) throw new ActionError(FIN_MSG.deleteBank);
     await assertPeriodsOpen(tx, [old.date]);
+    await writeFinDeleteLog(tx, session.user.id, bankId, await bankTxnSnapshot(tx, bankId));
     await tx.finBankTransaction.delete({ where: { id: bankId } });
   });
   revalidatePath("/finance", "layout");
@@ -255,10 +258,13 @@ export async function deleteFinBankMatch(id: unknown): Promise<void> {
     if (!old) throw new ActionError(FIN_MSG.notFound);
     // OGS-404: tháng đã chốt → không xoá phân bổ.
     await assertPeriodsOpen(tx, [old.bankTransaction.date]);
+    // OGS-438: đọc nội dung cũ trước các bước xoá theo (đợt chi, đợt thu tự tạo); ghi nhật ký khi các bước đó đã qua kiểm khoá kỳ.
+    const snapshot = await bankMatchSnapshot(tx, matchId);
     // OGS-403: dòng đi theo đợt chi → xoá mềm đợt chi đó (Đã thanh toán giảm theo), ghi lịch sử.
     if (old.expensePayment && !old.expensePayment.deletedAt) await softDeleteExpensePayment(tx, old.expensePayment.id, session.user.id, { removeMatch: false, requireApproved: false });
     // OGS-405: dòng đi theo đợt thu tự tạo (nguồn không phải "OS (cũ)") → xoá luôn đợt thu đó.
     if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef, old.source);
+    await writeFinDeleteLog(tx, session.user.id, matchId, snapshot);
     await tx.finBankMatch.delete({ where: { id: matchId } });
   });
   revalidatePath("/finance", "layout");
