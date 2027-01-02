@@ -9,12 +9,28 @@
 //      (TK của Sub-category hoặc Account override, hoặc Mô tả là chứng chỉ tiền gửi); override khác 334 / 3383 (vd 242) giữ nguyên.
 //   2. Bảng Payroll 2026 theo tháng × Cost Center (CC01–CC04, thiếu CC) — số P&L đang có → sau khi sửa, số khoản, chưa duyệt, từ chối; để
 //      trống cột "FO sheet 08" / "Chênh lệch" cho Thiên An / Anna điền (AC3). Payroll CC01 → Chi phí trực tiếp, còn lại → Chi phí nhân sự.
+//      Sheet 04 FO chỉ có Payroll CC03 → CC01 / CC04 bên OS nhiều khả năng 0, còn FO sheet 08 có (lấy từ file HR) — ghi rõ trên từng dòng.
 //   3. Khoản chi 2026 VẪN không lên P&L sau khi sửa, gộp theo Category / Sub-category / Account override — để thấy lương nằm sai Category (G5).
-// File SQL đã chạy → mục 1 ra 0 dòng; mục 2, 3 vẫn ra bảng (chỉ đọc).
+//   4. EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc» 03/11/2026 (đang G&A / Others / 6428) → «Tiền gửi / Đầu tư» 1281 — file SQL thứ 2
+//      (OGS448_DEPOSIT_SQL_FILE), như 2 dòng tháng 12 ở OGS-446.
+// File SQL đã chạy → mục 1, 4 ra 0 dòng; mục 2, 3 vẫn ra bảng (chỉ đọc).
 
 import type { DataFixConversion, FieldSpec } from "@/lib/import/data-fix-conversions";
 
 export const OGS448_SQL_FILE = "prisma/sql/2027-01-02-ogs448-payroll-len-pnl.sql";
+
+/** File SQL thứ 2 (Thiên An bổ sung 18:29): EXP-2026-0125 chứng chỉ tiền gửi tháng 11 → Sub-category «Tiền gửi / Đầu tư». */
+export const OGS448_DEPOSIT_SQL_FILE = "prisma/sql/2027-01-02-ogs448-tien-gui-bao-loc-thang11.sql";
+
+/** Sub-category đích «Tiền gửi / Đầu tư» (G&A, TK 1281) — cùng câu OGS-446. `t` = fin_expense_sub_category. */
+export const OGS448_DEPOSIT_TARGET = `SELECT t."id", t."category_id" FROM "fin_expense_sub_category" t WHERE t."category_id" = 'fincat_ga' AND t."name" = 'Tiền gửi / Đầu tư' AND btrim(t."account_code") = '1281' ORDER BY (t."id" = 'finsub_ga_10') DESC, t."id" LIMIT 1`;
+
+/** Khoản chi cần chuyển: EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc» 03/11/2026. `e` = fin_expense. */
+export const OGS448_DEPOSIT_WHERE = `e."code" = 'EXP-2026-0125' AND lower(e."description") LIKE '%tiền gửi%'`;
+
+/** Ghi chú cho bảng đối chiếu FO (Thiên An 18:29): sheet 04 FO chỉ có Payroll CC03; CC01 / CC04 của FO sheet 08 lấy từ file HR. */
+export const OGS448_SOURCE_NOTE =
+  "Sheet 04 FO chỉ có Payroll CC03 (không có CC01, CC02, CC04); lương CC01 (delivery) và CC04 (Ban điều hành) trong FO sheet 08 lấy từ file HR, không có trong sheet 04";
 
 /**
  * Câu UPDATE của file: khoản chi Category Payroll đang mang cờ "không lên P&L", override trống / 334 / 3383, không phải thuế 3335 / 3331 hay
@@ -107,7 +123,7 @@ export const OGS448_CONVERSIONS: readonly DataFixConversion[] = [
     key: "ogs448-payroll-thang-cc",
     ticket: "OGS-448",
     title:
-      "Bảng Payroll 2026 trên Ogs OS theo tháng × Cost Center (CC01–CC04, thiếu CC): số đang lên P&L → sau khi sửa, số khoản, khoản chưa duyệt / từ chối; cột «FO sheet 08» và «Chênh lệch» để trống cho người đối chiếu điền (chỉ xem trước — không đổi gì)",
+      "Bảng Payroll 2026 trên Ogs OS theo tháng × Cost Center (CC01–CC04, thiếu CC): số đang lên P&L → sau khi sửa, số khoản, khoản chưa duyệt / từ chối; cột «FO sheet 08» và «Chênh lệch» để trống cho người đối chiếu điền. Lưu ý: sheet 04 FO chỉ có Payroll CC03 — lương CC01 / CC04 của FO sheet 08 lấy từ file HR (chỉ xem trước — không đổi gì)",
     previewOnly: true,
     sqlFile: OGS448_SQL_FILE,
     field: FIELD,
@@ -123,6 +139,7 @@ export const OGS448_CONVERSIONS: readonly DataFixConversion[] = [
                CASE WHEN g."n_rejected" > 0 THEN 'Từ chối (P&L vẫn tính): ' || g."n_rejected"::text || ' khoản' END,
                CASE WHEN g."n_out" > 0 THEN 'Vẫn ngoài P&L (thuế / tiền gửi / Sub-category Không ghi P&L / override khác): ' || g."n_out"::text || ' khoản' END,
                CASE WHEN g."cc" = '' THEN 'Cần FO gắn Cost Center' END,
+               CASE WHEN g."cc" IN ('CC01', 'CC04') THEN 'Nguồn khác: ${OGS448_SOURCE_NOTE}' END,
                'FO sheet 08: ____',
                'Chênh lệch: ____'
              ) AS "note"
@@ -170,5 +187,32 @@ export const OGS448_CONVERSIONS: readonly DataFixConversion[] = [
          AND e."date" >= DATE '${OGS448_YEAR_FROM}' AND e."date" < DATE '${OGS448_YEAR_TO}'
        GROUP BY e."category_id", e."sub_category_id", nullif(btrim(e."account_override"), ''), c."name", sc."name", sc."account_code"
        ORDER BY 1`,
+  },
+  {
+    key: "ogs448-tien-gui-thang11",
+    ticket: "OGS-448",
+    title:
+      "EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc» 03/11/2026 (đang G&A / Others / 6428) → Sub-category «Tiền gửi / Đầu tư» (TK 1281, không lên P&L, không vào Thực chi Ngân sách), như 2 dòng tháng 12 (chỉ xem trước — file SQL tự chạy khi phát hành)",
+    previewOnly: true,
+    sqlFile: OGS448_DEPOSIT_SQL_FILE,
+    field: { table: "fin_expense", column: "sub_category_id", label: "Khoản chi · Sub-category", pgType: "varchar", codeColumn: "code", allowed: null, nullable: true },
+    proposalSql: `
+      SELECT e."id"::text AS "id",
+             e."code"::text AS "code",
+             concat_ws(' / ', coalesce(c."name", 'Chưa phân loại'), s."name" || ' (' || btrim(s."account_code") || ')')::text AS "old",
+             'G&A / Tiền gửi / Đầu tư (1281)'::text AS "new",
+             concat_ws(' · ',
+               to_char(e."date", 'YYYY-MM-DD'),
+               ${vnd(`e."amountExVat"`)} || ' trước VAT',
+               'Override ' || nullif(btrim(e."account_override"), ''),
+               CASE WHEN NOT EXISTS (${OGS448_DEPOSIT_TARGET}) THEN 'CHẶN: chưa có Sub-category «Tiền gửi / Đầu tư» (OGS-446) — file sẽ không đổi gì' END,
+               left(btrim(e."description"), 200)
+             ) AS "note"
+        FROM "fin_expense" e
+        LEFT JOIN "fin_expense_category" c ON c."id" = e."category_id"
+        LEFT JOIN "fin_expense_sub_category" s ON s."id" = e."sub_category_id"
+       WHERE ${OGS448_DEPOSIT_WHERE}
+         AND e."sub_category_id" IS DISTINCT FROM coalesce((SELECT x."id" FROM (${OGS448_DEPOSIT_TARGET}) x), 'finsub_ga_10')
+       ORDER BY e."date", e."code"`,
   },
 ];

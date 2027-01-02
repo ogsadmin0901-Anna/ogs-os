@@ -650,8 +650,8 @@ test("OGS-448: file SQL chỉ bỏ cờ «không lên P&L» của khoản chi Pa
   assert.match(flat, /'exclude_from_pnl', true\)/);
   assert.match(flat, /'ticket', 'OGS-448', 'exclude_from_pnl', false/);
   // Mục xem trước.
-  assert.deepEqual(m.OGS448_CONVERSIONS.map((c) => c.key), ["ogs448-payroll-bo-co", "ogs448-payroll-thang-cc", "ogs448-con-ngoai-pnl"]);
-  for (const c of m.OGS448_CONVERSIONS) {
+  assert.deepEqual(m.OGS448_CONVERSIONS.map((c) => c.key), ["ogs448-payroll-bo-co", "ogs448-payroll-thang-cc", "ogs448-con-ngoai-pnl", "ogs448-tien-gui-thang11"]);
+  for (const c of m.OGS448_CONVERSIONS.slice(0, 3)) {
     assert.ok(c.previewOnly && c.sqlFile === m.OGS448_SQL_FILE && c.ticket === "OGS-448");
     assert.ok(DATA_FIX_CONVERSIONS.includes(c));
     assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
@@ -662,6 +662,37 @@ test("OGS-448: file SQL chỉ bỏ cờ «không lên P&L» của khoản chi Pa
   assert.ok(norm(rows.proposalSql).includes(norm(`WHERE ${m.OGS448_WHERE}`)));
   // Bảng tháng × CC: đủ CC01–CC04, thiếu CC, chưa duyệt, ô FO sheet 08 / Chênh lệch để trống.
   for (const s of ["('CC01'), ('CC02'), ('CC03'), ('CC04')", "Thiếu CC", "Chưa duyệt", "'FO sheet 08: ____'", "'Chênh lệch: ____'", "Cả năm 2026"]) assert.ok(grid.proposalSql.includes(s), s);
+  // Thiên An 18:29: sheet 04 chỉ có Payroll CC03 — ghi rõ trên dòng CC01 / CC04 và tiêu đề bảng.
+  assert.ok(grid.proposalSql.includes(`WHEN g."cc" IN ('CC01', 'CC04') THEN 'Nguồn khác: ${m.OGS448_SOURCE_NOTE}'`));
+  assert.doesNotMatch(m.OGS448_SOURCE_NOTE, /'/);
+  assert.match(grid.title, /chỉ có Payroll CC03/);
   assert.equal(fieldOf("fin_expense", "exclude_from_pnl"), undefined);
   assert.equal(previewOnlyConversionOf("fin_expense", "exclude_from_pnl"), rows);
+});
+
+test("OGS-448: file SQL thứ 2 chuyển đúng EXP-2026-0125 (chứng chỉ tiền gửi tháng 11) sang «Tiền gửi / Đầu tư» 1281, có chặn làm lại, ghi audit, không xoá; mục xem trước cùng điều kiện", async () => {
+  const m = await import("./data-fix-ogs448");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS448_DEPOSIT_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+  const flat = norm(code);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE|DELETE)\b/i);
+  assert.deepEqual([...code.matchAll(/\bUPDATE\s+("?\w+"?)/g)].map((x) => x[1]), ['"fin_expense"']);
+  assert.match(flat, /SET "category_id" = target\."category_id", "sub_category_id" = target\."id", "updatedAt" = CURRENT_TIMESTAMP/);
+  assert.ok(flat.includes(norm(m.OGS448_DEPOSIT_TARGET)));
+  assert.ok(flat.includes(norm(`WHERE ${m.OGS448_DEPOSIT_WHERE}`)));
+  assert.match(flat, /"sub_category_id" IS DISTINCT FROM target\."id"/);
+  assert.ok(m.OGS448_DEPOSIT_WHERE.startsWith(`e."code" = 'EXP-2026-0125'`));
+  assert.ok(m.OGS448_DEPOSIT_TARGET.includes(`btrim(t."account_code") = '1281'`));
+  assert.ok(code.includes(`'fin.expense.sub_category.change'`));
+  assert.match(flat, /'ticket', 'OGS-448', 'code', c\."code"/);
+  const dep = m.OGS448_CONVERSIONS[3];
+  assert.ok(dep.previewOnly && dep.sqlFile === m.OGS448_DEPOSIT_SQL_FILE && dep.ticket === "OGS-448");
+  assert.ok(DATA_FIX_CONVERSIONS.includes(dep));
+  assert.doesNotMatch(dep.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+  for (const col of ["id", "code", "old", "new", "note"]) assert.ok(dep.proposalSql.includes(`AS "${col}"`), `thiếu cột ${col}`);
+  assert.ok(norm(dep.proposalSql).includes(norm(`WHERE ${m.OGS448_DEPOSIT_WHERE}`)));
+  assert.ok(dep.proposalSql.includes(m.OGS448_DEPOSIT_TARGET));
 });

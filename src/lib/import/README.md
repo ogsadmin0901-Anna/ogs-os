@@ -243,8 +243,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs448-*` (OGS-448, **chỉ xem trước**, `data-fix-ogs448.ts`): `prisma/sql/2027-01-02-ogs448-payroll-len-pnl.sql` bỏ cờ «không lên P&L» của
   khoản chi Payroll (override trống / 334 / 3383; giữ thuế 3335 / 3331, tiền gửi 1281). Mục `ogs448-payroll-bo-co` = từng khoản sẽ bỏ cờ (file đã
   chạy → 0 dòng); `ogs448-payroll-thang-cc` = bảng Payroll 2026 theo tháng × CC01–CC04 / thiếu CC (số đang lên P&L → sau khi sửa, chưa duyệt,
-  ô «FO sheet 08» / «Chênh lệch» để trống); `ogs448-con-ngoai-pnl` = khoản 2026 vẫn không lên P&L theo Category / Sub-category / override.
-  Chọn bằng `--only OGS-448`.
+  ô «FO sheet 08» / «Chênh lệch» để trống; sheet 04 FO chỉ có Payroll CC03 — CC01 / CC04 của FO sheet 08 từ file HR); `ogs448-con-ngoai-pnl` =
+  khoản 2026 vẫn không lên P&L theo Category / Sub-category / override; `ogs448-tien-gui-thang11` = EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc»
+  03/11/2026 → «Tiền gửi / Đầu tư» 1281 (file `prisma/sql/2027-01-02-ogs448-tien-gui-bao-loc-thang11.sql`). Chọn bằng `--only OGS-448`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
