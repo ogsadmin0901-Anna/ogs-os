@@ -67,6 +67,7 @@ import { canSeeWorkingFiles, loadFinWorkingFiles } from "@/lib/working-files/wor
 import { vnYmd } from "@/lib/calendar-time";
 import { FIN_WORK_PREFS_COOKIE, cleanFinWorkAnchor, parseFinWorkPrefs } from "@/lib/finance/fin-work-model";
 import { loadFinWork } from "@/lib/finance/fin-work-server";
+import { canViewFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
 
 // /finance V6.3 (OGS-201, màn W09): 9 tab ĐÚNG thứ tự Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions ·
 // Bank Reconciliation · AR & AP Tracker · P&L · Financial Model 2027 (?tab=, mục con ?sub=). Màn cũ (OGS-69 / 85 / 177) dùng lại làm tab /
@@ -101,6 +102,7 @@ import { loadFinWork } from "@/lib/finance/fin-work-server";
 // Vẫn cần finance.recon.view (như tab Công nợ cũ). Xuất CSV / Excel "Bảng đang xem" theo đúng các ô lọc này.
 // OGS-406 (FIN Studio V4): tab P&L — Báo cáo: 4 KPI + bảng 7 cột × 12 dòng + Kiểm tổng + Cần kiểm trước khóa kỳ (pnl-tab.tsx); Khóa kỳ:
 // checklist, xin mở lại kỳ có CEO duyệt + nhật ký (period-locks-tab.tsx).
+// OGS-438: nút "Nhật ký xoá" ở hàng nút đầu trang (mọi tab) — chỉ CEO V6.3 người thật (canViewFinDeleteLog); trang /finance/deleted-log tự kiểm lại.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -128,6 +130,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   // OGS-432: nút "Duyệt các khoản FO đã Approved" — chỉ CEO (quyền duyệt khoản chi có sẵn), tab Chi phí & Thanh toán › Khoản chi.
   const canFoBatch = loc.tab === "expense" && loc.sub === "expenses" && (await canApproveFinExpense(session.user.id));
   const canFiles = await canSeeWorkingFiles(session);
+  const canDeletedLog = await canViewFinDeleteLog(session);
   // OGS-302: Working File chỉ CEO / vai gộp Tài chính & Nhân sự — người khác không thấy tab, mở thẳng ?tab=files → 403.
   if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
   const filters = parseFinanceFilters(params, loc, now);
@@ -210,6 +213,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         // OGS-403: + tab Chi phí & Thanh toán > Khoản chi (file 37 cột FO sheet 04). OGS-404: + tab Ngân hàng & Đối soát.
         // OGS-405: + tab Phải thu & Phải trả (8 cột + cột FO, theo Ngày báo cáo / Trạng thái / NCC / ô tìm).
         exportCsv: revenueInvoices || expenseList || bankTab || arapTab,
+        deletedLog: canDeletedLog,
       }}
       bankMatch={revenueInvoices ? parseBankMatch(params.match) : undefined}
       bankFilters={
