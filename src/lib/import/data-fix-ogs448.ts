@@ -15,9 +15,12 @@
 //      (OGS448_DEPOSIT_SQL_FILE), như 2 dòng tháng 12 ở OGS-446.
 //   5. PHÂN BỔ CHI PHÍ TRẢ TRƯỚC (Anna chốt 18:48, nhắc 19:53): EXP-2026-0103 Replus thuê văn phòng 20.280.000 (TK 242) → lịch phân bổ 36
 //      tháng từ 10/2026 — file SQL thứ 3 (OGS448_PREPAID_SQL_FILE). P&L chia đều vào Chi phí G&A (prepaid-model.ts).
-//   6. Dò nguồn phần 139.444 ₫/tháng từ T1/2026 của dòng «Phân bổ chi phí trả trước» sheet 08 FO: khoản chi TK 242 / không lên P&L có
-//      chữ phần mềm / MISA + EXP-2026-0003, 0004, 0007 — số chia 12 / 24 / 36 tháng để người đối chiếu công thức FO. KHÔNG tự gắn lịch.
-// File SQL đã chạy → mục 1, 4, 5 ra 0 dòng; mục 2, 3, 6 vẫn ra bảng (chỉ đọc).
+//   6. 3 khoản phần mềm trả trước (Thiên An 20:58 — bảng phân bổ sheet 08 FO dòng 69–78, cộng 139.444 ₫/tháng từ T1/2026): EXP-2026-0003 Esign
+//      36 tháng, 0004 Misa HĐĐT 24 tháng, 0007 AMIS Thuế TNCN 24 tháng, đều từ 01/2026 — file SQL thứ 4 (OGS448_SOFTWARE_SQL_FILE). Khoản không
+//      có / số tiền chưa VAT khác bảng → «CHẶN», file bỏ qua khoản đó.
+//   7. Bảng G&A 2026 theo tháng trước / sau 4 khoản phân bổ (Replus + 3 phần mềm) — so dòng phân bổ FO (T1–T9 139.444, T10–T12 702.778) và
+//      G&A cả năm FO 66.095.364 (±12 đồng làm tròn). Chỉ đọc.
+// File SQL đã chạy → mục 1, 4, 5, 6 ra 0 dòng (trừ dòng «CHẶN»); mục 2, 3, 7 vẫn ra bảng (chỉ đọc).
 
 import type { DataFixConversion, FieldSpec } from "@/lib/import/data-fix-conversions";
 
@@ -41,8 +44,47 @@ export const OGS448_PREPAID_SQL_FILE = "prisma/sql/2027-01-02-ogs448-phan-bo-tra
 export const OGS448_PREPAID_WHERE = `e."code" = 'EXP-2026-0103' AND e."amountExVat" = 20280000`;
 export const OGS448_PREPAID_MONTHS = 36;
 export const OGS448_PREPAID_START = "2026-10";
-/** Phần «Phân bổ chi phí trả trước» của sheet 08 FO chưa rõ nguồn (139.444 ₫/tháng từ T1/2026) — số để dò khoản khớp. */
-export const OGS448_UNKNOWN_MONTHLY = 139444;
+
+/**
+ * File SQL thứ 4 (Thiên An 20:58, spec v3): gắn lịch phân bổ cho 3 khoản phần mềm trả trước — bảng phân bổ sheet 08 FO dòng 69–78.
+ */
+export const OGS448_SOFTWARE_SQL_FILE = "prisma/sql/2027-01-02-ogs448-tra-truoc-phan-bo-phan-mem.sql";
+
+export interface Ogs448PrepaidPlan {
+  code: string;
+  /** Mô tả như bảng phân bổ FO (không chứa dấu nháy). */
+  label: string;
+  /** Số tiền chưa VAT (phải khớp amountExVat trên Ogs OS, khác → CHẶN). */
+  amount: number;
+  months: number;
+  /** "YYYY-MM". */
+  startMonth: string;
+}
+
+/** 3 khoản phần mềm — đúng thứ tự dòng VALUES của file SQL thứ 4. */
+export const OGS448_SOFTWARE_PLANS: readonly Ogs448PrepaidPlan[] = [
+  { code: "EXP-2026-0003", label: "Phần mềm CKS từ xa Esign", amount: 2_485_000, months: 36, startMonth: "2026-01" },
+  { code: "EXP-2026-0004", label: "Phần mềm HĐ điện tử Misa", amount: 1_450_000, months: 24, startMonth: "2026-01" },
+  { code: "EXP-2026-0007", label: "Phần mềm AMIS Thuế TNCN", amount: 240_000, months: 24, startMonth: "2026-01" },
+];
+
+/** Cả 4 khoản của bảng phân bổ sheet 08 FO (Replus + 3 phần mềm). */
+export const OGS448_ALL_PREPAID_PLANS: readonly Ogs448PrepaidPlan[] = [
+  { code: "EXP-2026-0103", label: "Thuê VP Replus", amount: 20_280_000, months: OGS448_PREPAID_MONTHS, startMonth: OGS448_PREPAID_START },
+  ...OGS448_SOFTWARE_PLANS,
+];
+
+/** Dòng «Phân bổ chi phí trả trước» FO sheet 08: T1–T9 / T10–T12 năm 2026, cả năm; G&A 2026 FO; sai số làm tròn cho phép. */
+export const OGS448_FO_PREPAID_T1_T9 = 139_444;
+export const OGS448_FO_PREPAID_T10_T12 = 702_778;
+export const OGS448_FO_PREPAID_2026 = 3_363_333;
+export const OGS448_FO_GA_2026 = 66_095_364;
+export const OGS448_GA_TOLERANCE = 12;
+
+/** Các dòng VALUES ('mã', số tiền, số tháng, 'tháng đầu', 'mô tả'). */
+export function ogs448PlanValues(plans: readonly Ogs448PrepaidPlan[]): string {
+  return plans.map((p) => `('${p.code}', ${p.amount}, ${p.months}, '${p.startMonth}', '${p.label}')`).join(",\n         ");
+}
 
 /** Ghi chú cho bảng đối chiếu FO (Thiên An 18:29): sheet 04 FO chỉ có Payroll CC03; CC01 / CC04 của FO sheet 08 lấy từ file HR. */
 export const OGS448_SOURCE_NOTE =
@@ -113,51 +155,140 @@ const PREPAID_SELECT = `
         FROM "fin_expense" e
         LEFT JOIN "fin_expense_sub_category" sc ON sc."id" = e."sub_category_id"`;
 
-/** Khoản chi ứng viên cho phần 139.444 ₫/tháng (không đọc cột mới). */
-const PREPAID_CANDIDATE_WHERE = `(
-        e."code" IN ('EXP-2026-0003', 'EXP-2026-0004', 'EXP-2026-0007')
-        OR btrim(coalesce(e."account_override", '')) = '242'
-        OR btrim(coalesce(sc."account_code", '')) = '242'
-        OR ((e."exclude_from_pnl" OR NOT coalesce(sc."in_pnl", true)) AND (lower(e."description") LIKE '%misa%' OR lower(e."description") LIKE '%phần mềm%' OR lower(e."description") LIKE '%software%' OR lower(e."description") LIKE '%license%'))
-      ) AND e."date" < DATE '${OGS448_YEAR_TO}' AND NOT (${OGS448_PREPAID_WHERE})`;
+/** Tháng cuối của lịch ("YYYY-MM") — `start` / `months` là biểu thức SQL. */
+const endMonthSql = (start: string, months: string) => `to_char(to_date(${start} || '-01', 'YYYY-MM-DD') + make_interval(months => ${months} - 1), 'YYYY-MM')`;
 
-/** Chia 12 / 24 / 36 tháng; đánh dấu khi ra đúng 139.444 ₫/tháng. */
-const splitNote = (amount: string) => `concat_ws(' · ',
-               '÷12 = ' || ${vnd(`round(${amount} / 12.0)`)},
-               '÷24 = ' || ${vnd(`round(${amount} / 24.0)`)},
-               '÷36 = ' || ${vnd(`round(${amount} / 36.0)`)},
-               CASE WHEN round(${amount} / 12.0) = ${OGS448_UNKNOWN_MONTHLY} THEN 'KHỚP ${OGS448_UNKNOWN_MONTHLY}/tháng nếu chia 12 tháng' END,
-               CASE WHEN round(${amount} / 24.0) = ${OGS448_UNKNOWN_MONTHLY} THEN 'KHỚP ${OGS448_UNKNOWN_MONTHLY}/tháng nếu chia 24 tháng' END,
-               CASE WHEN round(${amount} / 36.0) = ${OGS448_UNKNOWN_MONTHLY} THEN 'KHỚP ${OGS448_UNKNOWN_MONTHLY}/tháng nếu chia 36 tháng' END)`;
+/** Kỳ đã khoá nằm trong [from, to] ("YYYY-MM", biểu thức SQL) — null khi không có. */
+const lockedSql = (from: string, to: string) =>
+  `(SELECT string_agg(l."month", ', ' ORDER BY l."month") FROM "fin_period_lock" l WHERE l."month" >= ${from} AND l."month" <= ${to})`;
 
-const PREPAID_CANDIDATES = `
-      SELECT x."id", x."code", x."old", 'Chờ đối chiếu công thức sheet 08'::text AS "new", x."note"
+/** Lịch phân bổ đang có trên khoản chi (sau db push) hoặc NULL (trước db push — chưa có cột). */
+const schedCols = (pushed: boolean) => ({
+  pm: pushed ? `e."prepaid_months"` : `NULL::int`,
+  ps: pushed ? `e."prepaid_start_month"` : `NULL::text`,
+});
+
+/**
+ * Mục 6 — 3 khoản phần mềm: khoản file sẽ gắn lịch (chưa có lịch, số tiền khớp) + khoản «CHẶN» (không có / số tiền khác) + khoản đã có lịch
+ * KHÁC bảng FO (file bỏ qua). Khoản đã có đúng lịch (file đã chạy) → không ra dòng.
+ */
+function softwareSql(pushed: boolean): string {
+  const { pm, ps } = schedCols(pushed);
+  const end = endMonthSql(`p."start_month"`, `p."months"`);
+  const n2026 = `(SELECT count(*) FROM generate_series(to_date(p."start_month" || '-01', 'YYYY-MM-DD'), to_date(p."start_month" || '-01', 'YYYY-MM-DD') + make_interval(months => p."months" - 1), INTERVAL '1 month') g WHERE g >= DATE '${OGS448_YEAR_FROM}' AND g < DATE '${OGS448_YEAR_TO}')`;
+  const missing = `e."id" IS NULL`;
+  const diff = `e."amountExVat" <> p."amount"`;
+  const hasSched = `(${pm} IS NOT NULL OR ${ps} IS NOT NULL)`;
+  // Khoản bị CHẶN → số theo bảng FO (file không gắn lịch); còn lại → số P&L của khoản (trước VAT + phí ngoại tệ).
+  const amount = `(CASE WHEN ${missing} OR ${diff} THEN p."amount" ELSE ${AMOUNT} END)`;
+  return `
+      SELECT coalesce(e."id", p."code")::text AS "id",
+             p."code"::text AS "code",
+             CASE WHEN ${missing} THEN 'Không có trên Ogs OS'
+                  WHEN ${hasSched} THEN 'Đã có lịch: ' || coalesce(${pm}::text, '?') || ' tháng từ ' || coalesce(${ps}, '?')
+                  WHEN e."exclude_from_pnl" OR NOT coalesce(sc."in_pnl", true) THEN 'Chưa phân bổ (không lên P&L)'
+                  ELSE 'Chưa phân bổ (đang lên P&L cả số ở tháng chi)' END::text AS "old",
+             CASE WHEN ${missing} OR ${diff} OR ${hasSched} THEN 'Giữ nguyên'
+                  ELSE p."months"::text || ' tháng từ ' || p."start_month" END::text AS "new",
+             concat_ws(' · ',
+               CASE WHEN ${missing} THEN 'CHẶN: không tìm thấy khoản chi — file bỏ qua khoản này'
+                    WHEN ${diff} THEN 'CHẶN: số tiền chưa VAT trên Ogs OS ' || ${vnd(`e."amountExVat"`)} || ' khác bảng phân bổ FO ' || ${vnd(`p."amount"`)} || ' — file bỏ qua khoản này'
+                    WHEN ${hasSched} THEN 'Đã có lịch khác bảng FO — file bỏ qua khoản này' END,
+               p."label",
+               to_char(e."date", 'YYYY-MM-DD'),
+               ${vnd(`p."amount"`)} || ' chưa VAT (bảng FO)',
+               'Lịch ' || p."start_month" || ' – ' || ${end},
+               'Mỗi tháng vào Chi phí G&A: ' || ${vnd(`round(${amount} / p."months")`)},
+               'Phần 2026: ' || ${vnd(`round(${amount} * ${n2026} / p."months")`)},
+               CASE WHEN coalesce(e."fx_fee_amount", 0) <> 0 THEN 'Có phí ngoại tệ ' || ${vnd(`e."fx_fee_amount"`)} || ' — P&L chia cả phí' END,
+               'Override ' || nullif(btrim(e."account_override"), ''),
+               CASE WHEN ${missing} THEN NULL ELSE coalesce(sc."name" || ' (' || btrim(sc."account_code") || ')', 'Chưa có Sub-category') END,
+               CASE e."approval_status"::text WHEN 'DA_DUYET' THEN 'Đã duyệt' WHEN 'CHO_DUYET' THEN 'CHƯA DUYỆT' WHEN 'TU_CHOI' THEN 'TỪ CHỐI' END,
+               'KỲ ĐÃ KHOÁ trong lịch (file vẫn ghi — người quyết): ' || ${lockedSql(`p."start_month"`, end)},
+               nullif(left(btrim(e."description"), 160), '')
+             ) AS "note"
+        FROM (VALUES ${ogs448PlanValues(OGS448_SOFTWARE_PLANS)}) p ("code", "amount", "months", "start_month", "label")
+        LEFT JOIN "fin_expense" e ON e."code" = p."code"
+        LEFT JOIN "fin_expense_sub_category" sc ON sc."id" = e."sub_category_id"
+       WHERE ${missing} OR ${diff} OR (${pm} IS NULL AND ${ps} IS NULL)
+          OR ${pm} IS DISTINCT FROM p."months" OR ${ps} IS DISTINCT FROM p."start_month"
+       ORDER BY p."code"`;
+}
+
+/**
+ * Mục 7 — G&A 2026 theo tháng, trước / sau 4 khoản phân bổ (cùng luật P&L: finance-scope.ts PNL_EXPENSE_WHERE + PREPAID_EXPENSE_WHERE,
+ * pnl-model.ts pnlLineOfExpense, prepaid-model.ts prepaidSlices — không làm tròn từng tháng). «Sau» = lịch đang có + lịch các file OGS-448 sẽ
+ * gắn (khoản chưa có lịch, số tiền khớp bảng FO).
+ */
+function ga2026Sql(pushed: boolean): string {
+  const { pm, ps } = schedCols(pushed);
+  const fo = (m: string) => `CASE WHEN ${m} <= '2026-09' THEN ${OGS448_FO_PREPAID_T1_T9} ELSE ${OGS448_FO_PREPAID_T10_T12} END`;
+  const money = (expr: string) => vnd(`round(${expr})`);
+  const diffText = (expr: string) => `(CASE WHEN ${expr} > 0 THEN '+' ELSE '' END || ${vnd(expr)})`;
+  const x0Sql = `
+        SELECT e."code", to_char(e."date", 'YYYY-MM') AS "month", ${AMOUNT} AS "amount", p."code" AS "plan_code",
+               (e."exclude_from_pnl" = false AND ${PNL_REST}) AS "pnl_ok",
+               (e."category_id" = 'fincat_ga' OR (coalesce(e."category_id", '') NOT IN ('fincat_cogs', 'fincat_payroll', 'fincat_sales', 'fincat_ga') AND e."contractId" IS NULL)) AS "ga_line",
+               ((e."account_override" IS NULL OR e."account_override" <> '1281') AND (sc."id" IS NULL OR sc."account_code" <> '1281')) AS "non_inv",
+               CASE WHEN ${pm} > 0 AND ${ps} IS NOT NULL THEN ${pm} END AS "b_months",
+               CASE WHEN ${pm} > 0 AND ${ps} IS NOT NULL THEN ${ps} END AS "b_start",
+               CASE WHEN p."code" IS NOT NULL AND e."amountExVat" = p."amount" AND ${pm} IS NULL AND (${ps} IS NULL OR p."code" = 'EXP-2026-0103') THEN p."months" END AS "f_months",
+               CASE WHEN p."code" IS NOT NULL AND e."amountExVat" = p."amount" AND ${pm} IS NULL AND (${ps} IS NULL OR p."code" = 'EXP-2026-0103') THEN p."start_month" END AS "f_start"
+          FROM "fin_expense" e
+          LEFT JOIN "fin_expense_sub_category" sc ON sc."id" = e."sub_category_id"
+          LEFT JOIN (VALUES ${ogs448PlanValues(OGS448_ALL_PREPAID_PLANS)}) p ("code", "amount", "months", "start_month", "label") ON p."code" = e."code"
+         WHERE (e."date" >= DATE '${OGS448_YEAR_FROM}' AND e."date" < DATE '${OGS448_YEAR_TO}') OR p."code" IS NOT NULL OR (${pm} > 0 AND ${ps} IS NOT NULL)`;
+  const xSql = `
+        SELECT x0.*, coalesce(x0."b_months", x0."f_months") AS "a_months", coalesce(x0."b_start", x0."f_start") AS "a_start",
+               ${endMonthSql(`x0."b_start"`, `x0."b_months"`)} AS "b_end",
+               ${endMonthSql(`coalesce(x0."b_start", x0."f_start")`, `coalesce(x0."b_months", x0."f_months")`)} AS "a_end"
+          FROM (${x0Sql}) x0`;
+  const mmSql = `SELECT to_char(d, 'YYYY-MM') AS "m" FROM generate_series(DATE '${OGS448_YEAR_FROM}', DATE '2026-12-01', INTERVAL '1 month') d`;
+  /** 12 tháng 2026 × (G&A chi theo ngày chi, phân bổ) trước / sau. */
+  const cSql = `
+        SELECT mm."m",
+               coalesce(sum(x."amount") FILTER (WHERE x."month" = mm."m" AND x."pnl_ok" AND x."ga_line" AND x."b_months" IS NULL), 0) AS "base_before",
+               coalesce(sum(x."amount") FILTER (WHERE x."month" = mm."m" AND x."pnl_ok" AND x."ga_line" AND x."a_months" IS NULL), 0) AS "base_after",
+               coalesce(sum(x."amount" / x."b_months") FILTER (WHERE x."b_months" IS NOT NULL AND x."non_inv" AND mm."m" >= x."b_start" AND mm."m" <= x."b_end"), 0) AS "pre_before",
+               coalesce(sum(x."amount" / x."a_months") FILTER (WHERE x."a_months" IS NOT NULL AND x."non_inv" AND mm."m" >= x."a_start" AND mm."m" <= x."a_end"), 0) AS "pre_after",
+               string_agg(x."code" || ' ' || ${vnd(`round(x."amount" / x."a_months")`)}, ', ' ORDER BY x."code")
+                 FILTER (WHERE x."plan_code" IS NOT NULL AND x."a_months" IS NOT NULL AND x."non_inv" AND mm."m" >= x."a_start" AND mm."m" <= x."a_end") AS "items",
+               EXISTS (SELECT 1 FROM "fin_period_lock" l WHERE l."month" = mm."m") AS "locked"
+          FROM (${mmSql}) mm CROSS JOIN (${xSql}) x
+         GROUP BY mm."m"`;
+  return `
+      SELECT r."id", r."code", r."old", r."new", r."note"
         FROM (
-          SELECT e."id"::text AS "id",
-                 e."code"::text AS "code",
-                 CASE WHEN e."exclude_from_pnl" OR NOT coalesce(sc."in_pnl", true) THEN 'Không lên P&L' ELSE 'Đang lên P&L (cả số tháng chi)' END::text AS "old",
+          SELECT c."m" AS "sort",
+                 ('ga-' || c."m")::text AS "id",
+                 ('G&A ' || c."m")::text AS "code",
+                 ('Trước: ' || ${money(`c."base_before" + c."pre_before"`)})::text AS "old",
+                 ('Sau: ' || ${money(`c."base_after" + c."pre_after"`)})::text AS "new",
                  concat_ws(' · ',
-                   to_char(e."date", 'YYYY-MM-DD'),
-                   ${vnd(AMOUNT)} || ' (trước VAT + phí ngoại tệ)',
-                   ${splitNote(AMOUNT)},
-                   coalesce(c."name", 'Chưa phân loại') || ' / ' || coalesce(sc."name" || ' (' || btrim(sc."account_code") || ')', '—'),
-                   'Override ' || nullif(btrim(e."account_override"), ''),
-                   left(btrim(e."description"), 160)
-                 ) AS "note",
-                 to_char(e."date", 'YYYY-MM-DD') || e."code" AS "sort"
-            FROM "fin_expense" e
-            LEFT JOIN "fin_expense_category" c ON c."id" = e."category_id"
-            LEFT JOIN "fin_expense_sub_category" sc ON sc."id" = e."sub_category_id"
-           WHERE ${PREPAID_CANDIDATE_WHERE}
+                   'Chi G&A theo ngày chi: ' || ${money(`c."base_after"`)},
+                   'Phân bổ trả trước: ' || ${money(`c."pre_before"`)} || ' → ' || ${money(`c."pre_after"`)},
+                   'FO sheet 08: ' || ${vnd(fo(`c."m"`))} || ' (lệch ' || ${diffText(`round(c."pre_after") - ${fo(`c."m"`)}`)} || ')',
+                   'Gồm: ' || c."items",
+                   CASE WHEN c."locked" THEN 'KỲ ĐÃ KHOÁ' END
+                 ) AS "note"
+            FROM (${cSql}) c
           UNION ALL
-          SELECT 'tong-misa'::text, 'Tổng EXP-2026-0003 + 0004 + 0007'::text, (count(*)::text || ' khoản')::text,
-                 ${vnd(`sum(${AMOUNT})`)} || ' · ' || ${splitNote(`sum(${AMOUNT})`)},
-                 'ZZZZ'
-            FROM "fin_expense" e
-           WHERE e."code" IN ('EXP-2026-0003', 'EXP-2026-0004', 'EXP-2026-0007')
-          HAVING count(*) > 0
-        ) x
-       ORDER BY x."sort"`;
+          SELECT '9999',
+                 'ga-2026',
+                 'G&A cả năm 2026',
+                 'Trước: ' || ${money(`sum(c."base_before" + c."pre_before")`)},
+                 'Sau: ' || ${money(`sum(c."base_after" + c."pre_after")`)},
+                 concat_ws(' · ',
+                   'Phân bổ trả trước: ' || ${money(`sum(c."pre_before")`)} || ' → ' || ${money(`sum(c."pre_after")`)} || ' (FO ' || ${vnd(String(OGS448_FO_PREPAID_2026))} || ')',
+                   'G&A FO sheet 08: ' || ${vnd(String(OGS448_FO_GA_2026))},
+                   'Chênh sau sửa: ' || ${diffText(`round(sum(c."base_after" + c."pre_after")) - ${OGS448_FO_GA_2026}`)},
+                   CASE WHEN abs(round(sum(c."base_after" + c."pre_after")) - ${OGS448_FO_GA_2026}) <= ${OGS448_GA_TOLERANCE} THEN 'KHỚP FO (±${OGS448_GA_TOLERANCE} ₫)' ELSE 'CHƯA KHỚP FO — xem các tháng' END,
+                   'Kỳ đã khoá: ' || ${lockedSql(`'2026-01'`, `'2026-12'`)}
+                 )
+            FROM (${cSql}) c
+        ) r
+       ORDER BY r."sort"`;
+}
 
 const FIELD: FieldSpec = {
   table: "fin_expense",
@@ -312,13 +443,24 @@ export const OGS448_CONVERSIONS: readonly DataFixConversion[] = [
        ORDER BY e."code"`,
   },
   {
-    key: "ogs448-tra-truoc-do-nguon",
+    key: "ogs448-tra-truoc-phan-mem",
     ticket: "OGS-448",
-    title: `Dò nguồn phần ${OGS448_UNKNOWN_MONTHLY.toLocaleString("vi-VN")} ₫/tháng từ T1/2026 của dòng «Phân bổ chi phí trả trước» sheet 08 FO: khoản chi TK 242 / không lên P&L có chữ phần mềm / MISA, EXP-2026-0003 / 0004 / 0007 và tổng 3 khoản này — số chia 12 / 24 / 36 tháng. Người đối chiếu công thức sheet 08 chọn khoản đúng rồi nhập Số tháng phân bổ trên khoản chi (chỉ xem trước — không đổi gì)`,
+    title:
+      "3 khoản phần mềm trả trước (bảng phân bổ sheet 08 FO dòng 69–78): EXP-2026-0003 Esign 2.485.000 ÷ 36 tháng, EXP-2026-0004 Misa HĐĐT 1.450.000 ÷ 24 tháng, EXP-2026-0007 AMIS Thuế TNCN 240.000 ÷ 24 tháng, đều từ 01/2026 → cộng 139.444 ₫/tháng vào Chi phí G&A. Khoản không có / số tiền khác bảng → CHẶN, file bỏ qua (chỉ xem trước — file SQL tự chạy khi phát hành)",
     previewOnly: true,
-    sqlFile: OGS448_PREPAID_SQL_FILE,
+    sqlFile: OGS448_SOFTWARE_SQL_FILE,
     field: { table: "fin_expense", column: "prepaid_start_month", label: "Khoản chi · Phân bổ từ tháng", pgType: "varchar", codeColumn: "code", allowed: null, nullable: true },
-    proposalSql: PREPAID_CANDIDATES,
-    proposalSqlBeforePush: PREPAID_CANDIDATES,
+    proposalSql: softwareSql(true),
+    proposalSqlBeforePush: softwareSql(false),
+  },
+  {
+    key: "ogs448-ga-2026-thang",
+    ticket: "OGS-448",
+    title: `G&A 2026 theo tháng trước / sau 4 khoản phân bổ trả trước (Replus + 3 phần mềm), so dòng «Phân bổ chi phí trả trước» FO sheet 08 (T1–T9 139.444, T10–T12 702.778) và G&A cả năm FO 66.095.364 (±${OGS448_GA_TOLERANCE} ₫) (chỉ xem trước — không đổi gì)`,
+    previewOnly: true,
+    sqlFile: OGS448_SOFTWARE_SQL_FILE,
+    field: { table: "fin_expense", column: "prepaid_start_month", label: "Khoản chi · Phân bổ từ tháng", pgType: "varchar", codeColumn: "code", allowed: null, nullable: true },
+    proposalSql: ga2026Sql(true),
+    proposalSqlBeforePush: ga2026Sql(false),
   },
 ];

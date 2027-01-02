@@ -15,6 +15,14 @@ import {
 } from "./prepaid-model";
 import { buildPnlReport, EMPTY_FILTERS, expensePnlLineLabel, formatCell, parsePeriodKey, type PnlExpenseFact } from "./pnl-model";
 import { finMessages } from "./pnl-i18n";
+import {
+  OGS448_ALL_PREPAID_PLANS,
+  OGS448_FO_GA_2026,
+  OGS448_FO_PREPAID_2026,
+  OGS448_FO_PREPAID_T10_T12,
+  OGS448_FO_PREPAID_T1_T9,
+  OGS448_GA_TOLERANCE,
+} from "@/lib/import/data-fix-ogs448";
 
 // OGS-448 (Anna chốt 02/01/2027 18:48): phân bổ chi phí trả trước vào Chi phí G&A từng tháng.
 
@@ -66,13 +74,23 @@ test("TK 242 nhận theo Account override hoặc Sub-category", () => {
   assert.equal(isPrepaidAccount(null, null), false);
 });
 
-test("AC5 (bình luận 18:48): G&A 2026 = 62.732.031 + phân bổ trả trước 3.363.333 = 66.095.364; từng tháng khớp dòng phân bổ của sheet 08 (T1–T9 139.444, T10–T12 702.778)", () => {
+test("AC7 (spec v3): 4 khoản của bảng phân bổ sheet 08 (Replus + Esign + Misa HĐĐT + AMIS TNCN) → T1–T9 +139.444, T10–T12 +702.778, cả năm +3.363.333; G&A 2026 = 62.732.031 + 3.363.333 = 66.095.364", () => {
   const vi = finMessages("vi");
-  // Replus 20.280.000 ÷ 36 từ 10/2026 + khoản 139.444,44/tháng từ T1 (nguồn chờ FO xác nhận — mô phỏng 5.020.000 ÷ 36 từ 01/2026).
-  const plans = [
-    { amount: 20_280_000, months: 36, startMonth: "2026-10", ccCode: "CC04" },
-    { amount: 5_020_000, months: 36, startMonth: "2026-01", ccCode: "CC04" },
-  ];
+  const plans = OGS448_ALL_PREPAID_PLANS.map((p) => ({ amount: p.amount, months: p.months, startMonth: p.startMonth, ccCode: "CC04" }));
+  // Từng khoản (số mỗi tháng như bảng FO, làm tròn riêng).
+  assert.deepEqual(
+    plans.map((p) => Math.round(p.amount / p.months)),
+    [563_333, 69_028, 60_417, 10_000],
+  );
+  const inRange = (from: string, to: string) => plans.reduce((s, p) => s + prepaidAmountInRange(p, from, to), 0);
+  for (let m = 1; m <= 12; m++) {
+    const mk = `2026-${String(m).padStart(2, "0")}`;
+    const want = m <= 9 ? OGS448_FO_PREPAID_T1_T9 : OGS448_FO_PREPAID_T10_T12;
+    // G5: cộng từng khoản làm tròn riêng lệch tối đa 1 đồng / tháng; số không làm tròn ra đúng số FO.
+    assert.equal(Math.round(inRange(mk, mk)), want, mk);
+    assert.ok(Math.abs(plans.reduce((s, p) => s + Math.round(prepaidAmountInRange(p, mk, mk)), 0) - want) <= 1, mk);
+  }
+  assert.ok(Math.abs(inRange("2026-01", "2026-12") - OGS448_FO_PREPAID_2026) <= OGS448_GA_TOLERANCE);
   const slicesOf = (from: string, to: string): PnlExpenseFact[] =>
     plans.flatMap((p) => prepaidSlices(p, from, to).map((s) => prepaidPnlFact({ amount: s.amount, ccCode: p.ccCode })));
   const ga = (periodKey: string, base: PnlExpenseFact[] = []) => {
@@ -84,6 +102,7 @@ test("AC5 (bình luận 18:48): G&A 2026 = 62.732.031 + phân bổ trả trướ
   for (const m of ["10", "11", "12"]) assert.equal(formatCell(ga(`2026-${m}`), "money", "vi", vi), "702.778");
   const base: PnlExpenseFact[] = [{ amountExVat: 62_732_031, hasContract: false, ccCode: "CC04", categoryId: "fincat_ga" }];
   assert.equal(formatCell(ga("2026", base), "money", "vi", vi), "66.095.364");
+  assert.ok(Math.abs(62_732_031 + inRange("2026-01", "2026-12") - OGS448_FO_GA_2026) <= OGS448_GA_TOLERANCE);
   // Phần phân bổ luôn vào G&A, kể cả khi khoản gắn hợp đồng / Category khác; giữ CC cho bộ lọc Trung tâm chi phí.
   assert.deepEqual(prepaidPnlFact({ amount: 10, ccCode: "CC02" }), { amountExVat: 10, hasContract: false, ccCode: "CC02", categoryId: "fincat_ga" });
 });
