@@ -533,3 +533,36 @@ test("OGS-431: file SQL chỉ có đúng 4 câu ghi (2 cấu hình cột Client,
   assert.ok(pref.proposalSql.includes(`(p."visible" || '["wfc_fin_brand"]'::jsonb)::text AS "new"`));
   assert.ok(m.OGS431_PREF_UPDATE.includes(`SET "visible" = "visible" || '["wfc_fin_brand"]'::jsonb`));
 });
+
+test("OGS-439: file SQL chỉ đổi mã khách thử «Abc» CUS001 → TEST-ABC theo id + tên + mã, không xoá gì, chặn khi mã mới đã có, ghi audit; mục xem trước cùng chốt, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs439");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS439_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "").replace(/--[^\n']*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE|DELETE)\b/i);
+  assert.doesNotMatch(code, /Couple/i);
+  // Chốt khách: câu chọn (FOR UPDATE) + câu đổi mã đều theo id + tên + mã cũ; đúng 1 câu UPDATE, chỉ cột mã (+ updatedAt).
+  assert.equal(code.split(m.OGS439_TARGET_WHERE).length - 1, 2);
+  assert.match(code, new RegExp(`v_cid\\s+constant text := '${m.OGS439_CUSTOMER_ID}';`));
+  const updates = [...code.replace(/\bFOR UPDATE\b/g, "").matchAll(/\bUPDATE\b[^;]*;/g)].map((x) => norm(x[0]));
+  assert.deepEqual(updates, [norm(`UPDATE "crm_customer" c SET "code" = '${m.OGS439_NEW_CODE}', "updatedAt" = CURRENT_TIMESTAMP WHERE ${m.OGS439_TARGET_WHERE};`)]);
+  // Mã mới đã có ở khách khác → chặn trước câu đổi, audit "skipped" không ghi trùng; đổi xong → audit trước / sau.
+  const takenAt = code.indexOf(`upper(btrim(o."code")) = 'TEST-ABC'`);
+  assert.ok(takenAt > 0 && takenAt < code.indexOf(`UPDATE "crm_customer"`));
+  assert.ok(m.OGS439_CODE_TAKEN.includes(`upper(btrim(o."code")) = 'TEST-ABC'`));
+  assert.match(code, /'ogs439\.customer\.code\.skipped'[\s\S]*WHERE NOT EXISTS \(SELECT 1 FROM "audit_log" a WHERE a\."action" = 'ogs439\.customer\.code\.skipped' AND a\."entity_id" = v_cid\)/);
+  assert.match(code, /'crm\.customer\.code\.change', 'crm_customer', v_cid,[\s\S]*'code', v_cust\."code"[\s\S]*'code', 'TEST-ABC'/);
+  // Mục xem trước.
+  assert.equal(m.OGS439_CONVERSIONS.length, 1);
+  const [c] = m.OGS439_CONVERSIONS;
+  assert.ok(c.previewOnly && c.sqlFile === m.OGS439_SQL_FILE);
+  assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+  assert.equal(fieldOf("crm_customer", "code"), undefined);
+  assert.equal(previewOnlyConversionOf("crm_customer", "code"), c);
+  assert.ok(norm(c.proposalSql).includes(norm(`WHERE ${m.OGS439_TARGET_WHERE}`)));
+  assert.ok(c.proposalSql.includes(m.OGS439_CODE_TAKEN));
+  assert.ok(c.proposalSql.includes(`'${m.OGS439_NEW_CODE}'::text AS "new"`));
+  assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+});
