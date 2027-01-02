@@ -4,16 +4,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BRAND_RELATED_KINDS,
+  CEO_PURGE_BLOCK_KINDS,
+  CEO_PURGE_KINDS,
   CLIENT_DELETE_MSG,
   CUSTOMER_RELATED_KINDS,
   brandBlockedMessage,
   bulkDeleteIds,
+  ceoPurgePlan,
   clientDeleteAllowed,
   customerBlockedMessage,
   nameWithCode,
   relatedItems,
+  purgeCountsJson,
   relatedTotal,
   type BrandRelatedKind,
+  type CeoPurgeBlockKind,
+  type CeoPurgeKind,
   type CustomerRelatedKind,
   type RelatedCounts,
 } from "./client-delete-model";
@@ -108,4 +114,70 @@ test("tên + mã, danh sách id xoá nhiều", () => {
   assert.equal(bulkDeleteIds("a"), null);
   assert.equal(bulkDeleteIds(Array.from({ length: 501 }, (_, i) => `id${i}`)), null);
   assert.equal(CLIENT_DELETE_MSG.denied, "Chỉ CEO V6.3 xoá được Khách hàng / Nhãn hàng");
+});
+
+// ---------- OGS-444 — CEO xoá hẳn khách kèm dữ liệu phụ ----------
+
+const purgeZeros = () => ({ purge: zeros(CEO_PURGE_KINDS), block: zeros(CEO_PURGE_BLOCK_KINDS), unlinkedTasks: 0 });
+
+test("OGS-444: nhóm xoá kèm / nhóm chặn đúng spec mục 2 (đầu mối chặn, không loại nào nằm cả 2 nhóm)", () => {
+  assert.deepEqual([...CEO_PURGE_KINDS], ["brands", "brief", "drafts", "changeLogs", "workingLinks", "comments", "activities"]);
+  for (const k of ["contracts", "invoices", "payments", "expenses", "quotes", "annexes", "projects", "workItems", "bookings", "contacts"] as const) {
+    assert.ok((CEO_PURGE_BLOCK_KINDS as readonly string[]).includes(k), k);
+  }
+  for (const k of CEO_PURGE_KINDS) assert.equal((CEO_PURGE_BLOCK_KINDS as readonly string[]).includes(k), false, k);
+});
+
+test("OGS-444 AC1: chỉ có dữ liệu xoá kèm (Abc: 1 nhãn, brief, lịch sử…) → xoá được, liệt kê từng loại + số lượng", () => {
+  const counts = purgeZeros();
+  counts.purge.brands = 1;
+  counts.purge.changeLogs = 2;
+  counts.purge.brief = 1;
+  counts.unlinkedTasks = 1;
+  const plan = ceoPurgePlan(counts);
+  assert.equal(plan.canDelete, true);
+  assert.equal(plan.message, null);
+  assert.deepEqual(plan.blocked, []);
+  assert.deepEqual(plan.purge, [
+    { kind: "brands", count: 1 },
+    { kind: "brief", count: 1 },
+    { kind: "changeLogs", count: 2 },
+  ]);
+  assert.equal(plan.unlinkedTasks, 1);
+  assert.deepEqual(purgeCountsJson(plan.purge), { brands: 1, brief: 1, changeLogs: 2 });
+  // Khách trống hoàn toàn cũng xoá được.
+  assert.equal(ceoPurgePlan(purgeZeros()).canDelete, true);
+});
+
+test("OGS-444 AC5: còn hợp đồng / hoá đơn / lần thu → chặn, nói rõ từng loại + số lượng", () => {
+  const counts = purgeZeros();
+  counts.purge.brands = 1;
+  counts.block.contracts = 1;
+  counts.block.invoices = 2;
+  counts.block.payments = 3;
+  const plan = ceoPurgePlan(counts);
+  assert.equal(plan.canDelete, false);
+  assert.deepEqual(plan.blocked, [
+    { kind: "contracts", count: 1 },
+    { kind: "invoices", count: 2 },
+    { kind: "payments", count: 3 },
+  ]);
+  assert.equal(plan.message, "Khách đang có 1 hợp đồng, 2 hoá đơn, 3 lần thu — dữ liệu thật, không xoá kèm được. Xử lý các mục này trước");
+  // Đầu mối / việc cũng chặn (Giả định spec mục 12).
+  const c2 = purgeZeros();
+  c2.block.contacts = 1;
+  assert.equal(ceoPurgePlan(c2).canDelete, false);
+});
+
+test("OGS-444: số đếm thiếu / hỏng ở bất kỳ nhóm nào → chặn (không xoá mù)", () => {
+  const missing = purgeZeros() as { purge: Partial<RelatedCounts<CeoPurgeKind>>; block: Partial<RelatedCounts<CeoPurgeBlockKind>>; unlinkedTasks: number };
+  delete missing.block.invoices;
+  assert.equal(ceoPurgePlan(missing).canDelete, false);
+  assert.match(ceoPurgePlan(missing).message ?? "", /dữ liệu chưa đọc được/);
+  const bad = purgeZeros();
+  bad.purge.comments = Number.NaN;
+  assert.equal(ceoPurgePlan(bad).canDelete, false);
+  const badTasks = purgeZeros();
+  badTasks.unlinkedTasks = -1;
+  assert.equal(ceoPurgePlan(badTasks).canDelete, false);
 });

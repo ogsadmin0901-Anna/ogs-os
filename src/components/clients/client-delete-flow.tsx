@@ -1,10 +1,18 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { deleteCustomer, deleteCustomers, updateCustomer, type BulkDeleteCustomersResult } from "@/actions/crm";
+import {
+  deleteCustomer,
+  deleteCustomers,
+  previewCustomerPurge,
+  purgeCustomer,
+  updateCustomer,
+  type BulkDeleteCustomersResult,
+  type CustomerPurgePreviewResult,
+} from "@/actions/crm";
 import { deleteCustomerBrand, setBrandHidden } from "@/actions/crm-customer-brands";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,10 +29,10 @@ export type ClientDeleteTarget =
   | { kind: "brand"; id: string; name: string; customerId: string; customerName: string; customerCode: string | null };
 
 /** Danh sách "3 việc", "1 dự án"… theo ngôn ngữ giao diện. */
-function RelatedList({ related }: { related: readonly RelatedItem[] }) {
+function RelatedList({ related, group }: { related: readonly RelatedItem[]; group?: "purge" | "blocked" }) {
   const t = useTranslations("components.clients.deleteFlow");
   return (
-    <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-os-ink" data-delete-related>
+    <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-os-ink" data-delete-related={group ?? ""}>
       {related.map((r) => (
         <li key={r.kind}>{t(`kind.${r.kind}`, { count: r.count })}</li>
       ))}
@@ -39,6 +47,10 @@ function InfoDialog({
   actionLabel,
   onAction,
   busy,
+  busyLabel,
+  actionDanger,
+  actionDisabled,
+  closeLabel,
   onClose,
 }: {
   title: string;
@@ -46,6 +58,13 @@ function InfoDialog({
   actionLabel?: string;
   onAction?: () => void;
   busy?: boolean;
+  /** Chữ nút thao tác khi đang xử lý (mặc định "Đang lưu…"). */
+  busyLabel?: string;
+  /** Nút thao tác kiểu nguy hiểm (đỏ) — vd Xoá hẳn. */
+  actionDanger?: boolean;
+  /** Khoá nút thao tác (vd còn mục chặn xoá). */
+  actionDisabled?: boolean;
+  closeLabel?: string;
   onClose: () => void;
 }) {
   const t = useTranslations("components.clients.deleteFlow");
@@ -72,11 +91,17 @@ function InfoDialog({
         <div className="mt-1.5 text-[13px] leading-relaxed text-slate-600">{children}</div>
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
-            {t("dong")}
+            {closeLabel ?? t("dong")}
           </Button>
           {actionLabel && onAction && (
-            <Button size="sm" onClick={onAction} disabled={busy} aria-busy={busy || undefined}>
-              {busy ? t("dangLuu") : actionLabel}
+            <Button
+              size="sm"
+              variant={actionDanger ? "destructive" : "default"}
+              onClick={onAction}
+              disabled={busy || actionDisabled}
+              aria-busy={busy || undefined}
+            >
+              {busy ? (busyLabel ?? t("dangLuu")) : actionLabel}
             </Button>
           )}
         </div>
@@ -268,5 +293,107 @@ export function BulkCustomerDeleteFlow({
         </InfoDialog>
       )}
     </>
+  );
+}
+
+/**
+ * OGS-444 — CEO xoá hẳn 1 khách kèm dữ liệu phụ (nút ⋯ Xoá ở Tổng quan CEO > Danh mục khách hàng). Mở hộp → hỏi máy chủ xem trước (chỉ đếm)
+ * → liệt kê từng loại dữ liệu sẽ xoá kèm + số lượng; còn mục chặn (hợp đồng, hoá đơn, lần thu…) → khoá nút Xoá hẳn và nói rõ vì sao. Bấm Xoá
+ * hẳn → máy chủ đếm lại trong transaction: dữ liệu vừa đổi thành bị chặn → hộp chuyển sang danh sách chặn mới, không xoá gì.
+ */
+export function CustomerPurgeFlow({
+  target,
+  onClose,
+  onDeleted,
+}: {
+  target: { id: string; name: string; code: string | null } | null;
+  onClose: () => void;
+  onDeleted: (target: { id: string; name: string; code: string | null }) => void;
+}) {
+  const t = useTranslations("components.clients.deleteFlow");
+  const [loaded, setPreview] = useState<CustomerPurgePreviewResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const targetId = target?.id ?? null;
+
+  useEffect(() => {
+    setPreview(null);
+    if (!targetId) return;
+    let alive = true;
+    previewCustomerPurge(targetId)
+      .then((p) => {
+        if (alive) setPreview(p);
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        toast.error(actionErrorMessage(err, t("khongKiemDuoc")));
+        onClose();
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ hỏi lại máy chủ khi đổi khách
+  }, [targetId]);
+
+  if (!target) return null;
+  const label = nameWithCode(target.name, target.code);
+  // Số liệu của lần mở trước (khách khác) không hiện thoáng qua trong lúc chờ máy chủ trả lời.
+  const preview = loaded && loaded.target.id === target.id ? loaded : null;
+
+  async function confirm() {
+    if (!target) return;
+    setBusy(true);
+    try {
+      const result = await purgeCustomer(target.id);
+      if (result.status === "deleted") {
+        toast.success(t("daXoaKhach", { name: label }));
+        onDeleted(target);
+      } else {
+        setPreview(result);
+      }
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("khongXoaDuoc")));
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const blocked = preview !== null && !preview.canDelete;
+  return (
+    <InfoDialog
+      title={t("xoaHanKhachHoi", { name: label })}
+      actionLabel={t("xoaHan")}
+      actionDanger
+      actionDisabled={!preview || blocked}
+      onAction={() => void confirm()}
+      busy={busy}
+      busyLabel={t("dangXoa")}
+      closeLabel={t("khongXoa")}
+      onClose={onClose}
+    >
+      {!preview ? (
+        <p data-screen-state="loading" aria-live="polite">
+          {t("dangKiem")}
+        </p>
+      ) : (
+        <div data-purge-state={blocked ? "blocked" : "ready"}>
+          {blocked && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert" data-purge-blocked>
+              <p className="font-medium">{t("chanXoaHan")}</p>
+              {preview.blocked.length > 0 ? <RelatedList related={preview.blocked} group="blocked" /> : <p className="mt-1">{t("chuaDocDuocSo")}</p>}
+              <p className="mt-2">{t("lyDoChan")}</p>
+            </div>
+          )}
+          <p>{preview.purge.length > 0 ? t("seXoaKem") : t("khongCoDuLieuKem")}</p>
+          {preview.purge.length > 0 && <RelatedList related={preview.purge} group="purge" />}
+          {preview.unlinkedTasks > 0 && (
+            <p className="mt-2" data-purge-unlinked={preview.unlinkedTasks}>
+              {t("goNhanViec", { count: preview.unlinkedTasks })}
+            </p>
+          )}
+          {!blocked && <p className="mt-3 font-medium text-red-700">{t("canhBaoXoaHan")}</p>}
+        </div>
+      )}
+    </InfoDialog>
   );
 }

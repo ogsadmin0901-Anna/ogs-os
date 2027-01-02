@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { MoneyText } from "@/components/os/os-ui";
+import { OverflowMenu } from "@/components/os/overflow-menu";
+import { CustomerPurgeFlow } from "@/components/clients/client-delete-flow";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
@@ -35,6 +37,8 @@ import {
 // · Margin · HĐ hết hạn · Risk. Đầu thẻ có ô tìm (client / brand / PIC) + lọc Status như mockup, thêm lọc Brand / PIC / Tier theo spec
 // (filterClientRows — mọi điều kiện cùng lúc). Status / Risk là pill (Risk Thấp / Vừa / Cao + lý do bên dưới). Bấm 1 dòng → hồ sơ CRM của
 // khách (tên khách là link — bàn phím / mở tab mới). Không lọc → thêm dòng «Chưa gắn khách» + Tổng doanh thu kỳ (= Revenue Actual Tab 1).
+// OGS-444: `canDelete` (CEO V6.3) → cột cuối có nút ⋯ «Xoá» mỗi dòng: hộp xác nhận hỏi máy chủ rồi liệt kê dữ liệu xoá kèm / mục chặn; xoá xong
+// làm mới tab (khách biến mất khỏi bảng và số đếm). Bấm trong ô nút không mở hồ sơ khách.
 
 const ALL = "all";
 const money = (v: number, locale: BizLocale) => formatBizValue("VND", v, locale);
@@ -67,6 +71,7 @@ export function CeoClientsTable({
   contractsError,
   riskUnchecked,
   locale,
+  canDelete = false,
 }: {
   rows: ClientTableRow[];
   money: MoneyState;
@@ -76,10 +81,14 @@ export function CeoClientsTable({
   /** Điều Risk chưa xét được (xem ClientPortfolio.riskUnchecked). */
   riskUnchecked: readonly ClientRisk[];
   locale: BizLocale;
+  /** OGS-444: CEO V6.3 xoá được khách → cột ⋯ Xoá. Máy chủ kiểm lại mọi lần xoá. */
+  canDelete?: boolean;
 }) {
   const t = useTranslations("components.ceo.clientsTab");
   const tStatus = useTranslations("common.clientStatus");
+  const tDel = useTranslations("components.clients.deleteFlow");
   const router = useRouter();
+  const [purgeTarget, setPurgeTarget] = useState<{ id: string; name: string; code: string | null } | null>(null);
   const [filter, setFilter] = useState<ClientTableFilter>(EMPTY_CLIENT_FILTER);
   const [q, setQ] = useState("");
   const options = useMemo(() => clientFilterOptions(rows), [rows]);
@@ -234,6 +243,11 @@ export function CeoClientsTable({
                 <th scope="col" className={th}>
                   {t("table.risk")}
                 </th>
+                {canDelete && (
+                  <th scope="col" className={cn(th, "w-10")}>
+                    <span className="sr-only">{tDel("xoa")}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -281,6 +295,23 @@ export function CeoClientsTable({
                         </ul>
                       )}
                     </td>
+                    {canDelete && (
+                      // Chặn nổi bọt: bấm nút / mục menu (menu portal nhưng sự kiện React vẫn đi qua dòng) không mở hồ sơ khách.
+                      <td className={cn(td, "w-10 py-2 text-right")} onClick={(e) => e.stopPropagation()} data-client-row-actions>
+                        <OverflowMenu
+                          label={tDel("thaoTacKhach", { name: r.name })}
+                          items={[
+                            {
+                              key: "delete",
+                              label: tDel("xoa"),
+                              icon: <Trash2 size={15} />,
+                              danger: true,
+                              onSelect: () => setPurgeTarget({ id: r.id, name: r.name, code: r.code }),
+                            },
+                          ]}
+                        />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -291,7 +322,7 @@ export function CeoClientsTable({
                     <span className="block text-[11px] not-italic">{t("table.chuaGanKhachLamTron")}</span>
                   </td>
                   <td className={cn(td, "text-right text-os-ink")}>{moneyCell(unassignedRevenue)}</td>
-                  <td colSpan={3} />
+                  <td colSpan={canDelete ? 4 : 3} />
                 </tr>
               )}
             </tbody>
@@ -304,12 +335,22 @@ export function CeoClientsTable({
                   <td className="px-3 py-2.5 text-right" data-client-table-total={totalRevenue}>
                     <MoneyText value={money(totalRevenue, locale)} />
                   </td>
-                  <td colSpan={3} />
+                  <td colSpan={canDelete ? 4 : 3} />
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
+      )}
+      {canDelete && (
+        <CustomerPurgeFlow
+          target={purgeTarget}
+          onClose={() => setPurgeTarget(null)}
+          onDeleted={() => {
+            setPurgeTarget(null);
+            router.refresh();
+          }}
+        />
       )}
       {contractsError && (
         <p className="mt-3 text-[12px] text-os-muted">

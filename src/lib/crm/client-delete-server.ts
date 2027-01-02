@@ -13,11 +13,17 @@ import {
   CLIENT_DELETE_MSG,
   CUSTOMER_RELATED_KINDS,
   brandBlockedMessage,
+  ceoPurgePlan,
   clientDeleteAllowed,
   customerBlockedMessage,
+  purgeCountsJson,
   relatedItems,
   relatedTotal,
   type BrandRelatedKind,
+  type CeoPurgeBlockKind,
+  type CeoPurgeCounts,
+  type CeoPurgeKind,
+  type CeoPurgePlan,
   type CustomerRelatedKind,
   type RelatedCounts,
   type RelatedItem,
@@ -310,4 +316,190 @@ export async function deleteBrandAsCeo(session: AuthSession, brandId: unknown): 
 /** Số liệu đếm dạng { loại: số } — cho API (JSON gọn). */
 export function relatedCountsJson(items: readonly RelatedItem[]): Record<string, number> {
   return Object.fromEntries(items.map((i) => [i.kind, i.count]));
+}
+
+// ---------- OGS-444 — CEO xoá hẳn khách kèm dữ liệu phụ ----------
+// Chỉ CEO V6.3 (cùng cổng assertClientDelete — người khác / bot / MCP → 403, kể cả gọi thẳng action). Áp cho mọi khách.
+//  - Xoá kèm: nhãn (kể cả nhãn đã ẩn) + brief đề xuất / nháp DRAFT của nhãn (xoá dây chuyền theo nhãn), brief khách, lịch sử đổi thông tin,
+//    working link, bình luận, hoạt động chăm sóc. Việc mang nhãn của khách: gỡ nhãn + gỡ khỏi khách, việc vẫn giữ.
+//  - Chặn: hợp đồng, hoá đơn, lần thu, khoản chi, báo giá, phụ lục, dự án, việc, booking, đầu mối (+ các loại OGS-322 chưa có trong spec).
+//  - Xem trước (previewCustomerPurgeAsCeo) chỉ đếm. Xoá thật (purgeCustomerAsCeo): 1 transaction — khoá dòng khách + nhãn, ĐẾM LẠI (dữ liệu
+//    có thể đổi sau lúc xem trước), còn mục chặn → không xoá gì; qua → xoá + ghi 1 dòng audit_log (ai, lúc nào, tên + mã, dữ liệu xoá kèm).
+//    Lỗi giữa chừng → cả transaction quay lui. audit_log cũ không đụng.
+
+export interface CustomerPurgePreview extends CeoPurgePlan {
+  target: ClientDeleteTarget;
+}
+
+export type CustomerPurgeResult =
+  | { status: "deleted"; target: ClientDeleteTarget; purge: RelatedItem[]; unlinkedTasks: number }
+  | ({ status: "blocked" } & CustomerPurgePreview);
+
+async function countCustomerPurge(tx: Tx, customerId: string): Promise<CeoPurgeCounts> {
+  const projectWhere: Prisma.SpaceProjectWhereInput = { OR: [{ crmCustomerLinks: { some: { customerId } } }, { brand: { customerId } }] };
+  const contractWhere: Prisma.FinContractWhereInput = { OR: [{ project: projectWhere }, { issuedProject: projectWhere }] };
+  const invoiceWhere: Prisma.FinInvoiceWhereInput = { OR: [{ customerId }, { contract: contractWhere }, { project: projectWhere }] };
+  const brandOf = { brand: { customerId } };
+  // Việc của khách = gắn khách (cột cũ hoặc bảng nối) mà KHÔNG mang nhãn của chính khách này; việc mang nhãn của khách → chỉ gỡ nhãn.
+  const customerTaskWhere: Prisma.WorkItemWhereInput = {
+    AND: [
+      { OR: [{ customerId }, { crmCustomerLinks: { some: { customerId } } }] },
+      { OR: [{ brandId: null }, { brand: { is: { customerId: { not: customerId } } } }] },
+    ],
+  };
+  const [
+    brands,
+    customerBrief,
+    brandBrief,
+    drafts,
+    changeLogs,
+    workingLinks,
+    comments,
+    activities,
+    contracts,
+    invoices,
+    payments,
+    expenses,
+    quotes,
+    annexes,
+    projects,
+    workItems,
+    creatorBookings,
+    videoBookings,
+    contacts,
+    budgetPlans,
+    salesTargets,
+    salesTargetUploads,
+    salesActuals,
+    opsRecords,
+    adsCampaigns,
+    insights,
+    campaigns,
+    opsToggles,
+    unlinkedTasks,
+  ] = await Promise.all([
+    tx.customerBrand.count({ where: { customerId } }),
+    tx.crmCustomerBrief.count({ where: { customerId } }),
+    tx.brandBrief.count({ where: brandOf }),
+    tx.proposalDraftFile.count({ where: { request: { brief: brandOf } } }),
+    tx.customerChangeLog.count({ where: { customerId } }),
+    tx.customerWorkingLink.count({ where: { customerId } }),
+    tx.comment.count({ where: { customerId } }),
+    tx.customerActivity.count({ where: { customerId } }),
+    tx.finContract.count({ where: contractWhere }),
+    tx.finInvoice.count({ where: invoiceWhere }),
+    tx.finInvoiceLeg.count({ where: { invoice: invoiceWhere } }),
+    tx.finExpense.count({ where: { contract: contractWhere } }),
+    tx.quote.count({ where: { OR: [{ clientId: customerId }, brandOf] } }),
+    tx.annex.count({ where: { OR: [{ clientId: customerId }, brandOf] } }),
+    tx.spaceProject.count({ where: projectWhere }),
+    tx.workItem.count({ where: customerTaskWhere }),
+    tx.commerceCreatorBooking.count({ where: { customerId } }),
+    tx.commerceVideoBooking.count({ where: { customerId } }),
+    tx.crmCustomerContact.count({ where: { customerId } }),
+    tx.budgetPlan.count({ where: brandOf }),
+    tx.brandSalesTarget.count({ where: brandOf }),
+    tx.brandSalesTargetUpload.count({ where: brandOf }),
+    tx.brandSalesActual.count({ where: brandOf }),
+    tx.commerceOpsRecord.count({ where: { customerId } }),
+    tx.commerceAdsCampaign.count({ where: { customerId } }),
+    tx.customerInsight.count({ where: { customerId } }),
+    tx.crmCampaignContact.count({ where: { customerId } }),
+    tx.brandOpsToggle.count({ where: brandOf }),
+    tx.workItem.count({ where: brandOf }),
+  ]);
+  const purge: RelatedCounts<CeoPurgeKind> = {
+    brands,
+    brief: customerBrief + brandBrief,
+    drafts,
+    changeLogs,
+    workingLinks,
+    comments,
+    activities,
+  };
+  const block: RelatedCounts<CeoPurgeBlockKind> = {
+    contracts,
+    invoices,
+    payments,
+    expenses,
+    quotes,
+    annexes,
+    projects,
+    workItems,
+    bookings: creatorBookings + videoBookings,
+    contacts,
+    budgetPlans,
+    salesTargets: salesTargets + salesTargetUploads + salesActuals,
+    commerce: opsRecords + adsCampaigns,
+    insights,
+    campaigns,
+    opsToggles,
+  };
+  return { purge, block, unlinkedTasks };
+}
+
+/** Xem trước chế độ xoá kèm (CEO V6.3): chỉ đếm, không đổi dữ liệu. */
+export async function previewCustomerPurgeAsCeo(session: AuthSession, customerId: unknown): Promise<CustomerPurgePreview & { spaceId: string }> {
+  await assertClientDelete(session);
+  const customer = await visibleCustomer(session, customerId);
+  const counts = await db.$transaction((tx) => countCustomerPurge(tx, customer.id), { timeout: 20_000 });
+  return { ...ceoPurgePlan(counts), target: { id: customer.id, name: customer.name, code: customer.code }, spaceId: customer.spaceId };
+}
+
+/** Xoá hẳn khách kèm dữ liệu phụ (CEO V6.3). Đếm lại trong transaction; còn mục chặn → không xoá, trả `blocked` + từng loại. */
+export async function purgeCustomerAsCeo(session: AuthSession, customerId: unknown): Promise<CustomerPurgeResult & { spaceId: string }> {
+  await assertClientDelete(session);
+  const customer = await visibleCustomer(session, customerId);
+  const target: ClientDeleteTarget = { id: customer.id, name: customer.name, code: customer.code };
+  const result = await db.$transaction(
+    async (tx): Promise<CustomerPurgeResult> => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "crm_customer" WHERE "id" = ${target.id} FOR UPDATE`;
+      if (locked.length === 0) throw customerNotFound();
+      // Khoá nhãn (kể cả nhãn đã ẩn): người khác đang gắn báo giá / dự án vào nhãn phải chờ tới khi xoá xong.
+      await tx.$queryRaw`SELECT "id" FROM "customer_brand" WHERE "customer_id" = ${target.id} FOR UPDATE`;
+      const plan = ceoPurgePlan(await countCustomerPurge(tx, target.id));
+      if (!plan.canDelete) return { status: "blocked", target, ...plan };
+
+      const brands = await tx.customerBrand.findMany({
+        where: { customerId: target.id },
+        select: { id: true, name: true, archivedAt: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const brandIds = brands.map((b) => b.id);
+      const tasks = brandIds.length
+        ? await tx.workItem.findMany({ where: { brandId: { in: brandIds } }, select: { id: true }, orderBy: { id: "asc" }, take: 500 })
+        : [];
+      // Việc mang nhãn: gỡ nhãn (việc đã xoá mềm / Riêng tư của người khác: khoá ngoại tự gỡ khi xoá nhãn). Gắn khách của việc tự gỡ khi xoá khách.
+      if (brandIds.length) await tx.workItem.updateMany({ where: { brandId: { in: brandIds } }, data: { brandId: null } });
+      // Nhãn → brief đề xuất → yêu cầu soạn → file DRAFT → điểm chấm xoá dây chuyền (Cascade).
+      await tx.customerBrand.deleteMany({ where: { customerId: target.id } });
+      await tx.customerChangeLog.deleteMany({ where: { customerId: target.id } });
+      await tx.customerWorkingLink.deleteMany({ where: { customerId: target.id } });
+      await tx.comment.deleteMany({ where: { customerId: target.id } });
+      await tx.customerActivity.deleteMany({ where: { customerId: target.id } });
+      await tx.crmCustomerBrief.deleteMany({ where: { customerId: target.id } });
+      await tx.crmCustomer.delete({ where: { id: target.id } });
+      await tx.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action: "crm.customer.delete",
+          entityType: "crm_customer",
+          entityId: target.id,
+          before: json({
+            mode: "ceo_purge",
+            ticket: "OGS-444",
+            name: target.name,
+            code: target.code,
+            spaceId: customer.spaceId,
+            purged: purgeCountsJson(plan.purge),
+            brands: brands.map((b) => ({ id: b.id, name: b.name, archived: b.archivedAt !== null })),
+            unlinkedTasks: { count: plan.unlinkedTasks, ids: tasks.map((t) => t.id) },
+          }),
+        },
+      });
+      return { status: "deleted", target, purge: plan.purge, unlinkedTasks: plan.unlinkedTasks };
+    },
+    { timeout: 30_000 },
+  );
+  return { ...result, spaceId: customer.spaceId };
 }

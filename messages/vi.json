@@ -16252,7 +16252,11 @@
           "activities": "{count} hoạt động chăm sóc",
           "comments": "{count} bình luận",
           "insights": "{count} nhận định khách hàng",
-          "campaigns": "{count} chiến dịch tiếp cận"
+          "campaigns": "{count} chiến dịch tiếp cận",
+          "drafts": "{count} nháp đề xuất (DRAFT)",
+          "changeLogs": "{count} dòng lịch sử đổi thông tin",
+          "payments": "{count} lần thu",
+          "contacts": "{count} đầu mối"
         },
         "dong": "Đóng",
         "dangLuu": "Đang lưu…",
@@ -16285,7 +16289,20 @@
         "khongXoaDuocNhieu": "{n} khách không xoá được",
         "goiYNhieu": "Các khách dưới đây vẫn giữ nguyên. Hãy chuyển khách sang trạng thái Ngưng hoạt động nếu không còn theo dõi.",
         "khongTimThay": "Không tìm thấy khách (có thể đã bị xoá)",
-        "thaoTacNhan": "Thao tác với nhãn"
+        "thaoTacNhan": "Thao tác với nhãn",
+        "thaoTacKhach": "Thao tác với khách {name}",
+        "xoa": "Xoá",
+        "xoaHanKhachHoi": "Xoá hẳn khách {name}?",
+        "xoaHan": "Xoá hẳn",
+        "dangKiem": "Đang kiểm dữ liệu gắn với khách…",
+        "khongKiemDuoc": "Chưa kiểm được dữ liệu của khách, thử lại sau",
+        "chanXoaHan": "Không xoá được vì khách còn:",
+        "chuaDocDuocSo": "Chưa đọc được đủ số liệu của khách.",
+        "lyDoChan": "Đây là dữ liệu thật (Tài chính, dự án, việc, đầu mối…) nên không xoá kèm. Xử lý các mục này trước rồi xoá lại.",
+        "seXoaKem": "Sẽ xoá kèm cùng khách:",
+        "khongCoDuLieuKem": "Khách không có dữ liệu kèm — chỉ xoá hồ sơ khách.",
+        "goNhanViec": "{count} việc đang gắn nhãn của khách sẽ được gỡ nhãn và gỡ khỏi khách — việc vẫn giữ nguyên.",
+        "canhBaoXoaHan": "Xoá rồi không lấy lại được. Lần xoá được ghi vào nhật ký."
       },
       "work": {
         "aria": "Công việc của khách hàng",
@@ -20170,6 +20187,7 @@
     "clientDeleteKhongThayNhan": "Không tìm thấy nhãn hàng",
     "clientDeleteNhanCoDuLieu": "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
     "clientDeleteKhachCoDuLieu": "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng",
+    "clientPurgeKhachCoDuLieuThat": "Khách đang có {summary} — dữ liệu thật, không xoá kèm được. Xử lý các mục này trước",
     "kanbanViecCanDuyet": "Việc cần duyệt — chuyển sang Review",
     "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
     "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",

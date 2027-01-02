@@ -42,7 +42,16 @@ import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { BULK_CLIENT_DELETE_MAX } from "@/lib/crm/client-delete-model";
-import { deleteCustomerAsCeo, deleteCustomersAsCeo, type BulkClientDeleteResult, type ClientDeleteResult } from "@/lib/crm/client-delete-server";
+import {
+  deleteCustomerAsCeo,
+  deleteCustomersAsCeo,
+  previewCustomerPurgeAsCeo,
+  purgeCustomerAsCeo,
+  type BulkClientDeleteResult,
+  type ClientDeleteResult,
+  type CustomerPurgePreview,
+  type CustomerPurgeResult,
+} from "@/lib/crm/client-delete-server";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
   CUSTOMER_GROUP_FIELD,
@@ -575,6 +584,30 @@ export async function deleteCustomer(id: string): Promise<DeleteCustomerResult> 
   const session = await requireAuth();
   const { spaceId, ...result } = await deleteCustomerAsCeo(session, id);
   if (result.status === "deleted") revalidatePath(`/spaces/${spaceId}`, "layout");
+  return result;
+}
+
+// OGS-444 — CEO xoá hẳn khách kèm dữ liệu phụ (nút ⋯ Xoá ở Tổng quan CEO > Danh mục khách hàng; áp cho mọi khách). Chỉ CEO V6.3 — máy
+// chủ kiểm lại mọi lần gọi (người khác / bot / MCP → "Chỉ CEO V6.3 xoá được…"). Xem trước chỉ đếm; xoá thật đếm lại trong transaction, còn
+// hợp đồng / hoá đơn / lần thu / … → không xoá, trả từng loại. Luật: src/lib/crm/client-delete-server.ts.
+
+export type CustomerPurgePreviewResult = CustomerPurgePreview;
+export type PurgeCustomerResult = CustomerPurgeResult;
+
+export async function previewCustomerPurge(id: string): Promise<CustomerPurgePreviewResult> {
+  const session = await requireAuth();
+  const { spaceId: _spaceId, ...preview } = await previewCustomerPurgeAsCeo(session, id);
+  void _spaceId;
+  return preview;
+}
+
+export async function purgeCustomer(id: string): Promise<PurgeCustomerResult> {
+  const session = await requireAuth();
+  const { spaceId, ...result } = await purgeCustomerAsCeo(session, id);
+  if (result.status === "deleted") {
+    revalidatePath(`/spaces/${spaceId}`, "layout");
+    revalidatePath("/ceo");
+  }
   return result;
 }
 
