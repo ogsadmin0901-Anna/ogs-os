@@ -24,6 +24,7 @@ import {
 } from "@/lib/finance/finance-scope";
 import { buildDashboard, dashboardAsOf, dashboardChartMonthsOf, dashboardRange, type DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
+import { loadCapitalTxns, loadDepositFlowTxns, loadDepositValues } from "@/lib/finance/deposit-queries";
 import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
 import { vnDateOnly } from "@/lib/vn-time";
 import { buildBudgetLines, expenseStatusMatches, pnlExpenseAmountOf, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
@@ -95,7 +96,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
   // OGS-434: trọn 1 năm → biểu đồ 12 tháng của năm; còn lại 3 tháng kết thúc ở tháng cuối kỳ (như trước).
   const chart = dashboardChartMonthsOf(range);
   const periodDates = { gte: dbDay(range.from), lte: dbDay(range.to) };
-  const [invoices, expenses, docExpenses, bankRows, aging, bankTxns] = await Promise.all([
+  const chartFrom = chart[0] < range.fromMonth ? chart[0] : range.fromMonth;
+  const [invoices, expenses, docExpenses, bankRows, aging, bankTxns, depositTxns, deposits, capitalTxns] = await Promise.all([
     // Mọi loại hóa đơn có ngày D1 trong kỳ: Doanh thu (chỉ loại Doanh thu — buildPnlReport), cọc / thu hộ (callout), thiếu chứng từ.
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(periodDates), invoiceScope(f)),
@@ -112,9 +114,14 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       select: { amountExVat: true, vatRate: true, docUrl: true },
     }),
     // Ngân hàng: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án).
-    buildBankMonthRows(chart[0] < range.fromMonth ? chart[0] : range.fromMonth, range.toMonth),
+    buildBankMonthRows(chartFrom, range.toMonth),
     buildArApAging(f, dashboardAsOf(range, today)),
     db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, fee: true, feeVat: true, matches: { select: { amount: true } } } }),
+    // OGS-449: tiền chuyển vào / tất toán tiền gửi (bỏ khỏi Thu / Chi thực tế, biểu đồ) + sổ Tiền gửi & CCTG (4 ô tại ngày cuối kỳ).
+    loadDepositFlowTxns(`${chartFrom}-01`, range.to),
+    loadDepositValues(),
+    // OGS-449: góp vốn tới cuối kỳ (ô Vốn góp lũy kế; bỏ khỏi Thu thực tế).
+    loadCapitalTxns(range.to),
   ]);
   return buildDashboard({
     from: f.from,
@@ -137,6 +144,9 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     ar: aging.ar,
     ap: aging.ap,
     bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0), fees: num(t.fee) + num(t.feeVat) })),
+    depositTxns,
+    deposits,
+    capitalTxns,
   });
 }
 

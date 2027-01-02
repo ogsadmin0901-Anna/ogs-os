@@ -166,7 +166,7 @@ test("AC3: hóa đơn Đặt cọc / Thu hộ trong kỳ không làm tăng Doanh
   assert.equal(withHeld.held, 80 * M);
 });
 
-test("AC8: Opening từ FO = X, vào Y, ra Z (Money Out + Phí + VAT phí) → Số dư NH = X + Y − Z; thiếu Opening → null, không lấy cuối tháng trước", () => {
+test("AC8 + OGS-449: Số dư NH = đầu kỳ + vào Y − ra Z; đầu kỳ = cuối kỳ trước trên OS (kỳ đầu tiên = Opening FO); chưa có Opening FO nào → null", () => {
   const rows = bankRows(
     [
       { month: "2026-11", opening: 100 * M },
@@ -175,9 +175,12 @@ test("AC8: Opening từ FO = X, vào Y, ra Z (Money Out + Phí + VAT phí) → S
     [{ date: "2026-11-03", moneyIn: 999 * M }, { date: "2026-12-02", moneyIn: 900 * M }, { date: "2026-12-03", moneyOut: 600 * M, fee: 15 * M, feeVat: 5 * M }],
   );
   const v = dash({ bankRows: rows });
-  assert.equal(v.bank.opening, 250 * M);
-  assert.equal(v.bank.closing, 250 * M + 900 * M - 620 * M);
-  const noOpening = dash({ bankRows: bankRows([{ month: "2026-11", opening: 100 * M }], [{ date: "2026-11-03", moneyIn: 999 * M }, { date: "2026-12-02", moneyIn: 900 * M }]) });
+  assert.equal(v.bank.opening, 1_099 * M); // cuối 11/2026 = 100 + 999 (Opening FO 250 của 12/2026 bị bỏ qua)
+  assert.equal(v.bank.closing, 1_099 * M + 900 * M - 620 * M);
+  const carried = dash({ bankRows: bankRows([{ month: "2026-11", opening: 100 * M }], [{ date: "2026-11-03", moneyIn: 999 * M }, { date: "2026-12-02", moneyIn: 900 * M }]) });
+  assert.equal(carried.bank.opening, 1_099 * M);
+  assert.equal(carried.bank.closing, 1_999 * M);
+  const noOpening = dash({ bankRows: bankRows([], [{ date: "2026-12-02", moneyIn: 900 * M }]) });
   assert.equal(noOpening.bank.opening, null);
   assert.equal(noOpening.bank.closing, null);
   assert.equal(noOpening.bank.moneyIn, 900 * M); // Thu thực tế vẫn hiện
@@ -252,4 +255,118 @@ test("P&L theo tháng (file Xuất Excel): cùng dòng / cách tính tab P&L, th
   assert.deepEqual(row("GROSS"), [100 * M, 160 * M, 0]);
   assert.deepEqual(row("EBITDA"), [100 * M, 160 * M, -11 * M]);
   assert.deepEqual(row("NPAT"), [100 * M, 160 * M, -11 * M]);
+});
+
+test("OGS-449 (AC3): Thu / Chi thực tế bỏ giao dịch Gửi tiền có kỳ hạn / Tất toán tiền gửi → 2 dòng riêng; số dư tài khoản giữ nguyên; biểu đồ cũng bỏ", () => {
+  const v = dash({
+    bankRows: bankRows(
+      [{ month: "2026-12", opening: 250 * M }],
+      [
+        { date: "2026-12-02", moneyIn: 900 * M },
+        { date: "2026-12-03", moneyOut: 600 * M, fee: 18 * M, feeVat: 2 * M },
+        { date: "2026-12-16", moneyOut: 50 * M },
+        { date: "2026-12-20", moneyIn: 31 * M },
+      ],
+    ),
+    depositTxns: [
+      { date: "2026-12-16", direction: "OUT", amount: 50 * M, cashflowCategory: "Gửi tiền có kỳ hạn" },
+      { date: "2026-12-20", direction: "IN", amount: 31 * M, cashflowCategory: "Tất toán tiền gửi" },
+    ],
+    deposits: [{ kind: "CD", status: "HOLDING", openDate: "2026-12-16", closedDate: null, principal: 50 * M, faceValue: null }],
+  });
+  // Số dư tài khoản thanh toán = đầu kỳ + mọi tiền vào − mọi tiền ra (không đổi).
+  assert.equal(v.bank.closing, (250 + 900 + 31 - 620 - 50) * M);
+  assert.deepEqual(v.cash, { actualIn: 900 * M, actualOut: 620 * M, net: 280 * M, toDeposit: 50 * M, fromDeposit: 31 * M, capital: 0 });
+  // Dòng tiền ròng KHÔNG còn bằng mức thay đổi số dư (chênh đúng phần tiền gửi).
+  assert.equal(v.bank.closing! - v.bank.opening! - v.cash.net, v.cash.fromDeposit - v.cash.toDeposit);
+  assert.deepEqual(v.chart.at(-1), { month: "2026-12", moneyIn: 900 * M, totalOut: 620 * M });
+  // 4 ô tại ngày cuối kỳ: CCTG chưa có mệnh giá → giá mua + đếm cảnh báo.
+  assert.deepEqual(
+    { checking: v.assets.checking, savings: v.assets.savings, cd: v.assets.cd, total: v.assets.total, missing: v.assets.cdMissingFace, asOf: v.assets.asOf },
+    { checking: v.bank.closing, savings: 0, cd: 50 * M, total: v.bank.closing! + 50 * M, missing: 1, asOf: "2026-12-31" },
+  );
+});
+
+const capTxn = (code: string, date: string, amount: number, cashflowCategory: string | null = "Góp vốn", direction = "IN") => ({
+  id: code,
+  code,
+  date,
+  amount,
+  direction,
+  cashflowCategory,
+  counterparty: "Chủ sở hữu",
+  content: null,
+});
+// Dữ liệu 2026 theo bổ sung của Anna: 5 đợt, tổng 500.000.000.
+const CAPITAL_2026 = [
+  capTxn("BNK-2026-0001", "2026-01-21", 10 * M),
+  capTxn("BNK-2026-0004", "2026-01-22", 30 * M),
+  capTxn("BNK-2026-0011", "2026-02-06", 20 * M),
+  capTxn("BNK-2026-0057", "2026-03-30", 50 * M),
+  capTxn("BNK-2026-0066", "2026-04-07", 390 * M),
+];
+
+test("OGS-449 (AC7): Vốn góp cả năm 2026 = 500.000.000 (5 đợt); Thu thực tế không gồm góp vốn → dòng riêng Góp vốn; biểu đồ cũng bỏ", () => {
+  const v = dash({
+    from: "2026-01-01",
+    to: "2026-12-31",
+    today: "2027-01-02",
+    bankRows: bankRows(
+      [{ month: "2026-01", opening: 0 }],
+      [
+        { date: "2026-01-21", moneyIn: 10 * M },
+        { date: "2026-01-22", moneyIn: 30 * M },
+        { date: "2026-02-06", moneyIn: 20 * M },
+        { date: "2026-03-30", moneyIn: 50 * M },
+        { date: "2026-04-07", moneyIn: 390 * M },
+        { date: "2026-05-10", moneyIn: 80 * M },
+        { date: "2026-06-10", moneyOut: 30 * M },
+      ],
+    ),
+    capitalTxns: [...CAPITAL_2026, capTxn("BNK-2026-0100", "2026-05-10", 80 * M, "Thu tiền khách hàng"), capTxn("BNK-2026-0101", "2026-06-10", 30 * M, "Góp vốn", "OUT")],
+  });
+  assert.equal(v.capital.total, 500 * M);
+  assert.equal(v.capital.count, 5);
+  assert.equal(v.capital.inPeriod, 500 * M);
+  assert.deepEqual(v.capital.rows.map((r) => r.code), ["BNK-2026-0001", "BNK-2026-0004", "BNK-2026-0011", "BNK-2026-0057", "BNK-2026-0066"]);
+  assert.equal(v.cash.capital, 500 * M);
+  assert.equal(v.cash.actualIn, 80 * M);
+  assert.equal(v.cash.net, 50 * M);
+  assert.deepEqual(v.chart.find((c) => c.month === "2026-04"), { month: "2026-04", moneyIn: 0, totalOut: 0 });
+  // Số dư tài khoản không đổi: vẫn gồm tiền góp vốn.
+  assert.equal(v.bank.closing, 550 * M);
+});
+
+test("OGS-449 (AC6): kỳ 01/2027 — Số dư đầu kỳ TK thanh toán = cuối 12/2026 trên OS (không báo thiếu Opening), Tổng tiền đầu kỳ gồm tiền gửi / CCTG; Vốn góp lũy kế", () => {
+  const rows = bankRows(
+    [{ month: "2026-01", opening: 0 }],
+    [
+      { date: "2026-01-21", moneyIn: 500 * M },
+      { date: "2026-11-03", moneyOut: 242_548_000 },
+      { date: "2026-12-29", moneyOut: 135_051_198 },
+    ],
+  );
+  const deposits = [
+    { kind: "SAVINGS" as const, status: "HOLDING" as const, openDate: "2026-11-03", closedDate: null, principal: 40 * M, faceValue: null },
+    { kind: "CD" as const, status: "HOLDING" as const, openDate: "2026-11-03", closedDate: null, principal: 202_548_000, faceValue: 200 * M },
+    { kind: "CD" as const, status: "HOLDING" as const, openDate: "2027-01-05", closedDate: null, principal: 10 * M, faceValue: null },
+  ];
+  const v = dash({ from: "2027-01-01", to: "2027-01-31", today: "2027-01-02", bankRows: rows, deposits, capitalTxns: CAPITAL_2026 });
+  assert.equal(v.bank.opening, 122_400_802);
+  assert.equal(v.bank.openingSource, "CARRIED");
+  assert.equal(v.openingAssets.asOf, "2026-12-31");
+  assert.equal(v.openingAssets.checking, 122_400_802);
+  assert.equal(v.openingAssets.savings, 40 * M);
+  assert.equal(v.openingAssets.cd, 200 * M); // CCTG mở 05/01/2027 chưa tính vào đầu kỳ
+  assert.equal(v.openingAssets.total, 122_400_802 + 240 * M);
+  assert.equal(v.assets.cd, 210 * M);
+  assert.equal(v.capital.total, 500 * M);
+  assert.equal(v.capital.inPeriod, 0);
+  assert.equal(v.cash.capital, 0);
+  // Kỳ đầu tiên 01/2026: đầu kỳ từ FO.
+  const jan = dash({ from: "2026-01-01", to: "2026-01-31", today: "2027-01-02", bankRows: rows, capitalTxns: CAPITAL_2026 });
+  assert.equal(jan.bank.openingSource, "FO");
+  assert.equal(jan.openingAssets.checking, 0);
+  assert.equal(jan.capital.total, 40 * M);
+  assert.equal(jan.capital.total - jan.capital.inPeriod, 0);
 });

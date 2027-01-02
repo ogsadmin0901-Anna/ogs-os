@@ -33,6 +33,7 @@ import { OGS429_CONVERSIONS } from "@/lib/import/data-fix-ogs429";
 import { OGS431_CONVERSIONS } from "@/lib/import/data-fix-ogs431";
 import { OGS439_CONVERSIONS } from "@/lib/import/data-fix-ogs439";
 import { OGS446_CONVERSIONS } from "@/lib/import/data-fix-ogs446";
+import { OGS449_CONVERSIONS } from "@/lib/import/data-fix-ogs449";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -149,6 +150,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   // OGS-446: chỉ xem trước — file SQL tự chạy khi phát hành: Payroll Ghi P&L, 2 dòng chứng chỉ tiền gửi → Tiền gửi / Đầu tư, INV-2026-041 → Dịch vụ,
   // dự án Adiva Consulting PRJ021 → PRJ016.
   ...OGS446_CONVERSIONS,
+  // OGS-449: chỉ xem trước — file SQL tự chạy khi phát hành tạo sổ Tiền gửi & CCTG từ giao dịch NH (chỉ thêm dòng vào bảng mới).
+  ...OGS449_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -240,6 +240,11 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   Sub-category Payroll → Ghi P&L = Có (trừ 3335 / 3331 / 242 / 1281); 2 dòng «Chứng chỉ tiền gửi Bảo Lộc» (16/12 + 29/12/2026) → Sub-category
   «Tiền gửi / Đầu tư»; INV-2026-041 Loại thu cọc / thu hộ → Dịch vụ (ghi chú có nguồn tạo, người tạo, lần sửa cuối, nhật ký); dự án id
   xcvptvb0jwnlbrkrzz3p3y6g PRJ021 → PRJ016 (đã có dự án khác mang PRJ016 → "CHẶN"). File đã chạy → 0 dòng. Chọn bằng `--only OGS-446`.
+- `ogs449-tien-gui-cctg` (OGS-449, **chỉ xem trước**, `data-fix-ogs449.ts`): các khoản `prisma/sql/2027-01-02-ogs449-tien-gui-cctg.sql` sẽ
+  THÊM vào bảng mới `fin_deposit` (sổ Tiền gửi & CCTG) — mỗi giao dịch NH «Gửi tiền có kỳ hạn» / «Tất toán tiền gửi» 1 dòng (Mã = mã BNK):
+  loại, số sổ, gốc / giá mua, Đang giữ / Đã tất toán, giao dịch tất toán ghép được; ghi chú phần thiếu (số sổ, ngày mở của sổ mở trước 2026,
+  lãi sheet 03, mệnh giá CCTG). Giao dịch tất toán không thấy số sổ → "Chưa ghép". Chưa db push → câu không đọc `fin_deposit`. File đã chạy →
+  chỉ còn dòng "Chưa ghép". Chọn bằng `--only OGS-449`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB

@@ -5,11 +5,19 @@
 // khoảng dài hơn). Tiền = số nguyên VND, ngày "YYYY-MM-DD" theo lịch VN.
 //  1. Doanh thu ghi nhận = dòng Doanh thu của buildPnlReport cùng kỳ (D1 — revenue-recognition.ts: ngày ghi nhận, trống thì ngày hóa đơn;
 //     chỉ loại Doanh thu, trước VAT). Đặt cọc, Thu hộ (TK 3388) không cộng → cùng số tab P&L.
-//  2. Số dư ngân hàng = bank-balance-model.ts (đầu kỳ Opening tháng đầu kỳ từ FO + vào − ra; thiếu Opening → null). Không theo Client / Brand.
+//  2. Số dư ngân hàng = bank-balance-model.ts (đầu kỳ = cuối kỳ trước trên OS, kỳ đầu tiên = Opening FO — OGS-449; + vào − ra; chưa có
+//     Opening FO nào → null). Không theo Client / Brand.
 //  3. Phải thu / Phải trả = AR & AP Tracker (buildArApAging — cùng hàm tab Công nợ, gồm VAT — D2) dồn tới ngày cuối kỳ (kỳ hiện tại: hôm nay).
 //     Phải trả theo luật OGS-403: khoản chi ĐÃ DUYỆT, còn phải trả = gồm VAT − Σ đợt chi (tới ngày tính).
 //  4. Thu thực tế / Chi thực tế = Tiền vào / Tiền ra (Money Out + Phí + VAT phí) của sổ ngân hàng trong kỳ — có cả cọc, thu hộ. Dòng tiền
-//     ròng = Thu − Chi (KHÔNG phải số dư).
+//     ròng = Thu − Chi (KHÔNG phải số dư). OGS-449: BỎ giao dịch "Gửi tiền có kỳ hạn" / "Tất toán tiền gửi" (chuyển tiền nội bộ) — hiện ở 2
+//     dòng riêng "Chuyển vào tiền gửi" / "Tất toán tiền gửi"; vì vậy Dòng tiền ròng không còn bằng mức thay đổi số dư tài khoản. Biểu đồ
+//     thu – chi cũng bỏ 2 loại này. Số dư ngân hàng (tài khoản thanh toán) giữ nguyên.
+//  4b. OGS-449: 4 ô tiền tại ngày cuối kỳ (deposit-model.ts cashAssetsAt): Tài khoản thanh toán = số dư cuối kỳ · Tiền gửi có kỳ hạn · CCTG
+//     (mệnh giá, chưa có → giá mua + "Chưa có mệnh giá") · Tổng tiền.
+//  4c. OGS-449 (bổ sung 02/01 19:13): Số dư đầu kỳ = cùng 4 số tại ngày TRƯỚC ngày đầu kỳ (TK thanh toán = cuối kỳ trước trên OS — kỳ đầu
+//     tiên lấy Opening FO, bank-balance-model.ts). Vốn góp (capital-model.ts) = giao dịch NH "Góp vốn": lũy kế tới cuối kỳ + phát sinh trong
+//     kỳ; là dòng tiền tài chính → BỎ khỏi Thu thực tế (và biểu đồ), hiện dòng riêng "Góp vốn".
 //  5. Biểu đồ: Tiền vào / ra 3 tháng liền nhau kết thúc ở tháng cuối kỳ. OGS-434: kỳ trọn 1 năm → 12 tháng của năm; tháng chưa có dòng Bảng B
 //     hoặc chưa tới → null ("không có dữ liệu", để trống — không vẽ 0).
 //  6. P&L nhanh: Doanh thu, Lãi gộp, EBITDA, NPAT của buildPnlReport cùng kỳ + tỷ lệ NPAT / Doanh thu (Doanh thu 0 → null = N/A).
@@ -29,6 +37,8 @@ import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { docMissing } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { expensePayableOf } from "@/lib/finance/expense-tab-model";
+import { cashAssetsAt, dayBefore, depositFlowsByMonth, depositFlowsOf, type CashAssets, type DepositFlowTxn, type DepositValueLike } from "@/lib/finance/deposit-model";
+import { capitalByMonth, capitalSummaryOf, type CapitalSummary, type CapitalTxn } from "@/lib/finance/capital-model";
 
 /** Số tháng của biểu đồ thu – chi (mockup V4: 3 tháng). */
 export const DASHBOARD_CHART_MONTHS = 3;
@@ -315,6 +325,30 @@ export interface DashMissing {
   expense: string[];
 }
 
+/** OGS-449: Thu / Chi thực tế của kỳ (đã bỏ tiền gửi, góp vốn) + 2 dòng tiền gửi + dòng Góp vốn. */
+export interface DashCash {
+  /** Thu thực tế = Tiền vào − Tất toán tiền gửi − Góp vốn. */
+  actualIn: number;
+  /** Chi thực tế = Tiền ra (gồm phí) − Chuyển vào tiền gửi. */
+  actualOut: number;
+  /** Dòng tiền ròng = Thu thực tế − Chi thực tế. */
+  net: number;
+  /** Chuyển vào tiền gửi (giao dịch "Gửi tiền có kỳ hạn"). */
+  toDeposit: number;
+  /** Tất toán tiền gửi (giao dịch "Tất toán tiền gửi"). */
+  fromDeposit: number;
+  /** Góp vốn trong kỳ (giao dịch "Góp vốn" — dòng tiền tài chính). */
+  capital: number;
+}
+
+/** OGS-449: Thu / Chi thực tế từ số ngân hàng của kỳ, bỏ tiền chuyển vào / tất toán tiền gửi và góp vốn (`capital` = góp vốn trong kỳ). */
+export function actualCashOf(bank: Pick<BankBalance, "moneyIn" | "totalOut">, txns: readonly DepositFlowTxn[], from: string, to: string, capital = 0): DashCash {
+  const d = depositFlowsOf(txns, from, to);
+  const actualIn = bank.moneyIn - d.fromDeposit - capital;
+  const actualOut = bank.totalOut - d.toDeposit;
+  return { actualIn, actualOut, net: actualIn - actualOut, toDeposit: d.toDeposit, fromDeposit: d.fromDeposit, capital };
+}
+
 export interface DashboardView {
   range: DashboardRange;
   /** OGS-434: kỳ trọn 1 năm → "YYYY" (ô kỳ / tiêu đề "Cả năm 2026", biểu đồ 12 tháng); kỳ khác → null. */
@@ -332,6 +366,14 @@ export interface DashboardView {
   /** Đặt cọc + Thu hộ (gồm VAT) có ngày trong kỳ — tách khỏi doanh thu (callout đối chiếu). */
   held: number;
   bank: BankBalance;
+  /** OGS-449: Thu / Chi thực tế (bỏ tiền gửi) + Chuyển vào / Tất toán tiền gửi. */
+  cash: DashCash;
+  /** OGS-449: 4 ô tiền tại ngày cuối kỳ (Tài khoản thanh toán · Tiền gửi có kỳ hạn · CCTG · Tổng tiền). */
+  assets: CashAssets;
+  /** OGS-449: Số dư đầu kỳ — cùng 4 số tại ngày trước ngày đầu kỳ (TK thanh toán = cuối kỳ trước trên OS). */
+  openingAssets: CashAssets;
+  /** OGS-449: Vốn góp lũy kế tới cuối kỳ + phát sinh trong kỳ (+ các đợt). */
+  capital: CapitalSummary;
   chart: DashChartMonth[];
   missing: DashMissing;
   receivable: { total: number; overdue: number; count: number };
@@ -359,6 +401,12 @@ export function buildDashboard(input: {
   bankTxns: readonly DashBankTxn[];
   /** Khoản chi có ngày trong kỳ (mọi khoản). */
   docExpenses: readonly DashDocExpense[];
+  /** OGS-449: giao dịch NH "Gửi tiền có kỳ hạn" / "Tất toán tiền gửi" từ tháng đầu biểu đồ / kỳ tới cuối kỳ. Thiếu = không có. */
+  depositTxns?: readonly DepositFlowTxn[];
+  /** OGS-449: mọi khoản Tiền gửi & CCTG. Thiếu = không có. */
+  deposits?: readonly DepositValueLike[];
+  /** OGS-449: giao dịch NH "Góp vốn" tới cuối kỳ (mọi ngày trước đó — cần cho lũy kế). Thiếu = không có. */
+  capitalTxns?: readonly CapitalTxn[];
 }): DashboardView {
   const range = dashboardRange(input.from, input.to);
   const asOf = dashboardAsOf(range, input.today);
@@ -382,7 +430,17 @@ export function buildDashboard(input: {
   const year = dashboardYearOf(range);
   const currentMonth = input.today.slice(0, 7);
   const bankMonths = new Set(input.bankRows.map((r) => r.month));
-  const flows = bankFlowsByMonth(input.bankRows, dashboardChartMonthsOf(range));
+  const depositTxns = input.depositTxns ?? [];
+  const byMonth = depositFlowsByMonth(depositTxns);
+  const capitalTxns = input.capitalTxns ?? [];
+  const capitalMonths = capitalByMonth(capitalTxns);
+  const capital = capitalSummaryOf(capitalTxns, range.from, range.to);
+  // OGS-449: biểu đồ thu – chi bỏ tiền chuyển vào / tất toán tiền gửi và góp vốn (như Thu / Chi thực tế).
+  const flows = bankFlowsByMonth(input.bankRows, dashboardChartMonthsOf(range)).map((c) => {
+    const d = byMonth.get(c.month);
+    const cap = capitalMonths.get(c.month) ?? 0;
+    return d || cap ? { ...c, moneyIn: c.moneyIn - (d?.fromDeposit ?? 0) - cap, totalOut: c.totalOut - (d?.toDeposit ?? 0) } : c;
+  });
   // Kỳ năm: tháng chưa có dòng Bảng B / chưa tới → null (để trống). Kỳ khác: y như trước (tháng không có giao dịch = 0).
   const chart: DashChartMonth[] = year
     ? flows.map((c) => (c.month > currentMonth || !bankMonths.has(c.month) ? { month: c.month, moneyIn: null, totalOut: null } : c))
@@ -431,6 +489,10 @@ export function buildDashboard(input: {
       .filter((i) => (HELD_REVENUE_TYPES as readonly string[]).includes(i.revenueType))
       .reduce((s, i) => s + withVat(i.amountExVat, i.vatRate ?? 0), 0),
     bank,
+    cash: actualCashOf(bank, depositTxns, range.from, range.to, capital.inPeriod),
+    assets: cashAssetsAt(bank.closing, input.deposits ?? [], range.to),
+    openingAssets: cashAssetsAt(bank.opening, input.deposits ?? [], dayBefore(range.from)),
+    capital,
     chart,
     missing,
     receivable: { total: input.ar.total, overdue: arA.overdue.amount, count: input.ar.rows.length },

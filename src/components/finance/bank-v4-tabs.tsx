@@ -2,14 +2,14 @@
 
 // OGS-404 — tab "Ngân hàng & Đối soát" của /finance (FIN Studio V4 Tab 5): gộp Giao dịch NH + Đối soát, 2 sub-tab (thanh mục con của khung).
 // Thanh nút chung (khung finance-frame.tsx): Kỳ · Tài khoản · Trạng thái · Nhập sao kê · Xuất CSV · Nhập từ Sheet · Xuất Excel (FO).
-//  - 4 KPI dùng chung 2 sub-tab (bank-tab-model.ts bankPeriodSummary): Đầu kỳ = Opening của tháng từ file FO (không cộng dồn), Vào, Ra (gồm
-//    phí + VAT phí), Cuối kỳ = Đầu + Vào − Ra; tháng chưa có Opening → "Chưa có số dư đầu kỳ từ FO". Chọn 1 tài khoản → KPI + đối chiếu số
+//  - 4 KPI dùng chung 2 sub-tab (bank-tab-model.ts bankPeriodSummary): Đầu kỳ = cuối kỳ trước trên OS, kỳ đầu tiên lấy Opening từ file FO
+//    (OGS-449), Vào, Ra (gồm phí + VAT phí), Cuối kỳ = Đầu + Vào − Ra; chưa có Opening FO nào → "Chưa có số dư đầu kỳ từ FO". Chọn 1 tài khoản → KPI + đối chiếu số
 //    dư chỉ ghi "chỉ có khi chọn Tất cả" (Bảng B gộp mọi tài khoản).
 //  - Giao dịch: bảng ĐÚNG 6 cột (Mã BNK cuối) + ô tìm; bấm dòng → drawer đủ 25 cột sheet 05 (+ Sửa / Xóa cho finance.manage).
 //  - Đối soát (finance.recon.view): 4 thẻ đếm, hàng chờ (nút Kiểm tra → drawer: phân bổ hiện có, số còn chưa phân bổ, gợi ý khớp — chỉ tạo
 //    dòng khớp khi người có finance.manage bấm Xác nhận), bảng Đối chiếu số dư sao kê, rồi Bảng A + Bảng B sheet 06 đầy đủ như tab cũ.
 // OGS-451 — giao dịch chiều Ra có phí: trạng thái / gợi ý / số điền sẵn tính cả mức Money Out + Phí + VAT phí (drawer hiện thêm dòng này).
-// OGS-434 — kỳ "Cả năm YYYY": bảng / số đếm / hàng chờ lấy cả 12 tháng; Đầu kỳ = Opening tháng 01, Vào / Ra = tổng năm, Chênh lệch cả năm
+// OGS-434 — kỳ "Cả năm YYYY": bảng / số đếm / hàng chờ lấy cả 12 tháng; Đầu kỳ = số dư đầu tháng 01, Vào / Ra = tổng năm, Chênh lệch cả năm
 // chỉ theo Closing tháng 12 (thiếu → "Chưa có"); tháng chưa có dòng Bảng B → "Chưa có dữ liệu: 12/2026" dưới thẻ Vào / Ra / Cuối kỳ.
 // Ô "số kỳ có chênh lệch" giữ cách đếm cũ (PO chốt Q4 = A).
 // Rỗng → "Chưa có…"; lọc / tìm không ra → "Không có dòng khớp"; đang tải: khung; lỗi tải: page.tsx hiện Thử lại. Không ghi số tiền / nội
