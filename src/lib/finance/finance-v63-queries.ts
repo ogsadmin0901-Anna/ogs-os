@@ -120,7 +120,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     // Ngân hàng: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án).
     buildBankMonthRows(chartFrom, range.toMonth),
     buildArApAging(f, dashboardAsOf(range, today)),
-    db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, matches: { select: { amount: true } } } }),
+    db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, fee: true, feeVat: true, matches: { select: { amount: true } } } }),
     // OGS-449: tiền chuyển vào / tất toán tiền gửi (bỏ khỏi Thu / Chi thực tế, biểu đồ) + sổ Tiền gửi & CCTG (4 ô tại ngày cuối kỳ).
     loadDepositFlowTxns(`${chartFrom}-01`, range.to),
     loadDepositValues(),
@@ -151,7 +151,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     bankRows,
     ar: aging.ar,
     ap: aging.ap,
-    bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0) })),
+    bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0), fees: num(t.fee) + num(t.feeVat) })),
     depositTxns,
     deposits,
     capitalTxns,

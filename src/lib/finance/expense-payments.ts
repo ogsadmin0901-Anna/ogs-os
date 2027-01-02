@@ -6,6 +6,7 @@ import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { lockBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG, ymd } from "@/lib/finance/finance-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
+import { amountWithFeesOf } from "@/lib/finance/bank-sheet05-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { unlinkLegacy } from "@/lib/finance/bank-match-sync";
 import { andWhere, dbDay, payableExpenseWhere } from "@/lib/finance/finance-scope";
@@ -89,7 +90,8 @@ export async function lockExpense(tx: Tx, id: string): Promise<LockedExpense> {
 }
 
 /**
- * Đợt chi `amount` gắn BNK: BNK chiều Ra; OGS-432 (G1): tổng các đợt chi đang gắn BNK này + đợt mới ≤ số tiền giao dịch + 1 ₫ (1 BNK trả
+ * Đợt chi `amount` gắn BNK: BNK chiều Ra; OGS-432 (G1): tổng các đợt chi đang gắn BNK này + đợt mới ≤ số tiền giao dịch + 1 ₫ (OGS-451: số
+ * tiền giao dịch = Money Out + Phí + VAT phí) (1 BNK trả
  * được nhiều khoản chi — trước chỉ 1 đợt chi / BNK); và chưa có dòng khớp EXP cũ (không đi theo đợt chi — khớp Thủ công trước OGS-403) giữa
  * chính BNK này và khoản chi này (tránh 2 dòng khớp cho cùng 1 lần trả). `exceptMatchId` = dòng khớp vừa thêm ở Đối soát mà đợt chi sẽ nối
  * vào. Khoá dòng BNK (người sau đợi).
@@ -103,16 +105,18 @@ export async function assertPaymentBank(
 ): Promise<{ id: string; code: string; date: Date }> {
   const bank = await lockBank(tx, bankId);
   if (bank.direction !== "OUT") throw new ActionError(FIN_MSG.bankMustBeOut);
+  const row = await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true, code: true, date: true, fee: true, feeVat: true } });
+  if (!row) throw new ActionError(FIN_MSG.matchBankNotFound);
+  // OGS-451: trần = Money Out + Phí + VAT phí — giao dịch thẻ trả cả phí ngoại tệ nằm trong Tổng phải trả của khoản chi.
+  const cap = amountWithFeesOf({ direction: bank.direction, amount: bank.amount, fee: row.fee == null ? null : num(row.fee), feeVat: row.feeVat == null ? null : num(row.feeVat) });
   const used = await tx.finExpensePayment.aggregate({ where: { bankTxnId: bankId, deletedAt: null }, _sum: { amount: true } });
-  if (bankPaymentsOverAmount({ amount: bank.amount, allocated: num(used._sum.amount) }, amount)) throw new ActionError(FIN_MSG.paymentBankOverAmount);
+  if (bankPaymentsOverAmount({ amount: cap, allocated: num(used._sum.amount) }, amount)) throw new ActionError(FIN_MSG.paymentBankOverAmount);
   const oldMatch = await tx.finBankMatch.findFirst({
     where: { bankTransactionId: bankId, expenseId, expensePayment: { is: null }, ...(exceptMatchId ? { id: { not: exceptMatchId } } : {}) },
     select: { id: true },
   });
   if (oldMatch) throw new ActionError(FIN_MSG.paymentBankMatchedOld);
-  const row = await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true, code: true, date: true } });
-  if (!row) throw new ActionError(FIN_MSG.matchBankNotFound);
-  return row;
+  return { id: row.id, code: row.code, date: row.date };
 }
 
 export async function logApproval(tx: Tx, expenseId: string, action: ApprovalAction, userId: string | null, note: string | null = null): Promise<void> {

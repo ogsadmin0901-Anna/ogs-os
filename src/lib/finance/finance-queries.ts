@@ -18,7 +18,7 @@ import {
   type InvoiceFacts,
   type LineStatus,
 } from "@/lib/finance/finance-formulas";
-import { buildSheet05, compareForBalance, moneyInOf, moneyOutOf, type Sheet05Match, type Sheet05Source } from "@/lib/finance/bank-sheet05-model";
+import { amountWithFeesOf, buildSheet05, compareForBalance, moneyInOf, moneyOutOf, type Sheet05Match, type Sheet05Source } from "@/lib/finance/bank-sheet05-model";
 import {
   buildSheet06A,
   buildSheet06B,
@@ -520,13 +520,16 @@ export async function loadBankRows(range?: { from: string; to: string }): Promis
 export interface ReconOption {
   value: string;
   label: string;
+  /** OGS-451: chữ tìm thêm ngoài nhãn (ô chọn tìm cả ở đây) — số tiền viết liền không dấu chấm, nội dung, tên nhà cung cấp / khách. */
+  keywords?: string;
 }
 
 /** Lựa chọn của form thêm dòng khớp (chỉ nạp khi người xem có finance.manage). Doc_ID: value = mã hóa đơn / khoản chi. */
 export interface ReconOptions {
   banks: (ReconOption & { amount: number })[];
   invoices: ReconOption[];
-  expenses: ReconOption[];
+  /** OGS-451: `remaining` = Còn phải trả của khoản chi (Tổng phải trả − max(Σ đợt chi, Σ dòng khớp)) — form hạ số điền sẵn xuống số này. */
+  expenses: (ReconOption & { remaining: number })[];
 }
 
 export interface ReconciliationView {
@@ -552,25 +555,50 @@ async function loadReconOptions(): Promise<ReconOptions> {
     }),
     db.finInvoice.findMany({ select: { code: true, issueDate: true, amountExVat: true, vatRate: true, customer: { select: { name: true } } }, orderBy: { code: "desc" }, take: 3000 }),
     db.finExpense.findMany({
-      select: { code: true, date: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true, description: true, vendor: { select: { name: true } } },
+      select: {
+        code: true,
+        date: true,
+        amountExVat: true,
+        vatRate: true,
+        pitWithheld: true,
+        fxFeeAmount: true,
+        description: true,
+        vendor: { select: { code: true, name: true } },
+        bankMatches: { select: { amount: true } },
+        payments: { where: { deletedAt: null }, select: { amount: true } },
+      },
       orderBy: { code: "desc" },
       take: 3000,
     }),
   ]);
+  const sum = (rows: { amount: Prisma.Decimal }[]) => rows.reduce((s, r) => s + num(r.amount), 0);
+  const words = (...parts: (string | number | null | undefined)[]) => parts.filter((p) => p !== null && p !== undefined && p !== "").join(" ");
   return {
     banks: banks.map((b) => ({
       value: b.id,
       amount: num(b.amount),
       label: [b.code, dmy(b.date), `${b.direction === "IN" ? "+" : "−"}${vndText(num(b.amount))}`, b.counterparty].filter(Boolean).join(" · "),
     })),
-    invoices: invoices.map((i) => ({
-      value: i.code,
-      label: [i.code, dmy(i.issueDate), vndText(withVat(num(i.amountExVat), num(i.vatRate))), i.customer?.name].filter(Boolean).join(" · "),
-    })),
-    expenses: expenses.map((e) => ({
-      value: e.code,
-      label: [e.code, dmy(e.date), vndText(expensePayableOf(payablePartsOf(e))), e.vendor?.name ?? (e.description.trim() || null)].filter(Boolean).join(" · "),
-    })),
+    invoices: invoices.map((i) => {
+      const gross = withVat(num(i.amountExVat), num(i.vatRate));
+      return {
+        value: i.code,
+        label: [i.code, dmy(i.issueDate), vndText(gross), i.customer?.name].filter(Boolean).join(" · "),
+        keywords: words(gross, num(i.amountExVat), vndText(num(i.amountExVat))),
+      };
+    }),
+    // OGS-451: ô chọn khoản chi tìm được theo mã EXP, nhà cung cấp (tên / mã), nội dung, số tiền (Tổng phải trả, trước VAT, Còn phải trả —
+    // gõ có hoặc không có dấu chấm nghìn).
+    expenses: expenses.map((e) => {
+      const payable = expensePayableOf(payablePartsOf(e));
+      const remaining = Math.max(0, payable - Math.max(sum(e.payments), sum(e.bankMatches)));
+      return {
+        value: e.code,
+        remaining,
+        label: [e.code, dmy(e.date), vndText(payable), e.vendor?.name ?? (e.description.trim() || null)].filter(Boolean).join(" · "),
+        keywords: words(payable, num(e.amountExVat), vndText(num(e.amountExVat)), remaining, vndText(remaining), e.vendor?.code, e.vendor?.name, e.description.trim()),
+      };
+    }),
   };
 }
 
@@ -667,7 +695,7 @@ export async function loadBankPeriodSummary(month: string): Promise<BankPeriodSu
 
 /**
  * OGS-404: gợi ý khớp cho 1 giao dịch (drawer "Kiểm tra" ở sub-tab Đối soát) — hóa đơn (chiều Vào) / khoản chi (chiều Ra) cùng số tiền,
- * ngày lệch ≤ 7 (bank-tab-model.ts suggestMatches). CHỈ đọc, không tạo dòng khớp. Quyền finance.recon.view — kiểm TRƯỚC khi đọc.
+ * ngày lệch ≤ 7 (bank-tab-model.ts suggestMatches). OGS-451: chiều Ra so cả Money Out lẫn Money Out + Phí + VAT phí. CHỈ đọc, không tạo dòng khớp. Quyền finance.recon.view — kiểm TRƯỚC khi đọc.
  */
 export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSuggestion[]> {
   await requireFinanceRecon();
@@ -677,6 +705,8 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
       date: true,
       direction: true,
       amount: true,
+      fee: true,
+      feeVat: true,
       matches: { select: { amount: true, docCode: true, invoice: { select: { code: true } }, expense: { select: { code: true } } } },
     },
   });
@@ -713,6 +743,7 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
         description: true,
         vendor: { select: { name: true } },
         bankMatches: { select: { amount: true } },
+        payments: { where: { deletedAt: null }, select: { amount: true } },
       },
       take: 500,
     });
@@ -721,7 +752,8 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
       code: e.code,
       date: ymd(e.date),
       gross: expensePayableOf(payablePartsOf(e)),
-      matched: matchedSum(e.bankMatches),
+      // OGS-451: còn cần khớp không vượt Còn phải trả (Tổng phải trả − Σ đợt chi) — đợt chi có thể đến từ sheet 04 / drawer, không qua BNK.
+      matched: Math.max(matchedSum(e.bankMatches), matchedSum(e.payments)),
       name: e.vendor?.name ?? (e.description.trim() || null),
     }));
   }
@@ -730,6 +762,8 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
       date,
       direction: bank.direction,
       amount: num(bank.amount),
+      // OGS-451: mức thứ 2 = Money Out + Phí + VAT phí (giao dịch thẻ).
+      amountWithFees: amountWithFeesOf({ direction: bank.direction, amount: num(bank.amount), fee: numOrNull(bank.fee), feeVat: numOrNull(bank.feeVat) }),
       allocated: matchedSum(bank.matches),
       linkedDocCodes: bank.matches.map((m) => m.invoice?.code ?? m.expense?.code ?? m.docCode),
     },
