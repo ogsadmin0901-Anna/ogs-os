@@ -42,7 +42,7 @@ import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-ser
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 import { canCreateClient } from "@/lib/crm/client-status-model";
-import { isClientsSpace } from "@/lib/crm/clients-space-model";
+import { CLIENTS_SPACE_WHERE, isClientsSpace } from "@/lib/crm/clients-space-model";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
 import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
@@ -369,16 +369,22 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   const dealSpaces = flags.filter((f) => f.deal).map((f) => f.space);
 
   let customer: QuickCreateMenu["customer"] = null;
-  if (ctx.customerId && ctx.spaceId && crmSpaces.some((s) => s.id === ctx.spaceId)) {
+  // OGS-447: khách đang chọn ở Client 360 (?customer=) / hồ sơ khách — space CRM người xem XEM được (CEO không cần là thành viên — như màn
+  // Khách hàng) và khách trong phạm vi xem (customerViewWhere). Ngoài phạm vi → như không có (không lộ tên).
+  const ctxSpaceOk = ctx.customerId && ctx.spaceId
+    ? crmSpaces.some((s) => s.id === ctx.spaceId) || (await isReadableCrmSpace(session, ctx.spaceId))
+    : false;
+  if (ctx.customerId && ctx.spaceId && ctxSpaceOk) {
     const row = await db.crmCustomer.findFirst({
-      where: { id: ctx.customerId, spaceId: ctx.spaceId },
-      select: { id: true, name: true, spaceId: true, ownerId: true },
+      where: { AND: [{ id: ctx.customerId, spaceId: ctx.spaceId }, customerViewWhere(session.user.workScope)] },
+      select: { id: true, name: true, code: true, spaceId: true, ownerId: true },
     });
     if (row) {
       const policy = await loadCustomerPolicy(session, row.spaceId);
       customer = {
         id: row.id,
         name: row.name,
+        code: row.code,
         spaceId: row.spaceId,
         canDeal: dealSpaces.some((s) => s.id === row.spaceId),
         canTask: taskSpaces.length > 0 && !!policy?.can(row.ownerId).edit,
@@ -417,6 +423,12 @@ export interface QuickCreatePerson {
   avatarUrl: string | null;
 }
 
+/** Space CRM người gọi xem được (canAccessSpace "read" — gồm CEO V6.3 không là thành viên, OGS-374). */
+async function isReadableCrmSpace(session: AuthSession, spaceId: string): Promise<boolean> {
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+  return space?.type === "CRM" && (await canAccessSpace(session, spaceId, "read"));
+}
+
 /** Space phải là CRM (form Khách / Deal chỉ có ở space CRM). */
 async function assertCrmSpace(spaceId: string): Promise<void> {
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
@@ -441,21 +453,36 @@ export interface QuickCreateCustomerOption {
   code: string | null;
 }
 
-/** Chọn khách cho deal (khi không đứng ở hồ sơ khách): tìm theo tên / mã CUS (OGS-93: bỏ tìm theo Mã cũ) trong 1 space CRM, đúng mã đứng đầu, tối đa 20. */
-export async function searchQuickCreateCustomers(spaceId: string, query: string): Promise<QuickCreateCustomerOption[]> {
+/** Khách tìm được ở ô Khách hàng của hộp Thêm thương vụ — kèm space của khách (form thương vụ mở theo space này). */
+export interface QuickCreateCustomerPick extends QuickCreateCustomerOption {
+  spaceId: string;
+}
+
+/**
+ * Ô Khách hàng của hộp Thêm thương vụ: tìm theo tên / mã CUS (OGS-93: bỏ tìm theo Mã cũ), đúng mã đứng đầu, tối đa 20.
+ * OGS-447: tìm trong space Khách hàng (Clients — mã CRM, loại CRM) người gọi XEM được (canAccessSpace "read": thành viên, Admin, CEO V6.3),
+ * KHÔNG theo space được chọn sẵn để tạo thương vụ (trước đây chọn nhầm space FIN → "Không có khách nào khớp"). Chỉ khách trong phạm vi xem
+ * (customerViewWhere — OGS-174). Quyền tạo thương vụ kiểm khi mở form (getQuickCreateDealForm).
+ */
+export async function searchQuickCreateCustomers(query: string): Promise<QuickCreateCustomerPick[]> {
   const session = await requireAuth();
-  const id = await assertSpaceAccess(session, spaceId, "read");
-  await assertCrmSpace(id);
+  const spaces = await db.space.findMany({ where: CLIENTS_SPACE_WHERE, select: { id: true } });
+  const readable = (await Promise.all(spaces.map(async (s) => ((await canAccessSpace(session, s.id, "read")) ? s.id : null)))).filter(
+    (id): id is string => id !== null,
+  );
+  if (readable.length === 0) return [];
   const q = normalizeSearchQuery(query);
   const contains = { contains: q, mode: "insensitive" as const };
   const rows = await db.crmCustomer.findMany({
     // OGS-174: chỉ khách người gọi mở được (Manager / Staff: khách team mình hoặc mình phụ trách).
-    where: { AND: [{ spaceId: id, ...(q ? { OR: [{ name: contains }, { code: contains }] } : {}) }, customerViewWhere(session.user.workScope)] },
-    select: { id: true, name: true, code: true },
-    orderBy: { name: "asc" },
+    where: {
+      AND: [{ spaceId: { in: readable }, ...(q ? { OR: [{ name: contains }, { code: contains }] } : {}) }, customerViewWhere(session.user.workScope)],
+    },
+    select: { id: true, name: true, code: true, spaceId: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: CUSTOMER_PICK_LIMIT,
   });
-  const exact = (r: QuickCreateCustomerOption) => (q && isExactCodeMatch(q, [r.code]) ? 0 : 1);
+  const exact = (r: QuickCreateCustomerPick) => (q && isExactCodeMatch(q, [r.code]) ? 0 : 1);
   return rows.map((r, i) => ({ r, i })).sort((a, b) => exact(a.r) - exact(b.r) || a.i - b.i).map(({ r }) => r);
 }
 

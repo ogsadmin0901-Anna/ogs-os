@@ -3,14 +3,14 @@
 // Các bước của "+ Tạo nhanh" → Khách / Deal / Task-gắn-khách (OGS-62). Mỗi loại mở lại ĐÚNG form của tab gốc:
 //  - Khách: CreateCustomerModal (OGS-57) — luôn lưu vào space Clients (OGS-383, không hỏi space); lưu xong mở hồ sơ khách vừa tạo. OGS-367:
 //    cờ createStudio.client bật (`studio`) → mở thẳng drawer Tạo khách hàng của Create Studio (ClientCreateStudio — cùng form màn Khách hàng).
-//  - Deal: DealFormDialog (OGS-60) — đang ở hồ sơ khách thì điền sẵn khách, không thì chọn khách trước; lưu xong mở hồ sơ deal.
+//  - Deal: DealFormDialog (OGS-60) — chọn khách trước (OGS-447: tìm trong space Khách hàng xem được; đang chọn 1 khách ở Client 360 / hồ sơ
+//    khách thì ô điền sẵn khách đó); lưu xong mở hồ sơ deal.
 //  - Task ở hồ sơ khách: OGS-171 — dùng chung hộp Tạo việc (quick-create-button.tsx), điền sẵn Clients + khách.
 // Không có ô nhập mã tay (mã CUS / DEAL do hệ thống cấp). Quyền: server kiểm lại ở từng action.
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Search } from "lucide-react";
-import { CustomSelect } from "@/components/custom-select";
 import { BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "@/components/goals/goal-modal";
 import { CreateCustomerModal } from "@/components/spaces/customer-list";
 import { ClientCreateStudio } from "@/components/create-studio/client-create-studio";
@@ -19,11 +19,11 @@ import {
   getQuickCreateCustomerForm,
   getQuickCreateDealForm,
   searchQuickCreateCustomers,
-  type QuickCreateCustomerOption,
+  type QuickCreateCustomerPick,
 } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerHref, dealHref } from "@/lib/search/global-search-model";
-import { preferredSpaceId, type QuickCreateMenu, type QuickCreateSpaceRef } from "@/lib/quick-create/quick-create-menu-model";
+import type { QuickCreateMenu, QuickCreateSpaceRef } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -122,33 +122,29 @@ export function QuickCreateCustomerFlow({
 
 // ---------- Deal ----------
 
-/** Chọn khách cho deal: space CRM (nếu nhiều) + tìm theo tên / mã khách. */
+/**
+ * Chọn khách cho thương vụ: tìm theo tên / mã CUS trong space Khách hàng người dùng xem được (OGS-447 — không còn chọn space: trước đây
+ * space chọn sẵn có thể là FIN nên không ra khách của space Khách hàng). Đang chọn 1 khách (Client 360 / hồ sơ khách) → ô điền sẵn tên
+ * khách đó, xoá đi gõ lại được. Bấm 1 khách → form thương vụ theo space của khách.
+ */
 function CustomerPickerDialog({
-  spaces,
-  currentSpaceId,
+  initialQuery,
   onPick,
   onClose,
 }: {
-  spaces: QuickCreateSpaceRef[];
-  currentSpaceId: string | null;
+  initialQuery: string;
   onPick: (picked: { spaceId: string; customerId: string }) => void;
   onClose: () => void;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateFlows");
-  const spaceLabelId = useId();
   const searchId = useId();
-  const [spaceId, setSpaceId] = useState(() => preferredSpaceId(spaces, currentSpaceId) ?? "");
-  const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+  const [debounced, setDebounced] = useState(initialQuery.trim());
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [query]);
-  const results = useLoad<QuickCreateCustomerOption[]>(
-    spaceId ? `${spaceId}:${debounced}` : null,
-    () => searchQuickCreateCustomers(spaceId, debounced),
-    tr("khongTaiDuocDanhSach"),
-  );
+  const results = useLoad<QuickCreateCustomerPick[]>(`q:${debounced}`, () => searchQuickCreateCustomers(debounced), tr("khongTaiDuocDanhSach"));
 
   return (
     <GoalModal
@@ -166,18 +162,6 @@ function CustomerPickerDialog({
       }
     >
       <div className="space-y-3">
-        {spaces.length > 1 && (
-          <ModalField label={tr("space")} labelId={spaceLabelId} required>
-            <CustomSelect
-              value={spaceId}
-              onChange={setSpaceId}
-              options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-              placeholder={tr("chonSpace")}
-              aria-labelledby={spaceLabelId}
-              emptyText={tr("khongCoSpaceNaoKhop")}
-            />
-          </ModalField>
-        )}
         <ModalField label={tr("khachHang")} htmlFor={searchId} required>
           <div className="relative">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -187,10 +171,10 @@ function CustomerPickerDialog({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              disabled={!spaceId}
-              placeholder={spaceId ? tr("timTheoTenMaKhach") : tr("chonSpaceTruoc")}
+              placeholder={tr("timTheoTenMaKhach")}
               className={cn(MODAL_INPUT, "pl-8")}
               autoComplete="off"
+              data-quick-deal-customer-search=""
             />
           </div>
         </ModalField>
@@ -212,7 +196,7 @@ function CustomerPickerDialog({
                   <li key={c.id}>
                     <button
                       type="button"
-                      onClick={() => onPick({ spaceId, customerId: c.id })}
+                      onClick={() => onPick({ spaceId: c.spaceId, customerId: c.id })}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-slate-50 focus-visible:bg-blue-50 focus-visible:outline-none"
                     >
                       <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{c.name}</span>
@@ -230,29 +214,23 @@ function CustomerPickerDialog({
 }
 
 export function QuickCreateDealFlow({
-  spaces,
-  currentSpaceId,
   customer,
   onClose,
 }: {
-  spaces: QuickCreateSpaceRef[];
-  currentSpaceId: string | null;
-  /** Đang ở hồ sơ khách và được tạo deal cho khách đó → điền sẵn, bỏ bước chọn khách. */
+  /** Đang chọn 1 khách (Client 360 ?customer= / hồ sơ khách) → ô Khách hàng điền sẵn khách đó (OGS-447). */
   customer: QuickCreateMenu["customer"];
   onClose: () => void;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const router = useRouter();
-  const [picked, setPicked] = useState<{ spaceId: string; customerId: string } | null>(() =>
-    customer?.canDeal ? { spaceId: customer.spaceId, customerId: customer.id } : null,
-  );
+  const [picked, setPicked] = useState<{ spaceId: string; customerId: string } | null>(null);
   const form = useLoad(
     picked ? `${picked.spaceId}:${picked.customerId}` : null,
     () => getQuickCreateDealForm(picked?.spaceId ?? "", picked?.customerId ?? ""),
     tr("khongMoDuocFormThem2"),
   );
 
-  if (!picked) return <CustomerPickerDialog spaces={spaces} currentSpaceId={currentSpaceId} onPick={setPicked} onClose={onClose} />;
+  if (!picked) return <CustomerPickerDialog initialQuery={customer?.name ?? ""} onPick={setPicked} onClose={onClose} />;
   if (!form || form.status !== "ready") return <StatusDialog title={tr("themDeal")} state={form ?? { status: "loading" }} onClose={onClose} />;
   return (
     <DealFormDialog

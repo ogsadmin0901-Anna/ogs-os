@@ -27,11 +27,29 @@ function projectBrandIs(brandId: string): Prisma.SpaceProjectWhereInput {
  */
 const PROJECT_NO_BRAND: Prisma.SpaceProjectWhereInput = { brandId: null, annexId: null, issuedAnnex: { is: null } };
 
-/** Dự án có Client = `customerId`. */
-function projectClientIs(customerId: string): Prisma.SpaceProjectWhereInput {
+/** 1 khách (`"C1"`) hoặc nhiều khách (`{ in: [...] }`) — OGS-447: khối Tài chính khách hàng lọc nhiều khách 1 lần. */
+type ClientMatch = string | { in: string[] };
+
+/** Dự án có Client = `customerId` (hoặc thuộc 1 trong các khách). */
+function projectClientIs(customerId: ClientMatch): Prisma.SpaceProjectWhereInput {
   return {
     OR: [{ crmCustomerLinks: { some: { customerId } } }, { annex: { is: { clientId: customerId } } }, { issuedAnnex: { is: { clientId: customerId } } }],
   };
+}
+
+/** Hóa đơn của khách (khách lưu ở hóa đơn; chưa lưu khách → suy qua dự án của hóa đơn / hợp đồng) — cùng luật ô Client của invoiceScope. */
+function invoiceClientIs(customerId: ClientMatch): Prisma.FinInvoiceWhereInput {
+  return { OR: [{ customerId }, { customerId: null, ...invoiceProjectIs(projectClientIs(customerId)) }] };
+}
+
+/**
+ * OGS-447 — hóa đơn của 1 trong các khách `customerIds`, ĐÚNG điều kiện lọc Client của tab Tài chính (invoiceScope): hóa đơn ghi thẳng
+ * khách, hoặc chưa ghi khách mà dự án (của hóa đơn, không có thì của hợp đồng) gắn khách. Không theo kỳ. Danh sách rỗng → không hóa đơn nào.
+ * Khối Tài chính khách hàng (Client 360) và Tổng quan danh mục dùng để Đã thu / Còn phải thu khớp tab Tài chính.
+ */
+export function invoiceClientsWhere(customerIds: readonly string[]): Prisma.FinInvoiceWhereInput {
+  if (customerIds.length === 0) return { id: { in: [] } };
+  return invoiceClientIs(customerIds.length === 1 ? customerIds[0] : { in: [...customerIds] });
 }
 
 /** Dự án KHÔNG có Client: không gắn khách, không gắn phụ lục (phụ lục luôn có client_id). */
@@ -74,7 +92,7 @@ export function invoiceScope(f: ScopeFilter): Prisma.FinInvoiceWhereInput | null
     parts.push(
       f.client === FIN_NONE
         ? { customerId: null, ...invoiceProjectLacks(PROJECT_NO_CLIENT) }
-        : { OR: [{ customerId: f.client }, { customerId: null, ...invoiceProjectIs(projectClientIs(f.client)) }] },
+        : invoiceClientIs(f.client),
     );
   }
   if (f.brand) parts.push(f.brand === FIN_NONE ? invoiceProjectLacks(PROJECT_NO_BRAND) : invoiceProjectIs(projectBrandIs(f.brand)));
