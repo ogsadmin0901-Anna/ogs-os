@@ -18,6 +18,7 @@ import { FormGrid, OS_ACTION_CLASS, StatusChip } from "@/components/os/os-ui";
 import { BTN_GHOST, FinModal, ModalFooter, MoneyField, ReadonlyField, SelectField, TextAreaField, TextField, useFinanceAction, useFinFmt } from "@/components/finance/finance-ui";
 import { DrawerBlock, DrawerFields, FinDrawer, V4KpiCards, V4Panel, V4Table, type V4Column } from "@/components/finance/fin-v4-ui";
 import { CapitalCard } from "@/components/finance/capital-card";
+import { DEPOSIT_STATUS_SORT, rankIn } from "@/lib/finance/fin-sort-model";
 import { capitalSummaryOf, type CapitalTxn } from "@/lib/finance/capital-model";
 import { linkFinDepositClose, saveFinDeposit } from "@/actions/finance-deposit";
 import {
@@ -132,12 +133,19 @@ export function DepositsTab({ bank, data, accountSelected, canManage }: { bank: 
   const canEdit = canManage && !!data.options;
 
   const columns: V4Column<DepositRow>[] = [
-    { key: "kind", header: tCol("kind"), cell: (r) => <span className="font-medium text-os-ink">{tKind(r.kind)}</span> },
-    { key: "number", header: tCol("number"), cell: (r) => r.number ?? r.openTxn?.code ?? r.closeTxn?.code ?? EMPTY },
-    { key: "openDate", header: tCol("openDate"), cell: (r) => (r.openDate ? f.ymd(r.openDate) : EMPTY) },
+    // OGS-445: cột có sortValue → bấm tiêu đề để sắp xếp (ngày theo ngày, tiền theo số, Trạng thái: Đang giữ trước).
+    { key: "kind", header: tCol("kind"), cell: (r) => <span className="font-medium text-os-ink">{tKind(r.kind)}</span>, sortValue: (r) => tKind(r.kind) },
+    {
+      key: "number",
+      header: tCol("number"),
+      cell: (r) => r.number ?? r.openTxn?.code ?? r.closeTxn?.code ?? EMPTY,
+      sortValue: (r) => r.number ?? r.openTxn?.code ?? r.closeTxn?.code,
+    },
+    { key: "openDate", header: tCol("openDate"), cell: (r) => (r.openDate ? f.ymd(r.openDate) : EMPTY), sortValue: (r) => r.openDate },
     {
       key: "term",
       header: tCol("term"),
+      sortValue: (r) => r.termMonths,
       cell: (r) => (
         <span className="block leading-tight">
           {r.termMonths ? t("termMonths", { count: r.termMonths }) : EMPTY}
@@ -145,17 +153,18 @@ export function DepositsTab({ bank, data, accountSelected, canManage }: { bank: 
         </span>
       ),
     },
-    { key: "principal", header: tCol("principal"), num: true, cell: (r) => (r.principal === null ? EMPTY : f.vnd(r.principal)) },
+    { key: "principal", header: tCol("principal"), num: true, cell: (r) => (r.principal === null ? EMPTY : f.vnd(r.principal)), sortValue: (r) => r.principal },
     {
       key: "faceValue",
       header: tCol("faceValue"),
       num: true,
+      sortValue: (r) => (r.kind === "CD" ? r.faceValue : null),
       cell: (r) => (r.kind !== "CD" ? EMPTY : r.faceValue === null ? <NoFaceChip /> : f.vnd(r.faceValue)),
     },
-    { key: "interest", header: tCol("interest"), num: true, cell: (r) => f.vnd(r.interestReceived) },
-    { key: "status", header: tCol("status"), cell: (r) => <StatusOf status={r.status} /> },
-    { key: "openTxn", header: tCol("openTxn"), cell: (r) => <TxnRef txn={r.openTxn} /> },
-    { key: "closeTxn", header: tCol("closeTxn"), cell: (r) => <TxnRef txn={r.closeTxn} /> },
+    { key: "interest", header: tCol("interest"), num: true, cell: (r) => f.vnd(r.interestReceived), sortValue: (r) => r.interestReceived },
+    { key: "status", header: tCol("status"), cell: (r) => <StatusOf status={r.status} />, sortValue: (r) => rankIn(DEPOSIT_STATUS_SORT, r.status) },
+    { key: "openTxn", header: tCol("openTxn"), cell: (r) => <TxnRef txn={r.openTxn} />, sortValue: (r) => r.openTxn?.code },
+    { key: "closeTxn", header: tCol("closeTxn"), cell: (r) => <TxnRef txn={r.closeTxn} />, sortValue: (r) => r.closeTxn?.code },
   ];
 
   const add = canEdit ? (

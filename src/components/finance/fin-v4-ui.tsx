@@ -4,11 +4,15 @@
 //  - FinDrawer: ngăn kéo bên phải (điện thoại: phủ cả màn), createPortal ra document.body, Esc / bấm nền để đóng, giữ focus trong ngăn.
 //  - V4Table: bảng cuộn ngang, cột đầu dính bên trái (iPhone 390px vẫn đọc được tên khách khi cuộn), cột tiền căn phải đủ chữ số,
 //    bấm dòng → mở (drawer / trang chi tiết); bàn phím: Tab tới dòng + Enter.
+//    OGS-445: cột có `sortValue` → bấm tiêu đề để sắp xếp (tăng → giảm → thứ tự gốc), dùng chung nextSort / sortRows của bảng OS
+//    (chữ theo tiếng Việt, ô trống luôn cuối); không nhớ khi tải lại trang. Bảng có thứ tự mang nghĩa (P&L, số dư tháng…) không khai.
 //  - V4KpiCards: thẻ số liệu 2 cột (điện thoại) / 4 cột (máy tính); số luôn trọn 1 dòng (OGS-441).
 
-import { useEffect, useId, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { nextSort, sortRows, type SortDir, type SortValue } from "@/lib/app-shell/shell-ux-model";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
 import { groupValueEm } from "@/lib/kpi-fit-model";
@@ -99,6 +103,8 @@ export interface V4Column<T> {
   num?: boolean;
   cell: (row: T) => ReactNode;
   className?: string;
+  /** OGS-445: có → bấm tiêu đề để sắp xếp theo giá trị này (số / ngày / chữ; trạng thái → số thứ tự, việc gấp nhỏ nhất). */
+  sortValue?: (row: T) => SortValue;
 }
 
 /** Cột đầu luôn dính bên trái khi cuộn ngang. */
@@ -120,6 +126,12 @@ export function V4Table<T>({
   ariaLabel: string;
   minWidth?: string;
 }) {
+  const t = useTranslations("components.os.dataTable");
+  const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
+  const sorted = useMemo(() => {
+    const col = sort && columns.find((c) => c.key === sort.key);
+    return col?.sortValue && sort ? sortRows(rows, col.sortValue, sort.dir) : rows;
+  }, [rows, columns, sort]);
   const onKey = (e: KeyboardEvent<HTMLTableRowElement>, row: T) => {
     if (!onOpen || e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
@@ -132,23 +144,49 @@ export function V4Table<T>({
       <table aria-label={ariaLabel} className={cn("w-full border-separate border-spacing-0 text-[12px]", minWidth)}>
         <thead>
           <tr>
-            {columns.map((c, i) => (
-              <th
-                key={c.key}
-                scope="col"
-                className={cn(
-                  "whitespace-nowrap border-b border-os-line bg-slate-50 px-2.5 py-2 text-left text-[11px] font-semibold text-slate-600",
-                  c.num && "text-right",
-                  i === 0 && "sticky left-0 z-[2] border-r",
-                )}
-              >
-                {c.header}
-              </th>
-            ))}
+            {columns.map((c, i) => {
+              const dir = sort?.key === c.key ? sort.dir : null;
+              return (
+                <th
+                  key={c.key}
+                  scope="col"
+                  aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
+                  className={cn(
+                    "whitespace-nowrap border-b border-os-line bg-slate-50 px-2.5 py-2 text-left text-[11px] font-semibold text-slate-600",
+                    c.num && "text-right",
+                    i === 0 && "sticky left-0 z-[2] border-r",
+                  )}
+                >
+                  {c.sortValue ? (
+                    <button
+                      type="button"
+                      onClick={() => setSort((s) => nextSort(s, c.key))}
+                      title={dir === "asc" ? t("dangXepTang") : dir === "desc" ? t("dangXepGiam") : t("bamDeSapXep")}
+                      className={cn(
+                        "-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-semibold hover:bg-slate-200/60 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+                        c.num && "flex-row-reverse",
+                        dir && "text-slate-900",
+                      )}
+                    >
+                      <span>{c.header}</span>
+                      {dir === "asc" ? (
+                        <ArrowUp className="size-3 shrink-0" aria-hidden />
+                      ) : dir === "desc" ? (
+                        <ArrowDown className="size-3 shrink-0" aria-hidden />
+                      ) : (
+                        <ArrowUpDown className="size-3 shrink-0 opacity-40" aria-hidden />
+                      )}
+                    </button>
+                  ) : (
+                    c.header
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {sorted.map((row) => (
             <tr
               key={rowKey(row)}
               tabIndex={onOpen ? 0 : undefined}

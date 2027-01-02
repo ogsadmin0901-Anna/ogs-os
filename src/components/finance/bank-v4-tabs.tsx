@@ -49,6 +49,8 @@ import {
   type MatchSuggestion,
 } from "@/lib/finance/bank-tab-model";
 import { inPeriod, isYearPeriod, monthSlash } from "@/lib/finance/finance-year-period";
+import { BANK_STATUS_SORT, pairSortValue, rankIn } from "@/lib/finance/fin-sort-model";
+import type { SortValue } from "@/lib/app-shell/shell-ux-model";
 import { cn } from "@/lib/utils";
 
 const EMPTY = "—";
@@ -182,7 +184,16 @@ export function BankTransactionsTab({
       </button>
     ),
   };
-  const columns: V4Column<BankRow>[] = BANK_TABLE_COLUMNS.map((key) => ({ key, header: tCol(key), num: key === "amount", cell: cell[key] }));
+  // OGS-445: giá trị sắp xếp của từng cột (bấm tiêu đề) — Ngày theo ngày, Số tiền theo số, Trạng thái việc cần xử lý trước.
+  const sortBy: Record<BankTableColumn, (r: BankRow) => SortValue> = {
+    date: (r) => r.date,
+    direction: (r) => (r.direction === "IN" ? t("dirIn") : t("dirOut")),
+    counterparty: (r) => pairSortValue(r.counterparty, r.content),
+    amount: (r) => r.amount,
+    status: (r) => rankIn(BANK_STATUS_SORT, txnReconStatus(r)),
+    code: (r) => r.code,
+  };
+  const columns: V4Column<BankRow>[] = BANK_TABLE_COLUMNS.map((key) => ({ key, header: tCol(key), num: key === "amount", cell: cell[key], sortValue: sortBy[key] }));
   const add = canManage ? (
     <button type="button" onClick={() => setAdding(true)} className={cn(OS_ACTION_CLASS, "shrink-0")}>
       <Plus size={12} aria-hidden /> {t("add")}
@@ -493,6 +504,7 @@ export function BankReconTab({
     {
       key: "content",
       header: tR("colContent"),
+      sortValue: (r) => r.counterparty || r.content,
       cell: (r) => (
         <div className="min-w-0">
           <p className="truncate font-medium text-slate-900" title={r.counterparty ?? undefined}>
@@ -502,18 +514,19 @@ export function BankReconTab({
         </div>
       ),
     },
-    { key: "amount", header: tCol("amount"), num: true, cell: (r) => f.vnd(r.amount) },
+    { key: "amount", header: tCol("amount"), num: true, cell: (r) => f.vnd(r.amount), sortValue: (r) => r.amount },
     {
       key: "remaining",
       header: tR("colRemaining"),
       num: true,
+      sortValue: (r) => unallocatedOf(r),
       cell: (r) => {
         const rem = unallocatedOf(r);
         return <span className={cn(rem < 0 && "font-semibold text-red-600")}>{f.vnd(rem)}</span>;
       },
     },
-    { key: "status", header: tCol("status"), cell: (r) => <ReconChip row={r} /> },
-    { key: "code", header: tR("colCode"), cell: (r) => <b className="font-semibold text-os-ink">{r.code}</b> },
+    { key: "status", header: tCol("status"), cell: (r) => <ReconChip row={r} />, sortValue: (r) => rankIn(BANK_STATUS_SORT, txnReconStatus(r)) },
+    { key: "code", header: tR("colCode"), cell: (r) => <b className="font-semibold text-os-ink">{r.code}</b>, sortValue: (r) => r.code },
     {
       key: "act",
       header: tR("colAction"),

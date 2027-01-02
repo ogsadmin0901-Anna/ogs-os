@@ -30,6 +30,7 @@ import {
   type Sheet06AColumn,
   type Sheet06BColumn,
 } from "@/lib/finance/bank-sheet06-model";
+import { MATCH_STATUS_SORT, rankIn } from "@/lib/finance/fin-sort-model";
 import { cn } from "@/lib/utils";
 
 // Tab Đối soát của /finance V6.3 (OGS-202, màn W09) — máy chủ đã kiểm quyền riêng finance.recon.view. OGS-404: ReconciliationTab (Bảng A +
@@ -64,6 +65,8 @@ export function ReconciliationTab({ view, canManage }: { view: ReconciliationVie
       className: kind === "money" ? "whitespace-nowrap text-right tabular-nums" : "whitespace-nowrap",
       mobile: col === "Bank_Txn_ID" || col === "Doc_ID" || col === "Amount matched" ? "meta" : "hide",
       cell: (r) => shown(r),
+      // OGS-445: bấm tiêu đề để sắp xếp theo giá trị gốc của ô (tiền theo số, ngày "YYYY-MM-DD" theo ngày, chữ theo tiếng Việt).
+      sortValue: (r) => r.record[col],
     };
     switch (col) {
       case "Match_ID":
@@ -84,7 +87,7 @@ export function ReconciliationTab({ view, canManage }: { view: ReconciliationVie
           mobileCell: (r) => r.docCode,
         };
       case "Line Status (auto)":
-        return { ...base, mobile: "status", cell: (r) => <StatusChip label={shown(r)} tone={r.lineStatus === MATCH_STATUS.MATCHED ? "green" : "red"} /> };
+        return { ...base, mobile: "status", sortValue: (r) => rankIn(MATCH_STATUS_SORT, r.lineStatus), cell: (r) => <StatusChip label={shown(r)} tone={r.lineStatus === MATCH_STATUS.MATCHED ? "green" : "red"} /> };
       case "Ghi chú":
         return { ...base, className: "min-w-[180px]", cell: (r) => <span className="line-clamp-2">{shown(r)}</span> };
       default:

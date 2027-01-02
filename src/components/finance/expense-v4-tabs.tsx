@@ -20,6 +20,8 @@ import { V4KpiCards, V4Panel, V4Search, V4Table, type V4Column } from "@/compone
 import { EXPENSE_STATUS_TONE, ExpenseDrawer } from "@/components/finance/expense-drawer";
 import { saveFinCostCenterBudget } from "@/actions/finance-expenses";
 import { withFilterParam } from "@/lib/finance/finance-filter-model";
+import { EXPENSE_STATUS_SORT, rankIn } from "@/lib/finance/fin-sort-model";
+import type { SortValue } from "@/lib/app-shell/shell-ux-model";
 import type { ExpenseRow, FinanceOptions } from "@/lib/finance/finance-model";
 import {
   EXPENSE_MONEY_COLUMNS,
@@ -102,7 +104,28 @@ export function ExpensesV4Tab({
       </button>
     ),
   };
-  const columns: V4Column<ExpenseRow>[] = EXPENSE_TABLE_COLUMNS.map((key) => ({ key, header: tCol(key), num: EXPENSE_MONEY_COLUMNS.has(key), cell: cell[key] }));
+  // OGS-445: giá trị sắp xếp của từng cột (bấm tiêu đề) — tiền theo số, Hạn theo ngày, Status việc gấp trước.
+  const sortBy: Record<ExpenseTableColumn, (r: ExpenseRow) => SortValue> = {
+    vendor: (r) => r.vendorName,
+    description: (r) => r.description,
+    projectCc: (r) => projectCcLabel(r),
+    category: (r) => r.categoryName,
+    exVat: (r) => r.amountExVat,
+    vat: (r) => r.gross - r.amountExVat,
+    gross: (r) => r.payable,
+    paid: (r) => r.paid,
+    outstanding: (r) => r.outstanding,
+    due: (r) => r.dueDate,
+    status: (r) => rankIn(EXPENSE_STATUS_SORT, r.status),
+    code: (r) => r.code,
+  };
+  const columns: V4Column<ExpenseRow>[] = EXPENSE_TABLE_COLUMNS.map((key) => ({
+    key,
+    header: tCol(key),
+    num: EXPENSE_MONEY_COLUMNS.has(key),
+    cell: cell[key],
+    sortValue: sortBy[key],
+  }));
 
   const closeEditor = () => {
     setEditing(null);
@@ -172,14 +195,20 @@ function BudgetBlock({ budget, canManage }: { budget: ExpenseBudgetView; canMana
   const f = useFinFmt();
   const [editing, setEditing] = useState<{ costCenterId: string; period: string; amount: number | null; note: string } | null>(null);
   const columns: V4Column<BudgetLine>[] = [
-    { key: "cc", header: t("costCenter"), cell: (r) => <span title={r.costCenterName}>{`${r.costCenterCode} · ${r.costCenterName}`}</span> },
-    { key: "period", header: t("period"), cell: (r) => periodText(r.period) },
-    { key: "budget", header: t("budget"), num: true, cell: (r) => (r.budget === null ? EMPTY : f.vnd(r.budget)) },
-    { key: "actual", header: t("actual"), num: true, cell: (r) => f.vnd(r.actual) },
+    {
+      key: "cc",
+      header: t("costCenter"),
+      cell: (r) => <span title={r.costCenterName}>{`${r.costCenterCode} · ${r.costCenterName}`}</span>,
+      sortValue: (r) => `${r.costCenterCode} · ${r.costCenterName}`,
+    },
+    { key: "period", header: t("period"), cell: (r) => periodText(r.period), sortValue: (r) => r.period },
+    { key: "budget", header: t("budget"), num: true, cell: (r) => (r.budget === null ? EMPTY : f.vnd(r.budget)), sortValue: (r) => r.budget },
+    { key: "actual", header: t("actual"), num: true, cell: (r) => f.vnd(r.actual), sortValue: (r) => r.actual },
     {
       key: "remaining",
       header: t("remaining"),
       num: true,
+      sortValue: (r) => r.remaining,
       cell: (r) => (r.remaining === null ? EMPTY : <span className={cn(r.remaining < 0 && "font-semibold text-red-600")}>{f.vnd(r.remaining)}</span>),
     },
   ];

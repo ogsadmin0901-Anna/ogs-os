@@ -44,6 +44,8 @@ import {
   type ArApTableColumn,
   type ArApTableFilter,
 } from "@/lib/finance/arap-tab-model";
+import { alertRank } from "@/lib/finance/fin-sort-model";
+import type { SortValue } from "@/lib/app-shell/shell-ux-model";
 import { cn } from "@/lib/utils";
 
 const EMPTY = "—";
@@ -272,11 +274,23 @@ function ArApPanel({
       </button>
     ),
   };
+  // OGS-445: giá trị sắp xếp của từng cột (bấm tiêu đề) — Hạn theo ngày (không có hạn ở cuối), tiền theo số, Cảnh báo gấp nhất trước.
+  const sortBy: Record<ArApTableColumn, (r: AgingRow) => SortValue> = {
+    party: (r) => r.detail?.party,
+    content: (r) => r.detail?.content,
+    due: (r) => r.dueDate,
+    daysOverdue: (r) => daysOverdueCell(r),
+    outstanding: (r) => r.outstanding,
+    pic: (r) => r.detail?.pic,
+    alert: (r) => alertRank(alertsOf(r)),
+    code: (r) => r.code,
+  };
   const columns: V4Column<AgingRow>[] = ARAP_TABLE_COLUMNS.map((key) => ({
     key,
     header: key === "party" ? tCol(side === "ar" ? "partyAr" : "partyAp") : tCol(key),
     num: key === "outstanding" || key === "daysOverdue",
     cell: cell[key],
+    sortValue: sortBy[key],
   }));
   const sum = rows.reduce((s, r) => s + r.outstanding, 0);
   return (

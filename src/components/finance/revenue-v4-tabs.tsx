@@ -22,6 +22,8 @@ import { AnnexStatusChip } from "@/components/finance/annex-ui";
 import { V4KpiCards, V4Panel, V4Search, V4Table, type V4Column } from "@/components/finance/fin-v4-ui";
 import { InvoiceDrawer, REVENUE_STATUS_TONE } from "@/components/finance/invoice-drawer";
 import { withFilterParam } from "@/lib/finance/finance-filter-model";
+import { CONTRACT_STATUS_SORT, REVENUE_STATUS_SORT, annexListStatusRank, pairSortValue, rankIn } from "@/lib/finance/fin-sort-model";
+import type { SortValue } from "@/lib/app-shell/shell-ux-model";
 import type { FinanceOptions, InvoiceRow } from "@/lib/finance/finance-model";
 import type { AnnexDto, AnnexStatusValue } from "@/lib/annexes/annex-model";
 import {
@@ -116,7 +118,28 @@ export function RevenueInvoicesTab({
       </button>
     ),
   };
-  const columns: V4Column<InvoiceRow>[] = REVENUE_TABLE_COLUMNS.map((key) => ({ key, header: tCol(key), num: REVENUE_MONEY_COLUMNS.has(key), cell: cell[key] }));
+  // OGS-445: giá trị sắp xếp của từng cột (bấm tiêu đề) — tiền theo số, Hạn theo ngày, Status việc gấp trước.
+  const sortBy: Record<RevenueTableColumn, (r: InvoiceRow) => SortValue> = {
+    client: (r) => pairSortValue(r.customerOnlyName, r.brandName),
+    project: (r) => r.projectCode ?? r.projectName,
+    installment: (r) => [r.installment, r.servicePeriod].filter(Boolean).join(" · "),
+    revenueType: (r) => vl.revenueType(r.revenueType),
+    exVat: (r) => r.amountExVat,
+    vat: (r) => r.gross - r.amountExVat,
+    gross: (r) => r.gross,
+    received: (r) => r.received,
+    outstanding: (r) => r.outstanding,
+    due: (r) => r.dueDate,
+    status: (r) => rankIn(REVENUE_STATUS_SORT, revenueStatusCode(r)),
+    code: (r) => r.code,
+  };
+  const columns: V4Column<InvoiceRow>[] = REVENUE_TABLE_COLUMNS.map((key) => ({
+    key,
+    header: tCol(key),
+    num: REVENUE_MONEY_COLUMNS.has(key),
+    cell: cell[key],
+    sortValue: sortBy[key],
+  }));
 
   const closeForm = () => {
     setAdding(false);
@@ -177,19 +200,25 @@ export function RevenueContractsTab({ rows, options, canManage }: { rows: Contra
   const shown = rows.filter((r) => matchSearch(search, r.code, r.title, r.clientName, r.brandName, r.projectCode));
   const open = (r: ContractListRow) => router.push(`/finance/contracts/${r.id}`);
   const columns: V4Column<ContractListRow>[] = [
-    { key: "client", header: tc("client"), cell: (r) => <span className="block truncate font-medium text-slate-900">{r.clientName ?? EMPTY}</span> },
-    { key: "brand", header: tc("brand"), cell: (r) => r.brandName ?? EMPTY },
+    {
+      key: "client",
+      header: tc("client"),
+      cell: (r) => <span className="block truncate font-medium text-slate-900">{r.clientName ?? EMPTY}</span>,
+      sortValue: (r) => r.clientName,
+    },
+    { key: "brand", header: tc("brand"), cell: (r) => r.brandName ?? EMPTY, sortValue: (r) => r.brandName },
     {
       key: "code",
       header: tc("code"),
+      sortValue: (r) => r.code,
       cell: (r) => (
         <Link href={`/finance/contracts/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-os-ink hover:underline" title={r.title}>
           {r.code}
         </Link>
       ),
     },
-    { key: "status", header: tc("status"), cell: (r) => <StatusChip label={vl.contractStatus(r.status)} tone="blue" /> },
-    { key: "date", header: tc("date"), cell: (r) => f.ymd(r.date) },
+    { key: "status", header: tc("status"), cell: (r) => <StatusChip label={vl.contractStatus(r.status)} tone="blue" />, sortValue: (r) => rankIn(CONTRACT_STATUS_SORT, r.status) },
+    { key: "date", header: tc("date"), cell: (r) => f.ymd(r.date), sortValue: (r) => r.date },
   ];
   const add = canManage && options ? <AddButton label={tc("add")} onClick={() => setAdding(true)} /> : undefined;
   return (
@@ -265,11 +294,17 @@ export function RevenueAnnexesTab({ annexes, legacy }: { annexes: AnnexDto[]; le
   ];
   const shown = items.filter((r) => matchSearch(search, r.code, r.clientName, r.brandName, r.contractCode));
   const columns: V4Column<AnnexListItem>[] = [
-    { key: "client", header: tc("client"), cell: (r) => <span className="block truncate font-medium text-slate-900">{r.clientName ?? EMPTY}</span> },
-    { key: "brand", header: tc("brand"), cell: (r) => r.brandName ?? EMPTY },
+    {
+      key: "client",
+      header: tc("client"),
+      cell: (r) => <span className="block truncate font-medium text-slate-900">{r.clientName ?? EMPTY}</span>,
+      sortValue: (r) => r.clientName,
+    },
+    { key: "brand", header: tc("brand"), cell: (r) => r.brandName ?? EMPTY, sortValue: (r) => r.brandName },
     {
       key: "code",
       header: tc("code"),
+      sortValue: (r) => r.code,
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1">
           <Link href={r.href} onClick={(e) => e.stopPropagation()} className="font-semibold text-os-ink hover:underline">
@@ -279,10 +314,16 @@ export function RevenueAnnexesTab({ annexes, legacy }: { annexes: AnnexDto[]; le
         </span>
       ),
     },
-    { key: "status", header: tc("status"), cell: (r) => (r.kind === "annex" ? <AnnexStatusChip status={r.status} /> : <StatusChip label={vl.contractStatus(r.status)} tone="blue" />) },
+    {
+      key: "status",
+      header: tc("status"),
+      cell: (r) => (r.kind === "annex" ? <AnnexStatusChip status={r.status} /> : <StatusChip label={vl.contractStatus(r.status)} tone="blue" />),
+      sortValue: (r) => annexListStatusRank(r.kind, r.status),
+    },
     {
       key: "contract",
       header: ta("contract"),
+      sortValue: (r) => r.contractCode,
       cell: (r) =>
         r.contractId ? (
           <Link href={`/finance/contracts/${r.contractId}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
