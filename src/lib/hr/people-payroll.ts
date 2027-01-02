@@ -6,6 +6,8 @@ import { canAccessSalary } from "@/lib/hr/salary-server";
 import { andWhere, PNL_EXPENSE_WHERE, revenueDateWhere } from "@/lib/finance/finance-scope";
 import { pnlExpenseAmountOf } from "@/lib/finance/expense-tab-model";
 import { parsePeriodKey } from "@/lib/finance/pnl-model";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 import { payrollBlockOf, type PeopleStudioPayroll } from "@/lib/hr/people-studio-model";
 
 // Khối "Chi phí nhân sự & tỷ trọng trên doanh thu" của tab Tổng quan People (OGS-417). Server-only, KHÔNG "use server".
@@ -30,22 +32,27 @@ export async function loadPeoplePayroll(session: AuthSession, month: string): Pr
   const period = parsePeriodKey(month);
   if (!period || period.kind !== "month") return { month, staffCost: null, revenue: null, ratioPct: null };
   const range = { gte: day(period.from), lt: day(period.toExclusive) };
-  const [invoices, expenses] = await Promise.all([
+  const [invoices, expenses, prepaid] = await Promise.all([
     db.finInvoice.findMany({ where: revenueDateWhere(range), select: { amountExVat: true, revenueType: true } }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE),
       select: { amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
+    // OGS-448: phân bổ chi phí trả trước của tháng (Chi phí G&A — không đổi Chi phí nhân sự, giữ cho tổng khớp tab P&L).
+    loadPrepaidSlices(month, month),
   ]);
   return payrollBlockOf(
     month,
     invoices.map((i) => ({ amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({
-      amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
-      hasContract: !!e.contractId,
-      // OGS-446: Payroll của CC01 (delivery) nằm ở Chi phí trực tiếp, không ở Chi phí nhân sự — như tab P&L.
-      ccCode: e.costCenter?.code ?? null,
-      categoryId: e.categoryId,
-    })),
+    [
+      ...expenses.map((e) => ({
+        amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
+        hasContract: !!e.contractId,
+        // OGS-446: Payroll của CC01 (delivery) nằm ở Chi phí trực tiếp, không ở Chi phí nhân sự — như tab P&L.
+        ccCode: e.costCenter?.code ?? null,
+        categoryId: e.categoryId,
+      })),
+      ...prepaid.map(prepaidPnlFact),
+    ],
   );
 }

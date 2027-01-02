@@ -36,7 +36,7 @@ import {
   type ExpenseStatusCode,
 } from "@/lib/finance/expense-tab-model";
 import { finMessages } from "@/lib/finance/pnl-i18n";
-import { pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
+import { expensePnlLineLabel } from "@/lib/finance/pnl-model";
 import { useAppLocale } from "@/components/i18n/use-format";
 import type { ExportValue } from "@/lib/finance/finance-export-model";
 
@@ -179,7 +179,8 @@ export function ExpenseDrawerBody({ data, options, onChanged }: { data: ExpenseD
   const f = useFinFmt();
   const locale = useAppLocale();
   const e = data.expense;
-  const pnlLine = e.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!e.contractId, categoryId: e.categoryId, ccCode: e.costCenterCode }), finMessages(locale)) : t("notInPnl");
+  // OGS-448: khoản trả trước có lịch phân bổ → «Chi phí G&A · phân bổ N tháng (…)».
+  const pnlLine = expensePnlLineLabel(e, finMessages(locale)) ?? t("notInPnl");
   const rec = foExpenseRecord({ ...e, pnlLine });
   const foText = (c: (typeof FO_EXPENSE_COLUMNS)[number], v: ExportValue): string => {
     if (v === null || v === "") return "—";

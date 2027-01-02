@@ -245,7 +245,16 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   chạy → 0 dòng); `ogs448-payroll-thang-cc` = bảng Payroll 2026 theo tháng × CC01–CC04 / thiếu CC (số đang lên P&L → sau khi sửa, chưa duyệt,
   ô «FO sheet 08» / «Chênh lệch» để trống; sheet 04 FO chỉ có Payroll CC03 — CC01 / CC04 của FO sheet 08 từ file HR); `ogs448-con-ngoai-pnl` =
   khoản 2026 vẫn không lên P&L theo Category / Sub-category / override; `ogs448-tien-gui-thang11` = EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc»
-  03/11/2026 → «Tiền gửi / Đầu tư» 1281 (file `prisma/sql/2027-01-02-ogs448-tien-gui-bao-loc-thang11.sql`). Chọn bằng `--only OGS-448`.
+  03/11/2026 → «Tiền gửi / Đầu tư» 1281 (file `prisma/sql/2027-01-02-ogs448-tien-gui-bao-loc-thang11.sql`); `ogs448-tra-truoc-replus` =
+  EXP-2026-0103 Replus thuê văn phòng 20.280.000 (TK 242) → phân bổ 36 tháng từ 10/2026 vào Chi phí G&A (file
+  `prisma/sql/2027-01-02-ogs448-phan-bo-tra-truoc-replus.sql`, có câu trước db push); `ogs448-tra-truoc-do-nguon` = dò nguồn phần 139.444 ₫/tháng
+  từ T1/2026 của dòng «Phân bổ chi phí trả trước» sheet 08 FO (khoản TK 242 / phần mềm / MISA, chia 12 / 24 / 36 tháng — không đổi gì).
+  Chọn bằng `--only OGS-448`.
+- `ogs449-tien-gui-cctg` (OGS-449, **chỉ xem trước**, `data-fix-ogs449.ts`): các khoản `prisma/sql/2027-01-02-ogs449-tien-gui-cctg.sql` sẽ
+  THÊM vào bảng mới `fin_deposit` (sổ Tiền gửi & CCTG) — mỗi giao dịch NH «Gửi tiền có kỳ hạn» / «Tất toán tiền gửi» 1 dòng (Mã = mã BNK):
+  loại, số sổ, gốc / giá mua, Đang giữ / Đã tất toán, giao dịch tất toán ghép được; ghi chú phần thiếu (số sổ, ngày mở của sổ mở trước 2026,
+  lãi sheet 03, mệnh giá CCTG). Giao dịch tất toán không thấy số sổ → "Chưa ghép". Chưa db push → câu không đọc `fin_deposit`. File đã chạy →
+  chỉ còn dòng "Chưa ghép". Chọn bằng `--only OGS-449`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB

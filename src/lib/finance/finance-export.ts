@@ -6,6 +6,8 @@ import { requireFinanceBankSheet, requireFinanceView } from "@/lib/finance/finan
 import { CONTRACT_STATUS_CODE, FINANCE_PLACEHOLDER_TABS, type FinanceLocation } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/finance-dashboard-model";
+import { cdPremiumOf, depositListOf } from "@/lib/finance/deposit-model";
+import { loadDepositRows } from "@/lib/finance/deposit-queries";
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
@@ -41,8 +43,10 @@ import {
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
-import { parsePnlFilters, parsePnlPeriod, PNL_EXPORT_KINDS, pnlExportMatrix, pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
+import { expensePnlLineLabel, parsePnlFilters, parsePnlPeriod, PNL_EXPORT_KINDS, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 import { annexListFor } from "@/lib/annexes/annex-server";
 import {
   apRows,
@@ -160,7 +164,8 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
 
 /** OGS-403: dữ liệu 37 cột FO sheet 04 của 1 khoản chi (dòng P&L dịch theo ngôn ngữ người xuất; không ghi P&L → "—"). */
 export function foExpenseSourceOf(r: ExpenseRow, locale: FinLocale): FoExpenseSource {
-  const pnlLine = r.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!r.contractId, categoryId: r.categoryId, ccCode: r.costCenterCode }), finMessages(locale)) : null;
+  // OGS-448: khoản trả trước có lịch phân bổ → «Chi phí G&A · phân bổ N tháng (…)».
+  const pnlLine = expensePnlLineLabel(r, finMessages(locale));
   return { ...r, pnlLine };
 }
 
@@ -214,6 +219,12 @@ function expenseSheet(ctx: ExportContext, name: string, rows: ExpenseRow[], full
       r.pitAmount,
     ]),
   };
+}
+
+/** OGS-449: sổ Tiền gửi & CCTG (kiểm finance.view trước khi đọc). */
+async function loadDepositRowsFor() {
+  await requireFinanceView();
+  return loadDepositRows();
 }
 
 // ---------- 1. Bảng đang xem ----------
@@ -330,6 +341,47 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
     }
     case "bank": {
+      if (loc.sub === "deposits") {
+        // OGS-449: sổ Tiền gửi & CCTG — mọi khoản, đủ cột của bảng + Chênh lệch CCTG.
+        const rows = depositListOf(await loadDepositRowsFor(), "ALL");
+        return [
+          {
+            name: sheetName,
+            columns: [
+              col(t("deposit.loai"), "text", 12),
+              col(t("deposit.soSo"), "text", 22),
+              col(t("deposit.ngayMo"), "date"),
+              col(t("deposit.kyHan"), "number", 10),
+              col(t("deposit.ngayDaoHan"), "date"),
+              col(t("deposit.gocGiaMua"), "money"),
+              col(t("deposit.menhGia"), "money"),
+              col(t("deposit.chenhLech"), "money"),
+              col(t("deposit.laiDaNhan"), "money"),
+              col(t("deposit.trangThai"), "text", 14),
+              col(t("deposit.ngayTatToan"), "date"),
+              col(t("deposit.gdMo"), "text", 16),
+              col(t("deposit.gdTatToan"), "text", 16),
+              col(t("deposit.ghiChu"), "text", 30),
+            ],
+            rows: rows.map((r) => [
+              t(`deposit.kind.${r.kind}`),
+              r.number,
+              r.openDate,
+              r.termMonths,
+              r.maturityDate,
+              r.principal,
+              r.faceValue,
+              cdPremiumOf(r),
+              r.interestReceived,
+              t(`deposit.status.${r.status}`),
+              r.closedDate,
+              r.openTxn?.code ?? null,
+              r.closeTxn?.code ?? null,
+              r.note,
+            ]),
+          },
+        ];
+      }
       if (loc.sub === "reconciliation") {
         // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc. OGS-404: sub-tab Đối soát
         // (loader tự kiểm finance.recon.view → thiếu quyền = 403).
@@ -574,7 +626,8 @@ function pnlSheetOf(ctx: ExportContext, pnl: DashPnl): ExportSheet {
 async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<ExportSheet> {
   await requireFinanceView();
   const range = { gte: dbDay(f.from), lte: dbDay(f.to) };
-  const [invoices, expenses] = await Promise.all([
+  const months = monthsInRange(f.from, f.to);
+  const [invoices, expenses, prepaid] = await Promise.all([
     db.finInvoice.findMany({
       // OGS-401 (D1): theo ngày ghi nhận doanh thu, trống thì ngày hóa đơn — như tab P&L / Tổng quan.
       where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), invoiceScope(f)),
@@ -585,11 +638,16 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
       select: { date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
+    // OGS-448: phân bổ chi phí trả trước vào Chi phí G&A từng tháng (như tab P&L).
+    loadPrepaidSlices(months[0], months[months.length - 1], expenseScope(f)),
   ]);
   const pnl = pnlByMonth(
-    monthsInRange(f.from, f.to),
+    months,
     invoices.map((i) => ({ issueDate: ymd(i.issueDate), revenueRecognitionDate: ymd(i.revenueRecognitionDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    [
+      ...expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+      ...prepaid.map((x) => ({ date: x.date, ...prepaidPnlFact(x) })),
+    ],
   );
   return pnlSheetOf(ctx, pnl);
 }
@@ -613,9 +671,23 @@ function kpiSheetOf(ctx: ExportContext, v: DashboardView): ExportSheet {
       [t("kpi.doanhThuThang", { month: period }), v.revenue],
       [t("kpi.soDuDauKy", { month: v.range.fromMonth }), v.bank.opening],
       [t("kpi.soDuNganHang", { date: v.range.to }), v.bank.closing],
-      [t("kpi.thuThucTe"), cash(v.bank.moneyIn)],
-      [t("kpi.chiThucTe"), cash(v.bank.totalOut)],
-      [t("kpi.dongTienRong"), cash(v.bank.moneyIn - v.bank.totalOut)],
+      // OGS-449: Thu / Chi thực tế bỏ tiền chuyển vào / tất toán tiền gửi (2 dòng riêng) + 4 ô tiền tại ngày cuối kỳ.
+      [t("kpi.thuThucTe"), cash(v.cash.actualIn)],
+      [t("kpi.chiThucTe"), cash(v.cash.actualOut)],
+      [t("kpi.dongTienRong"), cash(v.cash.net)],
+      [t("kpi.chuyenVaoTienGui"), cash(v.cash.toDeposit)],
+      [t("kpi.tatToanTienGui"), cash(v.cash.fromDeposit)],
+      [t("kpi.gopVon"), cash(v.cash.capital)],
+      // OGS-449 (bổ sung): Số dư đầu kỳ (4 ô tại ngày trước đầu kỳ) + Vốn góp lũy kế.
+      [t("kpi.dauKyTkThanhToan", { date: v.openingAssets.asOf }), v.openingAssets.checking],
+      [t("kpi.dauKyTienGui", { date: v.openingAssets.asOf }), v.openingAssets.savings],
+      [t("kpi.dauKyCctg", { date: v.openingAssets.asOf }), v.openingAssets.cd],
+      [t("kpi.dauKyTongTien", { date: v.openingAssets.asOf }), v.openingAssets.total],
+      [t("kpi.tkThanhToan", { date: v.assets.asOf }), v.assets.checking],
+      [t("kpi.tienGuiKyHan", { date: v.assets.asOf }), v.assets.savings],
+      [v.assets.cdMissingFace > 0 ? t("kpi.cctgTamGiaMua", { date: v.assets.asOf, count: v.assets.cdMissingFace }) : t("kpi.cctg", { date: v.assets.asOf }), v.assets.cd],
+      [t("kpi.tongTien", { date: v.assets.asOf }), v.assets.total],
+      [t("kpi.vonGop", { date: v.capital.asOf }), v.capital.total],
       [t("kpi.phaiThu", { date: v.asOf }), v.receivable.total],
       [t("kpi.phaiThuQuaHan"), v.receivable.overdue],
       [t("kpi.phaiTra", { date: v.asOf }), v.payable.total],

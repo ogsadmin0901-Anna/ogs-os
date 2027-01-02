@@ -7,13 +7,13 @@ import { fullYearOf, inPeriod, isYearPeriod, missingMonthsOf, yearMonths } from 
 // OGS-404 — tab "Ngân hàng & Đối soát" của /finance (FIN Studio V4): gộp Giao dịch NH + Đối soát thành 1 tab, 2 sub-tab.
 // THUẦN (không DB, không giờ hệ thống), dùng chung server + client. Test: bank-tab-model.test.ts.
 //  - 4 trạng thái đối soát CHỈ hiện trên màn (file Xuất Excel (FO) giữ công thức Khớp / Chưa khớp của sheet 05 / 06).
-//  - 4 KPI theo kỳ (tháng): Số dư đầu kỳ = Opening (sao kê) của tháng ở Bảng B sheet 06 (nhập từ file FO qua "Nhập từ Sheet") — KHÔNG cộng
-//    dồn, không tính lại từ 01/2026 (Anna chốt 30/12). Tiền ra gồm phí + VAT phí. Cuối kỳ = Đầu kỳ + Vào − Ra. Chênh lệch = Cuối kỳ −
+//  - 4 KPI theo kỳ (tháng): Số dư đầu kỳ = cuối kỳ trước trên OS; chỉ kỳ đầu tiên (01/2026) lấy Opening (sao kê) từ Bảng B sheet 06 (file
+//    FO) — OGS-449, Anna 02/01/2027, thay luật "không cộng dồn" ngày 30/12. Tiền ra gồm phí + VAT phí. Cuối kỳ = Đầu kỳ + Vào − Ra. Chênh lệch = Cuối kỳ −
 //    Closing sao kê: chỉ hiện, không tự điều chỉnh. MỘT hàm cho Finance và CEO Command Center: Đầu / Vào / Ra / Cuối qua bankBalanceOf (bank-balance-model.ts, OGS-401).
 //  - Gợi ý khớp đơn giản: cùng số tiền (±1 ₫), ngày lệch ≤ 7 — chỉ là gợi ý, người có quyền bấm xác nhận mới tạo dòng khớp.
 
-/** 2 sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. */
-export const BANK_SUBTABS = ["transactions", "reconciliation"] as const;
+/** Sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. OGS-449: + Tiền gửi & CCTG. */
+export const BANK_SUBTABS = ["transactions", "reconciliation", "deposits"] as const;
 export type BankSubtab = (typeof BANK_SUBTABS)[number];
 
 // ---------- Trạng thái đối soát ----------
@@ -159,7 +159,7 @@ export function filterBankRows<T extends BankTxnLike>(rows: readonly T[], f: Ban
 
 export interface BankPeriodSummary {
   month: string;
-  /** Opening (sao kê) của tháng từ Bảng B (file FO); null = chưa có → không tính Cuối kỳ. */
+  /** Số dư đầu kỳ (kỳ đầu tiên: Opening FO; sau: cuối kỳ trước — OGS-449); null = chưa có → không tính Cuối kỳ. */
   opening: number | null;
   moneyIn: number;
   moneyOut: number;
@@ -182,24 +182,26 @@ export interface BankPeriodSummary {
 
 const numOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** KPI của 1 dòng Bảng B (hoặc tháng chưa có dòng nào). Đầu / Vào / Ra / Cuối lấy từ hàm số dư chung của OGS-401 (bankBalanceOf) để
- * Tổng quan /finance, CEO Command Center và tab Ngân hàng & Đối soát ra cùng một số. */
+/** KPI của 1 dòng Bảng B (hoặc tháng chưa có dòng nào) — Đầu kỳ = Opening FO của CHÍNH tháng (bảng Đối chiếu số dư sao kê từng tháng).
+ * KPI của kỳ đang chọn dùng bankPeriodSummary (Đầu kỳ = cuối kỳ trước — OGS-449). */
 export function periodSummaryOfRow(month: string, row: MonthRow | undefined): BankPeriodSummary {
   const { opening, moneyIn, moneyOut, fees, totalOut, closing } = bankBalanceOf(row ? [row] : [], month);
   const statementClosing = numOf(row?.record["Closing (sao kê)"]);
   return { month, opening, moneyIn, moneyOut, fees, totalOut, closing, statementClosing, diff: closing === null || statementClosing === null ? null : closing - statementClosing };
 }
 
-/** 4 KPI của kỳ `month` từ Bảng B (buildSheet06B — mọi tài khoản gộp). Dùng chung Finance + CEO Command Center. */
+/**
+ * 4 KPI của kỳ `month` từ Bảng B (buildSheet06B — mọi tài khoản gộp). Dùng chung Finance + CEO Command Center. OGS-449: Đầu kỳ = cuối kỳ
+ * trước trên OS (kỳ đầu tiên: Opening FO) — cần đủ các tháng trước (`months` = mọi tháng).
+ */
 export function bankPeriodSummary(months: readonly MonthRow[], month: string): BankPeriodSummary {
-  return periodSummaryOfRow(
-    month,
-    months.find((m) => m.month === month),
-  );
+  const { opening, moneyIn, moneyOut, fees, totalOut, closing } = bankBalanceOf(months, month);
+  const statementClosing = numOf(months.find((m) => m.month === month)?.record["Closing (sao kê)"]);
+  return { month, opening, moneyIn, moneyOut, fees, totalOut, closing, statementClosing, diff: closing === null || statementClosing === null ? null : closing - statementClosing };
 }
 
 /**
- * OGS-434 — 4 KPI của kỳ NĂM từ Bảng B: Đầu kỳ = Opening tháng 01 (thiếu → null, không tự bù, không cộng dồn 12 số dư); Vào / Ra = tổng 12
+ * OGS-434 — 4 KPI của kỳ NĂM từ Bảng B: Đầu kỳ = số dư đầu tháng 01 (OGS-449: kỳ đầu tiên = Opening FO, năm sau = cuối năm trước); Vào / Ra = tổng 12
  * tháng; Cuối kỳ = Đầu + Vào − Ra — cùng hàm bankBalanceOf với Tổng quan / CEO. Closing sao kê + Chênh lệch cả năm CHỈ theo Closing tháng 12
  * (thiếu → null, không lấy tháng khác thay).
  */

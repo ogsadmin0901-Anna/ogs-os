@@ -34,6 +34,7 @@ import { OGS431_CONVERSIONS } from "@/lib/import/data-fix-ogs431";
 import { OGS439_CONVERSIONS } from "@/lib/import/data-fix-ogs439";
 import { OGS446_CONVERSIONS } from "@/lib/import/data-fix-ogs446";
 import { OGS448_CONVERSIONS } from "@/lib/import/data-fix-ogs448";
+import { OGS449_CONVERSIONS } from "@/lib/import/data-fix-ogs449";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -153,6 +154,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   // OGS-448: chỉ xem trước — file SQL tự chạy khi phát hành bỏ cờ «không lên P&L» của khoản chi Payroll (lương lên P&L); kèm bảng Payroll 2026
   // theo tháng × Cost Center để đối chiếu FO sheet 08.
   ...OGS448_CONVERSIONS,
+  // OGS-449: chỉ xem trước — file SQL tự chạy khi phát hành tạo sổ Tiền gửi & CCTG từ giao dịch NH (chỉ thêm dòng vào bảng mới).
+  ...OGS449_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -39,6 +39,7 @@ import { expensePayableOf, expenseStatusCode, outstandingOf, pnlExpenseAmountOf,
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
+import { isInvestmentAccount, isPrepaidPlan } from "@/lib/finance/prepaid-model";
 import { recentMonths } from "@/lib/finance/period-lock";
 import { expenseInPnl } from "@/lib/finance/pnl-model";
 import {
@@ -319,8 +320,11 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     subCategoryId: e.subCategoryId,
     subCategoryName: e.subCategory?.name ?? null,
     accountCode: e.subCategory?.accountCode ?? null,
-    // OGS-446: cùng luật PNL_EXPENSE_WHERE (kể cả tiền gửi / đầu tư TK 1281 → không vào P&L).
-    inPnl: expenseInPnl({ excludeFromPnl: e.excludeFromPnl, accountOverride: e.accountOverride, subCategory: e.subCategory }),
+    // OGS-446: cùng luật PNL_EXPENSE_WHERE (kể cả tiền gửi / đầu tư TK 1281 → không vào P&L). OGS-448: khoản trả trước có lịch phân bổ →
+    // lên P&L (phân bổ vào G&A từng tháng — PREPAID_EXPENSE_WHERE), trừ tiền gửi 1281.
+    inPnl: isPrepaidPlan({ months: e.prepaidMonths, startMonth: e.prepaidStartMonth })
+      ? !isInvestmentAccount(e.accountOverride, e.subCategory?.accountCode)
+      : expenseInPnl({ excludeFromPnl: e.excludeFromPnl, accountOverride: e.accountOverride, subCategory: e.subCategory }),
     pitRate: e.pitRate,
     pitAmount: num(e.pitAmount),
     vendorCode: e.vendor?.code ?? null,
@@ -345,6 +349,8 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     foApprovalStatus: e.foApprovalStatus,
     dataSource: e.dataSource,
     invoiceFileName: e.invoiceFileName,
+    prepaidMonths: e.prepaidMonths,
+    prepaidStartMonth: e.prepaidStartMonth,
   };
 }
 

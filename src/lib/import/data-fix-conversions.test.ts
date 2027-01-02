@@ -650,7 +650,14 @@ test("OGS-448: file SQL chỉ bỏ cờ «không lên P&L» của khoản chi Pa
   assert.match(flat, /'exclude_from_pnl', true\)/);
   assert.match(flat, /'ticket', 'OGS-448', 'exclude_from_pnl', false/);
   // Mục xem trước.
-  assert.deepEqual(m.OGS448_CONVERSIONS.map((c) => c.key), ["ogs448-payroll-bo-co", "ogs448-payroll-thang-cc", "ogs448-con-ngoai-pnl", "ogs448-tien-gui-thang11"]);
+  assert.deepEqual(m.OGS448_CONVERSIONS.map((c) => c.key), [
+    "ogs448-payroll-bo-co",
+    "ogs448-payroll-thang-cc",
+    "ogs448-con-ngoai-pnl",
+    "ogs448-tien-gui-thang11",
+    "ogs448-tra-truoc-replus",
+    "ogs448-tra-truoc-do-nguon",
+  ]);
   for (const c of m.OGS448_CONVERSIONS.slice(0, 3)) {
     assert.ok(c.previewOnly && c.sqlFile === m.OGS448_SQL_FILE && c.ticket === "OGS-448");
     assert.ok(DATA_FIX_CONVERSIONS.includes(c));
@@ -695,4 +702,39 @@ test("OGS-448: file SQL thứ 2 chuyển đúng EXP-2026-0125 (chứng chỉ ti�
   for (const col of ["id", "code", "old", "new", "note"]) assert.ok(dep.proposalSql.includes(`AS "${col}"`), `thiếu cột ${col}`);
   assert.ok(norm(dep.proposalSql).includes(norm(`WHERE ${m.OGS448_DEPOSIT_WHERE}`)));
   assert.ok(dep.proposalSql.includes(m.OGS448_DEPOSIT_TARGET));
+});
+
+test("OGS-448 (phân bổ chi phí trả trước): file SQL thứ 3 chỉ gắn lịch 36 tháng từ 10/2026 cho EXP-2026-0103 Replus, có chặn làm lại, ghi audit, không xoá; mục xem trước cùng điều kiện, có câu trước db push", async () => {
+  const m = await import("./data-fix-ogs448");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS448_PREPAID_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+  const flat = norm(code);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE|DELETE)\b/i);
+  assert.deepEqual([...code.matchAll(/\bUPDATE\s+("?\w+"?)/g)].map((x) => x[1]), ['"fin_expense"']);
+  assert.match(flat, /SET "prepaid_months" = 36, "prepaid_start_month" = '2026-10', "updatedAt" = CURRENT_TIMESTAMP FROM old WHERE e\."id" = old\."id"/);
+  assert.ok(flat.includes(norm(`WHERE ${m.OGS448_PREPAID_WHERE} AND e."prepaid_months" IS NULL`)));
+  assert.equal(m.OGS448_PREPAID_MONTHS, 36);
+  assert.equal(m.OGS448_PREPAID_START, "2026-10");
+  assert.ok(code.includes(`'fin.expense.prepaid.set'`));
+  assert.match(flat, /'ticket', 'OGS-448', 'prepaid_months', 36, 'prepaid_start_month', '2026-10'/);
+  const [replus, candidates] = m.OGS448_CONVERSIONS.slice(4);
+  for (const c of [replus, candidates]) {
+    assert.ok(c.previewOnly && c.sqlFile === m.OGS448_PREPAID_SQL_FILE && c.ticket === "OGS-448");
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    for (const sql of [c.proposalSql, c.proposalSqlBeforePush!]) {
+      assert.doesNotMatch(sql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+      for (const col of ["id", "code", "old", "new", "note"]) assert.ok(sql.includes(`AS "${col}"`), `${c.key} thiếu cột ${col}`);
+    }
+  }
+  assert.ok(norm(replus.proposalSql).includes(norm(`WHERE ${m.OGS448_PREPAID_WHERE} AND e."prepaid_months" IS NULL`)));
+  // Trước db push: không đọc cột mới.
+  assert.doesNotMatch(replus.proposalSqlBeforePush!, /prepaid_/);
+  assert.doesNotMatch(candidates.proposalSql, /prepaid_/);
+  assert.ok(candidates.proposalSql.includes("'EXP-2026-0003', 'EXP-2026-0004', 'EXP-2026-0007'"));
+  assert.ok(candidates.proposalSql.includes(String(m.OGS448_UNKNOWN_MONTHLY)));
+  assert.equal(previewOnlyConversionOf("fin_expense", "prepaid_months"), replus);
+  assert.equal(previewOnlyConversionOf("fin_expense", "prepaid_start_month"), candidates);
 });

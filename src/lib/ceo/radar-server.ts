@@ -44,6 +44,8 @@ import {
   type PlanView,
 } from "@/lib/ceo/radar-plan-model";
 import { pnlExpenseAmountOf } from "@/lib/finance/expense-tab-model";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 
 // CEO Radar (OGS-303) — đọc DB rồi gọi luật thuần radar-model.ts. Server-only, KHÔNG "use server".
 //  - Quyền: CHỈ CEO V6.3 — isSystemCeoUser (vai V6.3 = CEO, người thật, không phải bot / MCP; Admin không qua) VÀ khoá ceo.radar (quyền
@@ -428,7 +430,7 @@ export async function loadRadarDashboard(session: AuthSession, period: RadarPeri
  */
 async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
   const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
-  const [revenue, expenses, groups] = await Promise.all([
+  const [revenue, expenses, prepaid, groups] = await Promise.all([
     // OGS-339: nhóm thêm theo ngày để có doanh thu từng tháng (biểu đồ tab 2); tổng vẫn gộp theo VAT% như cũ (revenueOfDays).
     // OGS-401 (D1): ngày = ngày ghi nhận doanh thu, trống thì ngày hoá đơn.
     db.finInvoice.groupBy({
@@ -449,6 +451,8 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
       },
       take: ROW_CAP,
     }),
+    // OGS-448: phân bổ chi phí trả trước — phần của các tháng trong kỳ vào Chi phí G&A (như tab P&L Finance).
+    loadPrepaidSlices(range.from.slice(0, 7), range.to.slice(0, 7)),
     db.finExpenseSubCategory.findMany({
       // Chỉ Sub-category "Ghi P&L = Có" mới là nguồn số (như assignedCeoGroups): gán cho dòng 334 / 3383 → vẫn «Chưa có dữ liệu», không phải 0.
       where: { categoryId: PAYROLL_CATEGORY_ID, ceoGroup: { in: [...CEO_GROUPS] }, inPnl: true },
@@ -467,16 +471,19 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
   return planActualsOf({
     revenue: rev.total,
     revenueByMonth: rev.byMonth,
-    expenses: expenses.map((e) => ({
-      // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (như tab P&L Finance).
-      amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
-      vatRate: num(e.vatRate),
-      categoryId: e.categoryId,
-      hasContract: !!e.contractId,
-      ccCode: e.costCenter?.code ?? null,
-      ceoGroup: ceoGroupOf(e.subCategory?.ceoGroup),
-      subCategoryCategoryId: e.subCategory?.categoryId ?? null,
-    })),
+    expenses: [
+      ...expenses.map((e) => ({
+        // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (như tab P&L Finance).
+        amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
+        vatRate: num(e.vatRate),
+        categoryId: e.categoryId,
+        hasContract: !!e.contractId,
+        ccCode: e.costCenter?.code ?? null,
+        ceoGroup: ceoGroupOf(e.subCategory?.ceoGroup),
+        subCategoryCategoryId: e.subCategory?.categoryId ?? null,
+      })),
+      ...prepaid.map((x) => ({ ...prepaidPnlFact(x), vatRate: x.vatRate, ceoGroup: null, subCategoryCategoryId: null })),
+    ],
     assignedGroups: groups.map((g) => ceoGroupOf(g.ceoGroup)).filter((g): g is CeoGroup => g !== null),
   });
 }

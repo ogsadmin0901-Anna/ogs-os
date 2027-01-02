@@ -10,6 +10,7 @@ import {
   PNL_EXPENSE_WHERE,
   INVESTMENT_ACCOUNT_CODE,
   NON_INVESTMENT_EXPENSE_WHERE,
+  PREPAID_EXPENSE_WHERE,
   receivedLegWhere,
   recognitionDateWhere,
   taskDeadlineWhere,
@@ -86,8 +87,14 @@ test("OGS-203: Client của hóa đơn = khách lưu ở hóa đơn; hóa đơn 
 test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L; OGS-432: bỏ khoản Không ghi P&L / có Account override; OGS-446: luôn bỏ tiền gửi TK 1281", () => {
   assert.deepEqual(PNL_EXPENSE_WHERE, {
     excludeFromPnl: false,
+    OR: [{ prepaidMonths: null }, { prepaidStartMonth: null }, { prepaidMonths: { lte: 0 } }],
     AND: [{ OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] }, NON_INVESTMENT_EXPENSE_WHERE],
   });
+});
+
+test("OGS-448: khoản chi trả trước có lịch phân bổ — PNL_EXPENSE_WHERE bỏ (không đếm cả số theo ngày chi); PREPAID_EXPENSE_WHERE lấy, bỏ qua cờ Không ghi P&L, vẫn loại 1281", () => {
+  assert.deepEqual(PREPAID_EXPENSE_WHERE, { prepaidMonths: { gt: 0 }, prepaidStartMonth: { not: null }, AND: [NON_INVESTMENT_EXPENSE_WHERE] });
+  assert.ok(!("excludeFromPnl" in PREPAID_EXPENSE_WHERE));
 });
 
 test("OGS-446: khoản chi không phải tiền gửi = Account override trống / khác 1281 VÀ Sub-category trống / khác TK 1281 (không dùng NOT — giữ dòng NULL)", () => {

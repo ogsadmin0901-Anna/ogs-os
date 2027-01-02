@@ -3,6 +3,7 @@ import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
 import { COMPANY_START_MONTH, COMPANY_START_YEAR, clampStartYear, isSelectableYear } from "@/lib/company-start";
 import type { PeriodChecklist } from "@/lib/finance/period-close-model";
+import { isPrepaidPlan, prepaidRangeText } from "@/lib/finance/prepaid-model";
 
 // Báo cáo Doanh thu / Chi phí / Lợi nhuận — Kế hoạch vs Thực tế (OGS-85, spec mục 6–7). THUẦN (không DB, không giờ hệ thống — "bây giờ"
 // do người gọi truyền vào). Đọc DB: pnl-queries.ts. Test: pnl-model.test.ts.
@@ -346,6 +347,29 @@ export function expenseInPnl(e: { excludeFromPnl: boolean; accountOverride: stri
   return e.subCategory.inPnl && e.subCategory.accountCode.trim() !== INVESTMENT_ACCOUNT_CODE;
 }
 
+/**
+ * OGS-448: chữ ô «Dòng P&L» của 1 khoản chi (chi tiết khoản chi, file xuất sheet 04). Khoản trả trước có lịch phân bổ → «Chi phí G&A · phân
+ * bổ 36 tháng (10/2026 – 09/2029)»; không lên P&L → null (nơi gọi hiện chữ «Không lên P&L» / «—»).
+ */
+export function expensePnlLineLabel(
+  e: {
+    inPnl: boolean;
+    contractId: string | null;
+    categoryId: string | null;
+    costCenterCode: string | null;
+    prepaidMonths?: number | null;
+    prepaidStartMonth?: string | null;
+  },
+  t: FinMessages,
+): string | null {
+  if (!e.inPnl) return null;
+  if (isPrepaidPlan({ months: e.prepaidMonths, startMonth: e.prepaidStartMonth })) {
+    const r = prepaidRangeText({ months: e.prepaidMonths!, startMonth: e.prepaidStartMonth! });
+    return fmt(t.prepaidLine, { line: t.rows.GA, months: e.prepaidMonths!, from: r.from, to: r.to });
+  }
+  return t.rows[pnlLineOfExpense({ hasContract: !!e.contractId, categoryId: e.categoryId, ccCode: e.costCenterCode })];
+}
+
 export interface PnlActuals {
   revenue: number;
   /** Chi phí trực tiếp. */
@@ -535,7 +559,8 @@ export interface PnlCheck {
   expense: PnlCheckLine;
 }
 
-const checkLine = (report: number, source: number): PnlCheckLine => ({ report, source, diff: report - source, ok: report === source });
+// OGS-448: phân bổ trả trước có số lẻ đồng (không làm tròn từng tháng) → so sau khi làm tròn đồng (cộng số thực khác thứ tự lệch ~1e-9).
+const checkLine = (report: number, source: number): PnlCheckLine => ({ report, source, diff: Math.round(report - source), ok: Math.abs(report - source) < 0.5 });
 
 /** So số báo cáo với tổng đọc thẳng (không join) từ hóa đơn / khoản chi trong kỳ. */
 export function checkTotals(actuals: PnlActuals, invoiceTotal: number, expenseTotal: number): PnlCheck {
