@@ -99,7 +99,19 @@ export function InvoiceDrawerBody({ data }: { data: InvoiceDrawerData<InvoiceRow
               ) : null,
             },
             { label: t("cus"), value: inv.customerCode },
-            { label: t("prj"), value: inv.projectCode ? <span title={inv.projectName ?? undefined}>{inv.projectCode}</span> : inv.projectName },
+            {
+              label: t("prj"),
+              value: inv.projectCode ? (
+                <span title={inv.projectName ?? undefined}>{inv.projectCode}</span>
+              ) : inv.projectName ? (
+                inv.projectName
+              ) : inv.sourceProjectCode ? (
+                // OGS-446: Project_ID gốc của file Nhập Excel — OS chưa có dự án này, giữ để sau gắn lại.
+                <span>
+                  {inv.sourceProjectCode} <span className="text-[11px] font-normal text-amber-700">({t("prjNotLinked")})</span>
+                </span>
+              ) : null,
+            },
           ]}
         />
       </DrawerBlock>

@@ -40,6 +40,7 @@ import { allocationLines, buildDrawerHistory, type DrawerAllocation, type Invoic
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
+import { expenseInPnl } from "@/lib/finance/pnl-model";
 import {
   FIN_MSG,
   legUnverified,
@@ -188,6 +189,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     contractCode: inv.contract?.code ?? null,
     contractTitle: inv.contract?.title ?? null,
     sourceContractCode: inv.contractId ? null : inv.sourceContractCode,
+    sourceProjectCode: project ? null : inv.sourceProjectCode,
     customerId: inv.customerId,
     customerName: inv.customer ? `${inv.customer.code ? `${inv.customer.code} · ` : ""}${inv.customer.name}` : null,
     customerCode: inv.customer?.code ?? null,
@@ -317,7 +319,8 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     subCategoryId: e.subCategoryId,
     subCategoryName: e.subCategory?.name ?? null,
     accountCode: e.subCategory?.accountCode ?? null,
-    inPnl: !e.excludeFromPnl && (e.subCategory ? e.subCategory.inPnl : true),
+    // OGS-446: cùng luật PNL_EXPENSE_WHERE (kể cả tiền gửi / đầu tư TK 1281 → không vào P&L).
+    inPnl: expenseInPnl({ excludeFromPnl: e.excludeFromPnl, accountOverride: e.accountOverride, subCategory: e.subCategory }),
     pitRate: e.pitRate,
     pitAmount: num(e.pitAmount),
     vendorCode: e.vendor?.code ?? null,

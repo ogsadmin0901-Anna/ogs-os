@@ -1,4 +1,5 @@
 import { withVat } from "@/lib/finance/finance-formulas";
+import { INVESTMENT_ACCOUNT_CODE, INVESTMENT_SUB_CATEGORY_ID } from "@/lib/finance/finance-catalog";
 import { headerKey, parseSheetDate, parseSheetMoney, parseSheetVat } from "@/lib/finance/invoice-sheet03-model";
 import { expensePayableOf, fxFeeAmountOf, FO_EXPENSE_COLUMNS, PAY_TOLERANCE, SHEET04_NAME, type FoExpenseColumn } from "@/lib/finance/expense-tab-model";
 
@@ -14,6 +15,9 @@ import { expensePayableOf, fxFeeAmountOf, FO_EXPENSE_COLUMNS, PAY_TOLERANCE, SHE
 //    Cảnh báo (không chặn).
 //  - Không đọc Paid Amount / Paid Date: đợt chi chỉ tạo khi nhập ngân hàng (sheet 05, 06) — tránh tính hai lần.
 //  - Account override có giá trị hoặc FO ghi "Không ghi P&L" → excludeFromPnl (không vào P&L).
+//  - OGS-446: tiền gửi / đầu tư (Mô tả chứa "chứng chỉ tiền gửi" / "tiền gửi có kỳ hạn", hoặc Account override 1281) → Sub-category
+//    "Tiền gửi / Đầu tư" (TK 1281) + Cảnh báo, dù file ghi G&A / Others. Khoản chi đã có (mã EXP trùng) vẫn Bỏ qua — nhập lại không đưa dòng
+//    cũ về G&A.
 //  - Approval Status của FO chỉ lưu lại (foApprovalStatus) để CEO duyệt một lượt các khoản "Approved"; khoản nhập vào luôn Chờ duyệt.
 //  - OGS-439: "Link hóa đơn" không phải link http(s) hợp lệ (vd tên file "Copy of C26TDH2.pdf") → Cảnh báo invoiceFileName, vẫn tạo: ô link để
 //    trống, chữ gốc lưu vào "Tên file hóa đơn" (fin_expense.invoice_file_name — hiện ở chi tiết khoản chi, không vào Xuất Excel).
@@ -120,6 +124,16 @@ export function foSaysNoPnl(...texts: readonly (string | undefined)[]): boolean 
   });
 }
 
+/** OGS-446: cụm chữ nhận diện tiền gửi / đầu tư trong Mô tả (so không dấu, bỏ ký tự đặc biệt): "chứng chỉ tiền gửi", "tiền gửi có kỳ hạn". */
+const DEPOSIT_KEYS = ["chungchitiengui", "tienguicokyhan"];
+
+/** OGS-446: dòng sheet 04 là tiền gửi / đầu tư (không phải chi phí): Mô tả chứa cụm tiền gửi hoặc Account override = 1281. */
+export function isDepositExpense(description: string | undefined, accountOverride: string | undefined): boolean {
+  if (codeKey(accountOverride ?? "") === INVESTMENT_ACCOUNT_CODE) return true;
+  const k = foldKey(description ?? "");
+  return !!k && DEPOSIT_KEYS.some((x) => k.includes(x));
+}
+
 /** Approval Status của FO → "Approved" / null (trống) / chữ gốc (cắt 20 ký tự). */
 export function foApprovalOf(raw: string | undefined): string | null {
   const s = (raw ?? "").trim();
@@ -170,7 +184,16 @@ export type Sheet04IssueCode =
   | "textTooLong";
 
 /** Mã lý do Cảnh báo (vẫn tạo) — chữ: messages components.finance.expenseImport.warn.<code>. */
-export type Sheet04WarningCode = "vendorNew" | "vendorCodeOtherName" | "costCenterBlank" | "totalPayableDiff" | "foApprovalOther" | "invoiceFileName";
+export type Sheet04WarningCode =
+  | "vendorNew"
+  | "vendorCodeOtherName"
+  | "costCenterBlank"
+  | "totalPayableDiff"
+  | "foApprovalOther"
+  | "invoiceFileName"
+  // OGS-446: dòng tiền gửi / đầu tư → Sub-category "Tiền gửi / Đầu tư" (không lên P&L); chưa có Sub-category đó → giữ danh mục file, không lên P&L.
+  | "depositMoved"
+  | "depositNoPnl";
 
 export interface Sheet04Issue {
   code: Sheet04IssueCode;
@@ -425,6 +448,20 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       newVendors.set(vendor.key, { key: vendor.key, name: vendorName, code: fo });
     }
     const accountOverride = accountRaw ? accountRaw : null;
+    // OGS-446 (G2): tiền gửi / đầu tư (vd "Chứng chỉ tiền gửi Bảo Lộc" mà file ghi G&A / Others) → Sub-category "Tiền gửi / Đầu tư" (TK 1281,
+    // Ghi P&L = Không) + Cảnh báo; không vào P&L, không vào Thực chi Ngân sách. Chưa có Sub-category đó → giữ danh mục file, đánh dấu không lên P&L.
+    let categoryId = cat.id;
+    let subCategoryId = sub.id;
+    const deposit = isDepositExpense(description, accountRaw);
+    if (deposit) {
+      const inv =
+        lk.subCategories.find((x) => x.id === INVESTMENT_SUB_CATEGORY_ID) ?? lk.subCategories.find((x) => codeKey(x.accountCode) === INVESTMENT_ACCOUNT_CODE) ?? null;
+      if (inv) {
+        if (inv.id !== sub.id) warnings.push({ code: "depositMoved", col: "Sub-category", value: `${cat.name} / ${sub.name} → ${inv.name}` });
+        categoryId = inv.categoryId;
+        subCategoryId = inv.id;
+      } else warnings.push({ code: "depositNoPnl", col: "Mô tả", value: description.slice(0, 120) });
+    }
     creates.push({
       line: r.line,
       code,
@@ -433,8 +470,8 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       description,
       vendor,
       costCenterId: cc?.id ?? null,
-      categoryId: cat.id,
-      subCategoryId: sub.id,
+      categoryId,
+      subCategoryId,
       projectId: projectHits[0]?.id ?? null,
       amountExVat,
       vatRate,
@@ -444,7 +481,7 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       fxFeePct,
       fxFeeAmount,
       accountOverride,
-      excludeFromPnl: !!accountOverride || foSaysNoPnl(c["P&L Line (auto)"], c["Ghi chú"]),
+      excludeFromPnl: !!accountOverride || deposit || foSaysNoPnl(c["P&L Line (auto)"], c["Ghi chú"]),
       foApprovalStatus: foApproval,
       docUrl: linkOk ? link : null,
       invoiceFileName,

@@ -257,6 +257,7 @@ export async function confirmInvoiceImport(formData: FormData): Promise<InvoiceI
                 customerId: c.customerId,
                 contractId: c.contractId,
                 sourceContractCode: c.sourceContractCode,
+                sourceProjectCode: c.sourceProjectCode,
                 projectId: c.projectId,
                 revenueType: c.revenueType,
                 installment: c.installment,

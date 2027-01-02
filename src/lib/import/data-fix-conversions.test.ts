@@ -566,3 +566,62 @@ test("OGS-439: file SQL chỉ đổi mã khách thử «Abc» CUS001 → TEST-AB
   assert.ok(c.proposalSql.includes(`'${m.OGS439_NEW_CODE}'::text AS "new"`));
   assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
 });
+
+test("OGS-446: file SQL chỉ thêm Sub-category tiền gửi + 4 câu UPDATE có điều kiện chặn làm lại, không xoá gì, mọi bước ghi audit; 4 mục xem trước cùng điều kiện, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs446");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS446_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "").replace(/--[^\n']*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+  const flat = norm(code);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE|DELETE)\b/i);
+  // Đúng 5 câu UPDATE: Payroll, khoản chi tiền gửi, hóa đơn 041, dự án, bộ đếm (ON CONFLICT DO UPDATE) — không bảng nào khác.
+  const updates = [...code.replace(/\bFOR UPDATE\b/g, "").matchAll(/\bUPDATE\s+("?\w+"?)/g)].map((x) => x[1]);
+  assert.deepEqual(updates, ['"fin_expense_sub_category"', '"fin_expense"', '"fin_invoice"', '"space_project"', "SET"]);
+  // Chuỗi điều kiện của từng câu = đúng chuỗi của mục xem trước.
+  for (const where of [m.OGS446_PAYROLL_WHERE, m.OGS446_DEPOSIT_TARGET, m.OGS446_DEPOSIT_WHERE, m.OGS446_INVOICE_WHERE, m.OGS446_PROJECT_WHERE]) {
+    assert.ok(flat.includes(norm(where)), where);
+  }
+  // Payroll: thuế nộp thay không bao giờ được bật Ghi P&L.
+  assert.ok(m.OGS446_PAYROLL_WHERE.includes(`NOT IN ('3335', '3331', '242', '1281')`));
+  assert.match(flat, /SET "in_pnl" = true/);
+  // Tiền gửi: thêm Sub-category G&A TK 1281 Ghi P&L = Không, chạy lại không trùng.
+  assert.match(flat, /SELECT 'finsub_ga_10', 'fincat_ga', 'Tiền gửi \/ Đầu tư', '1281', false, true, 10/);
+  assert.match(flat, /ON CONFLICT DO NOTHING/);
+  assert.match(flat, /"sub_category_id" IS DISTINCT FROM target\."id"/);
+  // 041: chỉ đổi loại, không đụng lần thu.
+  assert.match(flat, /SET "revenue_type" = 'REVENUE'/);
+  assert.doesNotMatch(code, /fin_invoice_leg|fin_bank_match|fin_bank_transaction/);
+  // Dự án: chọn theo id + mã cũ (câu chọn FOR UPDATE + câu đổi), chặn khi PRJ016 đã có dự án khác, bộ đếm chỉ tăng.
+  assert.equal(flat.split(norm(m.OGS446_PROJECT_WHERE)).length - 1, 2);
+  assert.match(code, new RegExp(`v_pid\\s+constant text := '${m.OGS446_PROJECT_ID}';`));
+  const takenAt = code.indexOf(`upper(btrim(o."projectCode")) = 'PRJ016'`);
+  assert.ok(takenAt > 0 && takenAt < code.indexOf(`UPDATE "space_project"`));
+  assert.ok(m.OGS446_PROJECT_CODE_TAKEN.includes(`upper(btrim(o."projectCode")) = 'PRJ016'`));
+  assert.match(flat, /"value" = GREATEST\("crm_code_counter"\."value", EXCLUDED\."value"\)/);
+  assert.match(code, /'ogs446\.project\.code\.skipped'[\s\S]*WHERE NOT EXISTS \(SELECT 1 FROM "audit_log" a WHERE a\."action" = 'ogs446\.project\.code\.skipped' AND a\."entity_id" = v_pid\)/);
+  // Audit: mỗi bước có 1 câu ghi audit_log.
+  for (const action of ["fin.expense_sub_category.in_pnl", "fin.expense.sub_category.change", "fin.invoice.revenue_type.change", "space_project.code.change"]) {
+    assert.ok(code.includes(`'${action}'`), action);
+  }
+  // Mục xem trước.
+  assert.equal(m.OGS446_CONVERSIONS.length, 4);
+  const [payroll, deposit, invoice, project] = m.OGS446_CONVERSIONS;
+  for (const c of m.OGS446_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === m.OGS446_SQL_FILE && c.ticket === "OGS-446");
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+    for (const col of ["id", "code", "old", "new", "note"]) assert.ok(c.proposalSql.includes(`AS "${col}"`), `${c.key} thiếu cột ${col}`);
+  }
+  assert.ok(norm(payroll.proposalSql).includes(norm(`WHERE ${m.OGS446_PAYROLL_WHERE}`)));
+  assert.ok(norm(deposit.proposalSql).includes(norm(`WHERE ${m.OGS446_DEPOSIT_WHERE}`)));
+  assert.ok(deposit.proposalSql.includes(m.OGS446_DEPOSIT_TARGET));
+  assert.ok(norm(invoice.proposalSql).includes(norm(`WHERE ${m.OGS446_INVOICE_WHERE}`)));
+  assert.ok(norm(project.proposalSql).includes(norm(`WHERE ${m.OGS446_PROJECT_WHERE}`)));
+  assert.ok(project.proposalSql.includes(m.OGS446_PROJECT_CODE_TAKEN));
+  for (const [t, c] of [["fin_expense_sub_category", "in_pnl"], ["fin_expense", "sub_category_id"], ["space_project", "projectCode"]] as const) {
+    assert.equal(fieldOf(t, c), undefined);
+    assert.ok(previewOnlyConversionOf(t, c)?.ticket === "OGS-446");
+  }
+});

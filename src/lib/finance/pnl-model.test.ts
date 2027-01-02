@@ -24,6 +24,9 @@ import {
   pnlExportMatrix,
   pnlKpis,
   pnlLineOfExpense,
+  actualsOf,
+  expenseInPnl,
+  DELIVERY_COST_CENTER,
   pnlLockState,
   pnlQuery,
   rowLabel,
@@ -403,4 +406,40 @@ test("OGS-406 pnlKpis: 3 thẻ số lấy đúng từ dòng bảng; pnlLockState
   assert.equal(pnlLockState({ lockedMonths: 1, months: 1 }), "locked");
   assert.equal(pnlLockState({ lockedMonths: 2, months: 3 }), "partial");
   assert.equal(pnlLockState({ lockedMonths: 12, months: 12 }), "locked");
+});
+
+test("OGS-446: Payroll theo Cost Center — CC01 (delivery) → Chi phí trực tiếp; CC02–CC04 / thiếu CC → Chi phí nhân sự; Category khác không đổi", () => {
+  assert.equal(DELIVERY_COST_CENTER, "CC01");
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_payroll", ccCode: "CC01" }), "COGS");
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_payroll", ccCode: " cc01 " }), "COGS");
+  for (const cc of ["CC02", "CC03", "CC04", null]) assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_payroll", ccCode: cc }), "STAFF");
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_ga", ccCode: "CC01" }), "GA");
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_sales", ccCode: "CC01" }), "SALES");
+  const a = actualsOf(
+    [{ amountExVat: 1_000, revenueType: "REVENUE" }],
+    [
+      { amountExVat: 300, hasContract: false, ccCode: "CC01", categoryId: "fincat_payroll" },
+      { amountExVat: 200, hasContract: false, ccCode: "CC02", categoryId: "fincat_payroll" },
+      { amountExVat: 50, hasContract: false, ccCode: "CC04", categoryId: "fincat_payroll" },
+      { amountExVat: 10, hasContract: false, ccCode: "CC03", categoryId: "fincat_ga" },
+    ],
+  );
+  assert.deepEqual([a.cogs, a.staff, a.ga, a.expenseTotal], [300, 250, 10, 560]);
+});
+
+test("OGS-446: khoản chi vào P&L = không 'Không ghi P&L', Sub-category Ghi P&L, không phải tiền gửi TK 1281 (Sub-category hoặc Account override)", () => {
+  const sub = (inPnl: boolean, accountCode: string) => ({ inPnl, accountCode });
+  assert.equal(expenseInPnl({ excludeFromPnl: false, accountOverride: null, subCategory: null }), true);
+  assert.equal(expenseInPnl({ excludeFromPnl: false, accountOverride: null, subCategory: sub(true, "334") }), true);
+  assert.equal(expenseInPnl({ excludeFromPnl: true, accountOverride: null, subCategory: sub(true, "334") }), false);
+  assert.equal(expenseInPnl({ excludeFromPnl: false, accountOverride: null, subCategory: sub(false, "3335") }), false);
+  assert.equal(expenseInPnl({ excludeFromPnl: false, accountOverride: null, subCategory: sub(true, "1281") }), false);
+  assert.equal(expenseInPnl({ excludeFromPnl: false, accountOverride: "1281", subCategory: null }), false);
+});
+
+test("OGS-446: chú thích dưới bảng P&L ghi đủ cách tính (Lương theo CC, CC01 trực tiếp, bỏ 3335 / 3331, tiền gửi không lên P&L) — VI + EN", () => {
+  const vi = finMessages("vi").footNote;
+  for (const s of ["Chi phí nhân sự lấy từ khoản chi", "CC01", "Chi phí trực tiếp", "3335", "3331", "Tiền gửi / đầu tư", "không lên P&L"]) assert.ok(vi.includes(s), s);
+  const en = finMessages("en").footNote;
+  for (const s of ["CC01", "Direct costs", "3335", "3331", "1281"]) assert.ok(en.includes(s), s);
 });

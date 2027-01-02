@@ -1,6 +1,8 @@
 import type { FinRevenueType, Prisma } from "@prisma/client";
-import { countsAsRevenue, LEG_ROUTES, legReachesOgs, REVENUE_TYPES } from "@/lib/finance/finance-catalog";
+import { countsAsRevenue, INVESTMENT_ACCOUNT_CODE, LEG_ROUTES, legReachesOgs, REVENUE_TYPES } from "@/lib/finance/finance-catalog";
 import { FIN_NONE } from "@/lib/finance/finance-filter-model";
+
+export { INVESTMENT_ACCOUNT_CODE };
 
 // Lọc Client / Brand của Finance V6.3 (OGS-201) — điều kiện Prisma THUẦN (không đụng DB), dùng chung trang /finance, tab P&L và file xuất.
 // Không đổi DB (Anna 21/12, Q4): Client / Brand của hóa đơn, khoản chi, hợp đồng, việc suy ra qua DỰ ÁN gắn với nó:
@@ -182,13 +184,28 @@ export function payableExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
 }
 
 /**
+ * OGS-446: khoản chi KHÔNG phải tiền gửi / đầu tư — Sub-category (nếu có) khác TK 1281 và Account override (nếu có) khác 1281. Viết dạng
+ * khẳng định (NULL hoặc khác) thay cho NOT { … } để không loại mất dòng có cột NULL. Dùng chung P&L (PNL_EXPENSE_WHERE) và Ngân sách
+ * Cost Center (finance-v63-queries.ts loadExpenseBudget).
+ */
+export const NON_INVESTMENT_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
+  AND: [
+    { OR: [{ accountOverride: null }, { accountOverride: { not: INVESTMENT_ACCOUNT_CODE } }] },
+    { OR: [{ subCategoryId: null }, { subCategory: { is: { accountCode: { not: INVESTMENT_ACCOUNT_CODE } } } }] },
+  ],
+};
+
+/**
  * OGS-203: khoản chi được tính vào P&L (tab P&L, Dashboard, file xuất) — khoản chi cũ chưa có Sub-category ("Chưa phân loại") vẫn tính như
- * trước; có Sub-category thì theo cột "Ghi P&L" (in_pnl = false: account 334, 3383, 3335, 3331, 242 → không tính).
+ * trước; có Sub-category thì theo cột "Ghi P&L" (in_pnl = false: account 3335, 3331, 242, 1281 → không tính).
  * OGS-432: khoản chi nhập từ sheet 04 FO có Account override (242, 1281…) hoặc FO ghi "Không ghi P&L" (exclude_from_pnl = true) → không tính.
+ * OGS-446: Payroll (334, 3383 — lương, BHXH, freelancer) nay "Ghi P&L = Có" (file prisma/sql/2027-01-02-ogs446-pnl-khop-fo.sql) → vào dòng
+ * Chi phí nhân sự / Chi phí trực tiếp (CC01) — pnl-model.ts pnlLineOfExpense. Thuế nộp thay (PIT 3335, GTGT 3331) vẫn không tính để không
+ * đếm 2 lần. Tiền gửi / đầu tư (TK 1281) luôn bị loại (NON_INVESTMENT_EXPENSE_WHERE), kể cả khi ai đó bật "Ghi P&L" cho Sub-category đó.
  */
 export const PNL_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
   excludeFromPnl: false,
-  OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }],
+  AND: [{ OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] }, NON_INVESTMENT_EXPENSE_WHERE],
 };
 
 /** Gộp điều kiện (bỏ null) bằng AND — không spread để không ghi đè khoá của nhau. */

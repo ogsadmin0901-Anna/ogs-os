@@ -146,6 +146,15 @@ export const NON_PNL_ACCOUNT_CODES = ["334", "3383", "3335", "3331", "242"] as c
 export const PAYROLL_CATEGORY_ID = "fincat_payroll";
 
 /**
+ * OGS-446: tài khoản tiền gửi / đầu tư (1281 — tiền gửi có kỳ hạn, vd "Chứng chỉ tiền gửi"): tiền ra ngân hàng nhưng KHÔNG phải chi phí →
+ * không vào P&L, không vào Thực chi của Ngân sách Cost Center. Tab Ngân hàng giữ nguyên. Sub-category "Tiền gửi / Đầu tư" (G&A, TK 1281,
+ * Ghi P&L = Không) thêm bởi prisma/sql/2027-01-02-ogs446-pnl-khop-fo.sql.
+ */
+export const INVESTMENT_ACCOUNT_CODE = "1281";
+export const INVESTMENT_SUB_CATEGORY_ID = "finsub_ga_10";
+export const INVESTMENT_SUB_CATEGORY_NAME = "Tiền gửi / Đầu tư";
+
+/**
  * OGS-338: "Nhóm CEO" của Sub-category chi (cột fin_expense_sub_category.ceo_group) — SALARY (Lương) | INSURANCE (Bảo hiểm) | null (Không).
  * Chỉ gán được cho Sub-category thuộc Category Payroll. Khối D (P&L Summary) của tab Mục tiêu kinh doanh /ceo đọc Actual Lương / Bảo hiểm
  * theo nhóm này. Chữ hiển thị: messages components.finance.subCategories.group.<giá trị>.

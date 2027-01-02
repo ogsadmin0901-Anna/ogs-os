@@ -15,6 +15,7 @@ import {
   expenseScope,
   invoiceDateWhere,
   invoiceScope,
+  NON_INVESTMENT_EXPENSE_WHERE,
   PNL_EXPENSE_WHERE,
   recognitionDateWhere,
   revenueDateWhere,
@@ -308,7 +309,8 @@ export async function loadExpenseRowsFor(f: FinanceFilters, editId: string | nul
 
 /**
  * OGS-403 — khối Budget dưới 4 thẻ KPI: mỗi Cost Center × tháng trong kỳ đang lọc có budget hoặc có thực chi. Thực chi = Σ Tổng phải trả
- * (gồm VAT) của khoản chi ĐÃ DUYỆT theo Cost Center + tháng của ngày chi (Accounting Period của FO, dồn tích). Budget là số cấp công ty →
+ * (gồm VAT) của khoản chi ĐÃ DUYỆT theo Cost Center + tháng của ngày chi (Accounting Period của FO, dồn tích), trừ tiền gửi / đầu tư TK 1281
+ * (OGS-446). Budget là số cấp công ty →
  * không theo bộ lọc Client / Brand / Status.
  */
 export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudgetView> {
@@ -320,7 +322,11 @@ export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudge
     db.finCostCenter.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
     db.finCostCenterBudget.findMany({ where: { period: { in: periods } }, select: { costCenterId: true, period: true, amount: true, note: true } }),
     db.finExpense.findMany({
-      where: { approvalStatus: "DA_DUYET", costCenterId: { not: null }, date: { gte: dbDay(first), lte: dbDay(last) } },
+      // OGS-446: tiền gửi / đầu tư (TK 1281) không phải chi phí → không vào Thực chi (cùng luật loại của P&L).
+      where: andWhere<Prisma.FinExpenseWhereInput>(
+        { approvalStatus: "DA_DUYET", costCenterId: { not: null }, date: { gte: dbDay(first), lte: dbDay(last) } },
+        NON_INVESTMENT_EXPENSE_WHERE,
+      ),
       select: { costCenterId: true, date: true, amountExVat: true, vatRate: true },
     }),
   ]);

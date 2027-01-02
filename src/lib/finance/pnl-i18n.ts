@@ -60,7 +60,7 @@ const vi = {
     NPAT: "Lợi nhuận sau thuế",
   },
   footNote:
-    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Mọi khoản chi danh mục Lương nằm ở dòng Chi phí nhân sự (không gồm delivery), chưa tách lương đội thực hiện sang Chi phí trực tiếp. Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế thực tế chưa trừ 2 khoản này nên ô Chênh lệch và % đạt của 2 dòng đó để N/A.",
+    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Chi phí nhân sự lấy từ khoản chi danh mục Lương (lương, BHXH, cộng tác viên) theo Trung tâm chi phí và tháng của ngày khoản chi: CC02, CC03, CC04 vào Chi phí nhân sự; CC01 (đội thực hiện) vào Chi phí trực tiếp. Không tính thuế nộp thay (TNCN 3335, GTGT 3331) để không đếm 2 lần. Tiền gửi / đầu tư (TK 1281, vd Chứng chỉ tiền gửi) không phải chi phí, không lên P&L. Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế thực tế chưa trừ 2 khoản này nên ô Chênh lệch và % đạt của 2 dòng đó để N/A.",
   missing: "N/A",
   points: "đpt",
   noData: "Kỳ này chưa có dữ liệu",
@@ -240,7 +240,7 @@ const en: FinMessages = {
     NPAT: "Net profit after tax",
   },
   footNote:
-    "Budget = Finance monthly plan table. All Payroll-category expenses sit in Staff costs (delivery payroll not split yet). D&A and corporate income tax have no data source yet (N/A) — actual profit before / after tax does not deduct them, so their variance and % achieved show N/A.",
+    "Budget = Finance monthly plan table. Staff costs come from Payroll-category expenses (salary, social insurance, freelancers) by cost center and expense-date month: CC02, CC03, CC04 go to Staff costs; CC01 (delivery team) goes to Direct costs. Taxes paid on behalf (PIT 3335, VAT 3331) are excluded to avoid double counting. Deposits / investments (account 1281, e.g. certificates of deposit) are not expenses and stay off the P&L. D&A and corporate income tax have no data source yet (N/A) — actual profit before / after tax does not deduct them, so their variance and % achieved show N/A.",
   missing: "N/A",
   points: "pts",
   noData: "No data for this period yet",
