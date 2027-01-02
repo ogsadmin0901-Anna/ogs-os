@@ -65,6 +65,8 @@ import { getInitials } from "@/lib/initials";
 import { entryKey } from "@/components/my-tasks/my-work-cards-model";
 import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { LiveScheduleCard } from "@/components/clients/clients-commerce-tab";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
+import { KeepTogether } from "@/components/os/keep-together";
 import { cn } from "@/lib/utils";
 
 // OGS-360 — Tab 4 "Công việc" của Client Studio V3 (mockup Tab 4 — Thiên An dán 28/12, bình luận 1/2 HTML + 2/2 CSS; CSS: clients-work.css).
@@ -517,7 +519,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
         <PeriodToggle value={prefs.view} onChange={changeView} disabled={busy} />
       </div>
 
-      <div className="stats" role="group" aria-label={t("cardsAria")} aria-busy={busy || undefined}>
+      <KpiFitGroup className="stats" role="group" aria-label={t("cardsAria")} aria-busy={busy || undefined}>
         {CLIENT_WORK_CARDS.map((card: ClientWorkCard) => {
           const on = prefs.card === card;
           return (
@@ -530,12 +532,14 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
               onClick={() => updatePrefs({ card })}
             >
               <span>{t(`card.${card}`)}</span>
-              <strong>{data.matrix[card][prefs.chip]}</strong>
-              <small>{card === "done" ? t("phanTramXong", { percent: clientWorkDonePercent(data.matrix, prefs.chip) }) : t("bamDeLoc")}</small>
+              <strong data-kpi-fit="">{data.matrix[card][prefs.chip]}</strong>
+              <small>
+                <KeepTogether>{card === "done" ? t("phanTramXong", { percent: clientWorkDonePercent(data.matrix, prefs.chip) }) : t("bamDeLoc")}</KeepTogether>
+              </small>
             </button>
           );
         })}
-      </div>
+      </KpiFitGroup>
 
       <div className="panel">
         <div className="panelhead">

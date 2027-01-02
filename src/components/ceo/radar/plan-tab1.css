@@ -182,15 +182,19 @@
   gap: 8px;
 }
 .ceo-plan .cp-kpi .cp-value {
-  font-size: clamp(18px, 1.75vw, 27px);
+  /* OGS-442: số luôn 1 dòng — cỡ thiết kế, khung .cp-kpis (useKpiFitFixed) hạ --kpi-fs khi số không vừa; không bẻ giữa chữ số. */
+  --kpi-design: clamp(18px, 1.75vw, 27px);
+  font-size: min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design));
   font-weight: 760;
   letter-spacing: -0.65px;
   font-variant-numeric: tabular-nums;
   margin: 9px 0 3px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   line-height: 1.2;
+  min-width: 0;
 }
 .ceo-plan .cp-kpi .cp-value.cp-empty {
+  white-space: normal;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
@@ -200,7 +204,8 @@
   color: var(--cp-muted);
   font-size: 12px;
   display: block;
-  overflow-wrap: anywhere;
+  /* OGS-442: cụm "số + đơn vị" bọc whitespace-nowrap (KeepTogether); câu chỉ xuống dòng ở khoảng cách chữ. */
+  overflow-wrap: break-word;
 }
 .ceo-plan .cp-kpi .cp-progress {
   height: 5px;

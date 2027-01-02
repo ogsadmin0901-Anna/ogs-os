@@ -20,6 +20,8 @@ import {
   type CeoTasksData,
 } from "@/lib/ceo/ceo-tasks-model";
 import type { DeliveryPoint, DeliverySegment } from "@/components/ceo/ceo-tasks-chart";
+import { KeepTogether } from "@/components/os/keep-together";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
 
 // Tab 5 «Hiệu suất công việc» (OGS-342) — phần số theo mockup Anna 28/12 (lớp `dp-*` trong khung `.ceo-dp`): banner → 4 thẻ KPI → Delivery
 // (cột chồng, PIC / Khách / Dự án) + Điểm nghẽn → bảng Hiệu suất theo PIC (+ Nguồn dữ liệu) → Mở chi tiết tại Công việc → Việc của Agent.
@@ -80,7 +82,7 @@ export function CeoTasksView({ data }: { data: CeoTasksData }) {
         </div>
       </div>
 
-      <div className="dp-kpis" data-ceo-tasks-kpis>
+      <KpiFitGroup className="dp-kpis" data-ceo-tasks-kpis>
         <Kpi href={href("due")} label={t("kpi.due")} value={String(kpis.due)} hint={t("kpi.dueHint")} metric="due" />
         <Kpi
           href={href("done")}
@@ -99,7 +101,7 @@ export function CeoTasksView({ data }: { data: CeoTasksData }) {
           metric="ontime"
         />
         <Kpi href={href("overdue")} label={t("kpi.overdue")} value={String(kpis.overdue)} hint={t("kpi.overdueHint")} bad={kpis.overdue > 0} metric="overdue" />
-      </div>
+      </KpiFitGroup>
 
       <div className="dp-grid">
         <section className="dp-card" data-ceo-tasks-delivery={dim}>
@@ -252,12 +254,12 @@ export function CeoTasksView({ data }: { data: CeoTasksData }) {
             {t("agent.open")}
           </Link>
         </div>
-        <div className="dp-kpis">
+        <KpiFitGroup className="dp-kpis">
           <AgentKpi label={t("agent.dangLam")} value={data.agentCards.doing} />
           <AgentKpi label={t("agent.choKiem")} value={data.agentCards.checking} />
           <AgentKpi label={t("agent.choDuyetCode")} value={data.agentCards.codeReview} />
           <AgentKpi label={t("agent.phatHanhTuanNay")} value={data.agentCards.releasedThisWeek} />
-        </div>
+        </KpiFitGroup>
       </section>
     </div>
   );
@@ -284,8 +286,12 @@ function Kpi({
   return (
     <Link href={href} className="dp-kpi" aria-label={t("kpi.openAria", { label, value })} data-ceo-tasks-kpi={metric}>
       <div className="dp-label">{label}</div>
-      <div className={bad ? "dp-value dp-bad" : "dp-value"}>{value}</div>
-      <small>{hint}</small>
+      <div className={bad ? "dp-value dp-bad" : "dp-value"} data-kpi-fit="">
+        {value}
+      </div>
+      <small>
+        <KeepTogether>{hint}</KeepTogether>
+      </small>
       {progress !== undefined && (
         <div className="dp-progress" aria-hidden>
           <b style={{ width: `${Math.min(100, Math.max(0, progress ?? 0))}%` }} />
@@ -299,7 +305,9 @@ function AgentKpi({ label, value }: { label: string; value: number }) {
   return (
     <div className="dp-kpi">
       <div className="dp-label">{label}</div>
-      <div className="dp-value">{value}</div>
+      <div className="dp-value" data-kpi-fit="">
+        {value}
+      </div>
     </div>
   );
 }

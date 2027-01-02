@@ -8,6 +8,8 @@ import { formatOtHours } from "@/components/attendance/ot-shared";
 import { useRadarFx } from "@/components/ceo/radar/radar-header";
 import { RADAR_FX_OFF, RADAR_FX_ON } from "@/components/ceo/radar/radar-fx-model";
 import { barWidth, type PeopleRoleRow, type PeopleView } from "@/lib/ceo/people-model";
+import { KeepTogether } from "@/components/os/keep-together";
+import { useKpiFitFixed } from "@/components/os/use-kpi-fit";
 import { cn } from "@/lib/utils";
 
 // Tab 6 «Nhân sự & Năng lực» của CEO Command Center (OGS-343, dựng theo HTML mockup Tab 6 của Anna, bỏ sidebar / header mockup). Màn CHỈ
@@ -85,8 +87,13 @@ function Kpi({ id, label, value, sub, progress, empty }: { id: string; label: st
   return (
     <div className="kpi" data-people-kpi={id}>
       <div className="label">{label}</div>
-      <div className={cn("value", empty && "no-data")}>{value}</div>
-      <small>{sub}</small>
+      {/* OGS-442: số 1 dòng (data-kpi-fit), khung .kpis co chữ cả nhóm khi số không vừa; «Chưa có dữ liệu» không đo, vẫn xuống dòng. */}
+      <div className={cn("value", empty && "no-data")} data-kpi-fit={empty ? undefined : ""}>
+        {value}
+      </div>
+      <small>
+        <KeepTogether>{sub}</KeepTogether>
+      </small>
       {progress !== undefined && progress !== null && (
         <div className="progress">
           <b style={{ width: `${barWidth(progress)}%` }} />
@@ -99,8 +106,9 @@ function Kpi({ id, label, value, sub, progress, empty }: { id: string; label: st
 function PeopleKpis({ data }: { data: PeopleView }) {
   const { t, noData, num, pct, hours } = useText();
   const hc = data.headcount;
+  const fit = useKpiFitFixed<HTMLElement>();
   return (
-    <section className="kpis" aria-label={t("kpi.aria")} data-people-kpis>
+    <section ref={fit.ref} style={fit.style} className="kpis" aria-label={t("kpi.aria")} data-people-kpis>
       <Kpi
         id="headcount"
         label={t("kpi.headcount")}

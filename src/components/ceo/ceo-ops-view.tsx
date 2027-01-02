@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/os/os-ui";
 import { MockCard, MockMissing, MockStat, mockButton, mockTable } from "@/components/ceo/ceo-cash-ui";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
@@ -75,13 +76,13 @@ function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLo
         </h2>
         <span className="text-[12px] text-[#667a70]">{t("cardsVatNote")}</span>
       </div>
-      <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-2 gap-3 min-[1180px]:grid-cols-5">
+      <KpiFitGroup role="group" aria-label={t("cardsAria")} className="grid grid-cols-2 gap-3 min-[1180px]:grid-cols-5">
         {OPS_CARDS.map((card) => (
           <CardLink key={card} q={q} card={card} active={q.card === card}>
             <MockStat label={t(`cards.${card}`)} value={cards[card].value} small={cards[card].hint} chip={EX_VAT_CARDS.has(card) ? t("truocVat") : undefined} />
           </CardLink>
         ))}
-      </div>
+      </KpiFitGroup>
       <p className="text-[12px] text-[#667a70]" data-ops-contract-count>
         {t("soHopDong", { contracts: s.contractCount, annexes: s.annexCount })}
       </p>

@@ -182,13 +182,22 @@ test("OGS-343 AC5: giá trị CSS Tab 6 khớp nguyên văn «CSS chung 1/2 + 2/
   // OGS-380: phần đầu tab là component chung (ceo-tab-hero.tsx, ngoài khung) → bỏ luật .hero / .period của mockup khỏi file.
   const HERO_RULE = /\.(hero|period)\b/;
   for (const key of file.keys()) assert.doesNotMatch(key, HERO_RULE, key);
+  // OGS-442: ô số .kpi .value giữ số 1 dòng — cỡ mockup chuyển sang --kpi-design (font-size = min(cỡ đo, --kpi-design)), bỏ
+  // overflow-wrap: anywhere (bẻ giữa chữ số), thêm white-space: nowrap.
+  const KPI_VALUE = /\|\.ceo-people \.kpi \.value$/;
   let checked = 0;
   for (const [key, props] of expected) {
     if (HERO_RULE.test(key)) continue;
     const got = file.get(key);
     assert.ok(got, `thiếu luật ${key}`);
     for (const [p, v] of props) {
-      assert.equal(got.get(p), v, `${key} { ${p} }`);
+      if (KPI_VALUE.test(key) && p === "font-size") {
+        assert.equal(got.get("--kpi-design"), v, `${key} { --kpi-design }`);
+        assert.ok(key.startsWith("@") || got.get("font-size") === norm("min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design))"), key);
+      } else if (KPI_VALUE.test(key) && p === "overflow-wrap") {
+        assert.equal(got.get(p), undefined, `${key} { ${p} }`);
+        assert.equal(got.get("white-space"), "nowrap", `${key} { white-space }`);
+      } else assert.equal(got.get(p), v, `${key} { ${p} }`);
       checked++;
     }
   }

@@ -34,8 +34,8 @@ import {
   type UnclassifiedExpense,
   type UnclassifiedInvoice,
 } from "@/lib/finance/pnl-model";
-import { groupValueEm } from "@/lib/finance/kpi-fit-model";
-import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/finance/use-kpi-fit";
+import { groupValueEm } from "@/lib/kpi-fit-model";
+import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/os/use-kpi-fit";
 import { cn } from "@/lib/utils";
 
 // Tab "Doanh thu / Chi phí / Lợi nhuận" (OGS-85 mục 7). Kỳ + bộ lọc nằm trên URL (?tab=pnl&period=…) — đổi thì tải lại số từ máy chủ

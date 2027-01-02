@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { useRadarFx } from "@/components/ceo/radar/radar-header";
 import { RADAR_FX_OFF, RADAR_FX_ON } from "@/components/ceo/radar/radar-fx-model";
+import { KeepTogether } from "@/components/os/keep-together";
 import { cn } from "@/lib/utils";
 
 // Mảnh giao diện riêng của Tab 1 «Mục tiêu kinh doanh» (OGS-362 — dựng theo mockup Anna: CSS Tab 1 trong plan-tab1.css, mọi lớp `cp-*`
@@ -33,7 +34,10 @@ export function PlanBanner({ year, userId }: { year: number; userId: string }) {
   );
 }
 
-/** 1 thẻ số (.kpi). `value` null → «Chưa có dữ liệu». `progress` = % độ dài thanh (kẹp 0–100). */
+/**
+ * 1 thẻ số (.kpi). `value` null → «Chưa có dữ liệu». `progress` = % độ dài thanh (kẹp 0–100).
+ * OGS-442: số luôn 1 dòng (data-kpi-fit — khung .cp-kpis co chữ cả nhóm bằng useKpiFitFixed); dòng phụ giữ cụm "số + đơn vị" liền nhau.
+ */
 export function PlanKpi({
   id,
   label,
@@ -55,8 +59,14 @@ export function PlanKpi({
   return (
     <div className="cp-kpi" data-plan-kpi={id}>
       <div className="cp-label">{label}</div>
-      <div className={cn("cp-value", value === null && "cp-empty", value !== null && warning && "cp-warning")}>{value ?? emptyText}</div>
-      {sub && <small>{sub}</small>}
+      <div className={cn("cp-value", value === null && "cp-empty", value !== null && warning && "cp-warning")} data-kpi-fit={value === null ? undefined : ""}>
+        {value ?? emptyText}
+      </div>
+      {sub && (
+        <small>
+          <KeepTogether>{sub}</KeepTogether>
+        </small>
+      )}
       {width !== null && (
         <div className={cn("cp-progress", warning && "cp-warning")} aria-hidden>
           <b style={{ width: `${width}%` }} />
