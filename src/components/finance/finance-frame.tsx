@@ -173,13 +173,15 @@ export function FinanceFrame({
         </ScrollTabsNav>
       )}
       {/* OGS-255: dưới lg (điện thoại / máy tính bảng) bộ lọc là lưới 2 cột thẳng hàng, ô Ngày chiếm cả hàng, hàng nút tách riêng bên
-          dưới (tự xuống dòng trong chính hàng nút, không tràn ngang). Từ lg giữ bố cục cũ: lọc + nút chung 1 hàng tự xuống dòng. */}
-      <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+          dưới (tự xuống dòng trong chính hàng nút, không tràn ngang). OGS-440: từ lg cũng tách 2 hàng — hàng ô lọc (+ "Xóa bộ lọc") ở trên,
+          tự xuống dòng khi thiếu chỗ; hàng nút ở dưới căn phải, tự xuống dòng — nút không còn ép nhóm ô lọc co lại (trước: flex-1 co về 0). */}
+      <div className="mb-3 flex flex-col gap-2">
         {showBar && (
           <div
             role="group"
             aria-label={t("boLocChung")}
-            className="grid min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-1 lg:flex-wrap"
+            data-fin-filter-row=""
+            className="grid min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-wrap"
           >
             {bankFilters && (
               <>
@@ -190,7 +192,7 @@ export function FinanceFrame({
                   allValue={thisMonth}
                   value={bankFilters.period}
                   onChange={(v) => go(isYearPeriod(v) ? yearBounds(v) : v === thisMonth ? { from: null, to: null } : monthBounds(v))}
-                  fullWidth="belowLg"
+                  fullWidth="belowLg" keepLabel
                   options={[
                     // OGS-434: "Cả năm YYYY" đứng đầu, rồi các tháng.
                     ...bankFilters.years.map((y) => ({ value: y, label: t("caNam", { year: y }) })),
@@ -204,7 +206,7 @@ export function FinanceFrame({
                   allValue=""
                   value={bankFilters.account ?? ""}
                   onChange={(v) => go({ account: v || null })}
-                  fullWidth="belowLg"
+                  fullWidth="belowLg" keepLabel
                   options={[{ value: "", label: tBank("filter.allAccounts") }, ...bankFilters.accounts.map((a) => ({ value: a, label: a }))]}
                   aria-label={tBank("filter.account")}
                 />
@@ -233,7 +235,7 @@ export function FinanceFrame({
                   allValue=""
                   value={filters.client ?? ""}
                   onChange={(v) => go({ client: v || null })}
-                  fullWidth="belowLg"
+                  fullWidth="belowLg" keepLabel
                   options={[allOpt, noneOpt, ...options.clients]}
                   aria-label={t("client")}
                 />
@@ -243,7 +245,7 @@ export function FinanceFrame({
                   allValue=""
                   value={filters.brand ?? ""}
                   onChange={(v) => go({ brand: v || null })}
-                  fullWidth="belowLg"
+                  fullWidth="belowLg" keepLabel
                   options={[allOpt, noneOpt, ...options.brands]}
                   aria-label={t("brand")}
                 />
@@ -256,7 +258,7 @@ export function FinanceFrame({
                 allValue=""
                 value={filters.status ?? ""}
                 onChange={(v) => go({ status: v || null })}
-                fullWidth="belowLg"
+                fullWidth="belowLg" keepLabel
                 options={[
                   // OGS-240: lọc Trạng thái HĐ đứng đầu là "Tất cả trạng thái" (Mockup V6.3).
                   fields.status === "contract" ? { value: "", label: t("tatCaTrangThai") } : allOpt,
@@ -273,7 +275,7 @@ export function FinanceFrame({
                 allValue=""
                 value={arapFilters.vendor ?? ""}
                 onChange={(v) => go({ vendor: v || null })}
-                fullWidth="belowLg"
+                fullWidth="belowLg" keepLabel
                 options={[
                   { value: "", label: tArap("filter.allVendors") },
                   ...arapFilters.vendors.map((o) => ({ value: o.value, label: o.value === FIN_NONE ? tArap("filter.noVendor") : o.label })),
@@ -288,7 +290,7 @@ export function FinanceFrame({
                 allValue=""
                 value={bankMatch ?? ""}
                 onChange={(v) => go({ match: v || null })}
-                fullWidth="belowLg"
+                fullWidth="belowLg" keepLabel
                 options={[allOpt, ...BANK_MATCH_VALUES.map((v) => ({ value: v, label: tV4(`match.${v}`) }))]}
                 aria-label={tV4("match.label")}
               />
@@ -327,7 +329,7 @@ export function FinanceFrame({
             )}
           </div>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
+        <div data-fin-action-row="" className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
           {actions.newInvoiceHref && (
             <Link href={actions.newInvoiceHref} scroll={false} className={OS_ACTION_CLASS}>
               <Plus size={12} aria-hidden /> {t("nhapThu")}
@@ -406,7 +408,7 @@ function PeriodMonthSelect({
         if (v === "range") return;
         onPick(isYearPeriod(v) ? yearBounds(v) : v === thisMonth ? { from: null, to: null } : monthBounds(v));
       }}
-      fullWidth="belowLg"
+      fullWidth="belowLg" keepLabel
       options={options}
       aria-label={t("kyBaoCao")}
     />
