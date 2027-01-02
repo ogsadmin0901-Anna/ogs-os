@@ -151,6 +151,7 @@ function MatchActions({ row, onEdit }: { row: MatchRow; onEdit: () => void }) {
 /**
  * Form thêm / sửa dòng khớp: Bank_Txn_ID, Doc Type, Doc_ID (INV / EXP chọn từ danh sách; CAP / TD / OTH gõ tự do), Amount matched, Ghi chú.
  * OGS-404: drawer "Kiểm tra" mở form thêm với giao dịch + số còn chưa phân bổ điền sẵn (`defaults`) — phân bổ một–nhiều / nhiều–một.
+ * OGS-451: ô chọn INV / EXP tìm theo mã, nhà cung cấp / khách, nội dung, số tiền (ReconOption.keywords).
  */
 export function MatchFormDialog({
   initial,
@@ -178,6 +179,16 @@ export function MatchFormDialog({
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((p) => ({ ...p, [k]: val }));
   const legacy = !!initial?.legacy;
   const docOptions = v.docType === "INV" ? options.invoices : v.docType === "EXP" ? options.expenses : null;
+  // OGS-451: thêm từ drawer "Kiểm tra" (có `defaults`) → chọn khoản chi thì số điền sẵn = min(phần chưa phân bổ tính theo Money Out + Phí +
+  // VAT phí, Còn phải trả của khoản chi) — khoản chi chuyển khoản không bị phân bổ thừa phần phí NH. Người vẫn sửa được số sau đó.
+  function pickDoc(code: string) {
+    const remaining = !initial && defaults && v.docType === "EXP" ? options.expenses.find((e) => e.value === code)?.remaining : undefined;
+    setV((p) => ({
+      ...p,
+      docCode: code,
+      amount: remaining !== undefined && remaining > 0 && defaults?.amount != null ? Math.min(defaults.amount, remaining) : p.amount,
+    }));
+  }
   async function save() {
     const input = { ...v, amount: v.amount ?? 0 };
     const ok = initial
@@ -222,7 +233,7 @@ export function MatchFormDialog({
               options={DOC_TYPES.map((d) => ({ value: d, label: `${d} · ${t(`docType.${d}`)}` }))}
             />
             {docOptions ? (
-              <SelectField label={L.docCode} value={v.docCode} onChange={(c) => set("docCode", c)} options={docOptions} className="sm:col-span-2" />
+              <SelectField label={L.docCode} value={v.docCode} onChange={pickDoc} options={docOptions} className="sm:col-span-2" />
             ) : (
               <TextField label={L.docCode} value={v.docCode} onChange={(c) => set("docCode", c)} placeholder={t("docIdTuDo")} className="sm:col-span-2" />
             )}

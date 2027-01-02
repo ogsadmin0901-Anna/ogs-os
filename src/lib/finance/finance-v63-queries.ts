@@ -114,7 +114,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     // Ngân hàng: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án).
     buildBankMonthRows(chart[0] < range.fromMonth ? chart[0] : range.fromMonth, range.toMonth),
     buildArApAging(f, dashboardAsOf(range, today)),
-    db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, matches: { select: { amount: true } } } }),
+    db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, fee: true, feeVat: true, matches: { select: { amount: true } } } }),
   ]);
   return buildDashboard({
     from: f.from,
@@ -136,7 +136,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     bankRows,
     ar: aging.ar,
     ap: aging.ap,
-    bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0) })),
+    bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0), fees: num(t.fee) + num(t.feeVat) })),
   });
 }
 

@@ -251,6 +251,8 @@ export interface DashBankTxn {
   amount: number;
   /** Σ Amount matched của các dòng khớp MAT. */
   matched: number;
+  /** OGS-451: Phí + VAT phí của giao dịch (trống = 0). */
+  fees?: number;
 }
 
 /** Khoản chi trong kỳ (mọi khoản, kể cả không Ghi P&L) — xét thiếu chứng từ. */
@@ -276,13 +278,17 @@ export function agingAlerts(view: AgingView): { overdue: { count: number; amount
   return { overdue, dueSoon };
 }
 
-/** Giao dịch chưa khớp: |Số đã khớp − số tiền| > 1₫ (matchingStatusOf); số tiền = phần chưa khớp. */
+/**
+ * Giao dịch chưa khớp: |Số đã khớp − số tiền| > 1₫ (matchingStatusOf); số tiền = phần chưa khớp. OGS-451: giao dịch chiều Ra có Phí / VAT
+ * phí đã khớp đúng Money Out + Phí + VAT phí (±1 ₫ — giao dịch thẻ) cũng tính là đã khớp, cùng luật tab Ngân hàng & Đối soát.
+ */
 export function unmatchedOf(txns: readonly DashBankTxn[]): { count: number; amount: number } {
   let count = 0;
   let amount = 0;
   for (const t of txns) {
     const left = t.amount - t.matched;
     if (Math.abs(left) <= 1) continue;
+    if (t.direction !== "IN" && t.amount > 0 && (t.fees ?? 0) > 0 && Math.abs(left + (t.fees ?? 0)) <= 1) continue;
     count++;
     amount += Math.abs(left);
   }

@@ -278,7 +278,10 @@ test("AC3: nhập lại lần hai cùng các file — không thêm dòng, bản 
 test("dòng EXP vượt Còn phải trả > 1 ₫ / BNK gắn vượt số tiền → Lỗi đúng dòng, các dòng khác vẫn lưu", () => {
   const p04 = plan04();
   const file = foFile();
-  const over = { ...file, sheet06A: [...file.sheet06A, { line: 99, cells: { Match_ID: "MAT-0099", Bank_Txn_ID: "BNK-2026-0006", "Doc Type": "EXP", Doc_ID: "EXP-2026-0004", "Amount matched": "10" } }] };
+  // OGS-451: trần của BNK-2026-0006 = Money Out 3.000.000 + Phí 5.500 → thêm 10 ₫ vẫn trong phần phí (qua), thêm 5.502 ₫ là vượt.
+  const extra = (amount: string) => ({ ...file, sheet06A: [...file.sheet06A, { line: 99, cells: { Match_ID: "MAT-0099", Bank_Txn_ID: "BNK-2026-0006", "Doc Type": "EXP", Doc_ID: "EXP-2026-0004", "Amount matched": amount } }] });
+  assert.deepEqual(planFoImport(extra("10"), bankLookups(p04)).errors, []);
+  const over = extra("5502");
   const plan = planFoImport(over, bankLookups(p04));
   assert.deepEqual(
     plan.errors.map((e) => [e.key, e.issues.map((i) => i.code).join(",")]),

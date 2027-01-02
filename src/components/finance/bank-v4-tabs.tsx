@@ -8,6 +8,7 @@
 //  - Giao dịch: bảng ĐÚNG 6 cột (Mã BNK cuối) + ô tìm; bấm dòng → drawer đủ 25 cột sheet 05 (+ Sửa / Xóa cho finance.manage).
 //  - Đối soát (finance.recon.view): 4 thẻ đếm, hàng chờ (nút Kiểm tra → drawer: phân bổ hiện có, số còn chưa phân bổ, gợi ý khớp — chỉ tạo
 //    dòng khớp khi người có finance.manage bấm Xác nhận), bảng Đối chiếu số dư sao kê, rồi Bảng A + Bảng B sheet 06 đầy đủ như tab cũ.
+// OGS-451 — giao dịch chiều Ra có phí: trạng thái / gợi ý / số điền sẵn tính cả mức Money Out + Phí + VAT phí (drawer hiện thêm dòng này).
 // OGS-434 — kỳ "Cả năm YYYY": bảng / số đếm / hàng chờ lấy cả 12 tháng; Đầu kỳ = Opening tháng 01, Vào / Ra = tổng năm, Chênh lệch cả năm
 // chỉ theo Closing tháng 12 (thiếu → "Chưa có"); tháng chưa có dòng Bảng B → "Chưa có dữ liệu: 12/2026" dưới thẻ Vào / Ra / Cuối kỳ.
 // Ô "số kỳ có chênh lệch" giữ cách đếm cũ (PO chốt Q4 = A).
@@ -35,6 +36,7 @@ import {
   BANK_DRAWER_GROUPS,
   BANK_TABLE_COLUMNS,
   allocatedOf,
+  amountWithFeesOfTxn,
   balanceCheckRows,
   bankSearchMatches,
   reconCounts,
@@ -245,6 +247,7 @@ function BankTxnDrawer({
   const { run, busy } = useFinanceAction();
   const allocated = allocatedOf(row);
   const remaining = unallocatedOf(row);
+  const withFees = amountWithFeesOfTxn(row);
   const fields = (cols: readonly (keyof BankRow["sheet"])[]) =>
     cols.map((c) => {
       const raw = row.sheet[c];
@@ -281,6 +284,8 @@ function BankTxnDrawer({
           <DrawerFields
             items={[
               { label: tDrawer("amount"), value: f.vnd(row.amount), num: true },
+              // OGS-451: giao dịch chiều Ra có phí → mức thứ 2 để đối soát (Money Out + Phí + VAT phí).
+              ...(withFees !== row.amount ? [{ label: tDrawer("amountWithFees"), value: f.vnd(withFees), num: true }] : []),
               { label: tDrawer("allocated"), value: f.vnd(allocated), num: true },
               {
                 label: tDrawer("remaining"),
