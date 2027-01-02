@@ -263,6 +263,27 @@ test("AC5: menu có mục của cả 2 vai; mọi mục trong menu qua được 
   // Trang chủ W02 mở được (có vai Quản lý); Cài đặt công ty (chỉ CEO) vẫn không.
   assert.equal(canOpenManagerStaffHome({ isAdmin: false, isSystem: false, v63Role: SANG, scope: scopeOf(SANG) }), true);
   assert.equal(isSystemCeo({ agentOrMcp: false, human: true, isSystem: false, v63Role: SANG }), false);
+  // OGS-443: General ngay dưới Vận hành thương mại.
+  const withGen = v63Menu(SANG, has, { general: "/spaces/gen" }).map((i) => i.key);
+  assert.equal(withGen[withGen.indexOf("commerce") + 1], "general");
+});
+
+test("OGS-443: CEO giữ thêm Quản lý kinh doanh — menu không có Trang chủ (kể cả vai CEO đứng sau); trang /overview/home vẫn mở được", () => {
+  for (const roles of [["ceo", "mgr"], ["mgr", "ceo"]] as V63Role[][]) {
+    const has = hasOf(roles);
+    const menu = v63Menu(roles, has, { general: "/spaces/gen" }, { ceoRadarViewer: true });
+    const keys = menu.map((i) => i.key);
+    assert.ok(!keys.includes("home"), roles.join("+"));
+    assert.deepEqual(menu.filter((i) => i.overview).map((i) => i.key), ["ceo-overview"], roles.join("+"));
+    assert.ok(keys.includes("commerce"), roles.join("+"));
+    assert.equal(keys[keys.indexOf("commerce") + 1], "general", roles.join("+"));
+    // Không đổi quyền: trang Trang chủ (W02) vẫn mở được bằng đường dẫn; thanh dưới vẫn có nút mở menu chính.
+    assert.equal(canOpenManagerStaffHome({ isAdmin: false, isSystem: false, v63Role: roles, scope: scopeOf(roles) }), true);
+    assert.equal(v63RouteGate("/overview/home"), null);
+    assert.equal(v63BottomTabs(roles, has, { projects: "/p", clients: "/c" })[0].key, "home");
+  }
+  // Không có vai CEO → vẫn có Trang chủ.
+  assert.ok(v63Menu(["mgr", "fin"], hasOf(["mgr", "fin"])).some((i) => i.key === "home"));
 });
 
 test("OT: duyệt theo cấp của vai đứng trước (vai chính trước); 1 vai như cũ", () => {
