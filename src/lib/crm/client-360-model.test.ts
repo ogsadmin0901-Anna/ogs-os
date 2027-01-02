@@ -195,24 +195,25 @@ test("mã ưu tiên P0–P3; chữ cái đầu; dd/MM", () => {
 
 // ---------- Tài chính ----------
 
-test("Tài chính: Còn phải thu = Giá trị HĐ − Đã thu; % = Đã thu ÷ Giá trị HĐ làm tròn; Giá trị HĐ 0 → 0%", () => {
-  assert.deepEqual(clientFinance({ contractValue: 45_000_000, received: 21_000_000 }), {
+test("OGS-447 Tài chính: Còn phải thu = tổng còn nợ trên hóa đơn; % = Đã thu ÷ Giá trị HĐ làm tròn; Giá trị HĐ 0 → null (hiện \"—\")", () => {
+  assert.deepEqual(clientFinance(45_000_000, { received: 21_000_000, outstanding: 3_300_000 }), {
     contractValue: 45_000_000,
     received: 21_000_000,
-    outstanding: 24_000_000,
+    outstanding: 3_300_000,
     percent: 47,
     depositReceived: 0,
     collectionReceived: 0,
   });
-  assert.deepEqual(clientFinance({ contractValue: 0, received: 5_000_000 }), {
+  // AC4: khách chưa có hợp đồng (Adiva — hóa đơn nhập từ FO chưa gắn HĐ): Giá trị HĐ 0, không số âm, % = null.
+  assert.deepEqual(clientFinance(0, { received: 104_512_757, outstanding: 0 }), {
     contractValue: 0,
-    received: 5_000_000,
-    outstanding: -5_000_000,
-    percent: 0,
+    received: 104_512_757,
+    outstanding: 0,
+    percent: null,
     depositReceived: 0,
     collectionReceived: 0,
   });
-  assert.deepEqual(clientFinance({ contractValue: 0 }), { contractValue: 0, received: 0, outstanding: 0, percent: 0, depositReceived: 0, collectionReceived: 0 });
+  assert.deepEqual(clientFinance(0, {}), { contractValue: 0, received: 0, outstanding: 0, percent: null, depositReceived: 0, collectionReceived: 0 });
 });
 
 // OGS-378 — cách A: Đã thu / Còn phải thu / % chỉ tính tiền dịch vụ; Tiền cọc, Thu hộ thành 2 dòng riêng.
@@ -249,10 +250,11 @@ test("AC5: dịch vụ đã thu 10tr + Đặt cọc 5tr + Thu hộ 2tr → Đã 
   });
   // Thẻ Đã thu của tab Tổng quan cũ giữ số cũ (G2) — chỉ clientFinance tách.
   assert.equal(overview.totals.received, 17_000_000);
-  assert.deepEqual(clientFinance(overview.totals), {
+  // OGS-447: tiền đã thu lấy theo hóa đơn của khách (CustomerInvoiceMoney) — phần cọc / thu hộ vẫn tách như OGS-378.
+  assert.deepEqual(clientFinance(overview.totals.contractValue, { received: 17_000_000, outstanding: 6_000_000, depositReceived: 5_000_000, collectionReceived: 2_000_000 }), {
     contractValue: 40_000_000,
     received: 10_000_000,
-    outstanding: 30_000_000,
+    outstanding: 6_000_000,
     percent: 25,
     depositReceived: 5_000_000,
     collectionReceived: 2_000_000,
@@ -272,11 +274,13 @@ test("AC6: hóa đơn dịch vụ trả bằng cọc cấn trừ vẫn vào Đã
       finProject({ id: "p3", contractStatus: "Đã thanh lý", received: 3_000_000, collectionReceived: 3_000_000 }),
     ],
   });
-  const f = clientFinance(overview.totals);
+  // Giá trị HĐ chỉ theo dự án đang chạy mở được (như cũ); tiền theo hóa đơn: dịch vụ trả bằng cọc cấn trừ vẫn vào Đã thu, không đếm 2 lần.
+  assert.equal(overview.totals.contractValue, 40_000_000);
+  const f = clientFinance(overview.totals.contractValue, { received: 10_000_000, depositReceived: 5_000_000 });
   assert.equal(f.received, 5_000_000);
   assert.equal(f.depositReceived, 5_000_000);
   assert.equal(f.collectionReceived, 0);
-  assert.equal(f.received + f.depositReceived + f.collectionReceived, overview.totals.received);
+  assert.equal(f.received + f.depositReceived + f.collectionReceived, 10_000_000);
 });
 
 test("không quyền tiền: tổng không có khoá Tiền cọc / Thu hộ", () => {
@@ -299,7 +303,9 @@ const read = (file: string) => readFileSync(join(root, file), "utf8");
 
 test("AC3 + OGS-398: không có vai CEO / Tài chính → không tính khối Tài chính, không gửi số tiền (không còn bảng Dự án / Doanh thu theo HĐ)", () => {
   const server = read("src/lib/crm/client-360-server.ts");
-  assert.match(server, /finance: viewer\.canSeeClientFinance \? clientFinance\(overview\.overview\.totals\) : null,/);
+  assert.match(server, /finance: viewer\.canSeeClientFinance \? clientFinance\(overview\.overview\.totals\.contractValue, invoiceMoney\?\.get\(row\.id\) \?\? EMPTY_CUSTOMER_INVOICE_MONEY\) : null,/);
+  // OGS-447: không được xem tiền → không đọc hóa đơn.
+  assert.match(server, /viewer\.canSeeClientFinance \? loadCustomerInvoiceMoney\(\[row\.id\]\) : Promise\.resolve\(null\)/);
   assert.match(server, /loadClientsOverview\(session, \[row\], row\.id, viewer\.canSeeClientFinance\)/);
   // Không trả nguyên overview (có contractValue từng dự án) ra trình duyệt.
   assert.doesNotMatch(server, /overview: overview|projects: overview\.overview\.projects/);
