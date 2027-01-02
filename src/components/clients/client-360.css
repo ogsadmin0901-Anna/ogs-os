@@ -149,7 +149,8 @@
   border-left: 1px solid var(--line);
 }
 
-.c360 .stat span {
+/* OGS-442: chỉ nhãn (span con trực tiếp) — không trúng span của <Money> trong ô số hay <KeepTogether> ở dòng phụ. */
+.c360 .stat > span {
   display: block;
   font-size: 13px;
   color: var(--muted);

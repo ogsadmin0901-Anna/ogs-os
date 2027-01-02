@@ -37,6 +37,18 @@ test("OGS-442: ô số KPI không bẻ giữa chữ số, cỡ chữ = min(cỡ 
   for (const m of list.matchAll(/\.cslist \.money \.stat strong \{[^}]*\}/g)) assert.doesNotMatch(m[0], /overflow-wrap|font-size:/, m[0]);
 });
 
+test("OGS-442: luật nhãn thẻ chỉ trúng span con trực tiếp — không đè span trong ô số (Money/MoneyText) hay dòng phụ (KeepTogether)", () => {
+  for (const [file, scope] of [
+    ["src/components/clients/client-360.css", ".c360"],
+    ["src/components/clients/clients-list.css", ".cslist"],
+    ["src/components/clients/clients-work.css", ".cswork"],
+  ]) {
+    const css = read(file);
+    assert.ok(!css.includes(`${scope} .stat span {`), `${file}: còn luật ${scope} .stat span (trúng span con của strong/small)`);
+    assert.ok(css.includes(`${scope} .stat > span {`), `${file}: thiếu luật nhãn ${scope} .stat > span`);
+  }
+});
+
 test("OGS-442: dòng phụ Tab 1 / Tab 2 chỉ xuống dòng ở khoảng cách chữ (cụm số + đơn vị bọc KeepTogether)", () => {
   for (const [file, sel] of [
     ["src/components/ceo/radar/plan-tab1.css", ".ceo-plan .cp-kpi small"],

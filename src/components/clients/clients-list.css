@@ -62,7 +62,7 @@
   border-color: #83b46e;
 }
 
-.cslist .stat span {
+.cslist .stat > span {
   font-size: 13px;
   color: var(--muted);
   display: block;
@@ -560,7 +560,7 @@
     margin: 4px 0;
   }
 
-  .cslist .stat span {
+  .cslist .stat > span {
     font-size: 12px;
   }
 

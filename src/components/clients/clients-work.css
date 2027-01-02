@@ -80,7 +80,7 @@
   border-color: #83b46e;
 }
 
-.cswork .stat span {
+.cswork .stat > span {
   font-size: 13px;
   color: var(--muted);
   display: block;
@@ -611,7 +611,7 @@
     margin: 4px 0;
   }
 
-  .cswork .stat span {
+  .cswork .stat > span {
     font-size: 12px;
   }
 
