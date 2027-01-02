@@ -443,3 +443,10 @@ test("OGS-446: chú thích dưới bảng P&L ghi đủ cách tính (Lương the
   const en = finMessages("en").footNote;
   for (const s of ["CC01", "Direct costs", "3335", "3331", "1281"]) assert.ok(en.includes(s), s);
 });
+
+test("OGS-448: chú thích dưới bảng P&L ghi nguồn lương = khoản chi Lương sheet 04 (không lấy file HR), lệch sheet 08 FO đã chấp nhận — VI + EN", () => {
+  const vi = finMessages("vi").footNote;
+  for (const s of ["bảng 04", "không lấy từ file lương HR", "bảng 08 FO", "đã được chấp nhận"]) assert.ok(vi.includes(s), s);
+  const en = finMessages("en").footNote;
+  for (const s of ["sheet 04", "not from the HR payroll file", "FO sheet 08", "accepted"]) assert.ok(en.includes(s), s);
+});
