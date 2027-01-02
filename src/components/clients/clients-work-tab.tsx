@@ -2,7 +2,7 @@
 
 import "./clients-work.css";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { Priority, WorkItemStatus } from "@prisma/client";
@@ -56,7 +56,12 @@ import { WorkKanban } from "@/components/my-tasks/work-v3-kanban";
 import { MyTaskDrawer } from "@/components/my-tasks/my-task-drawer";
 import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail";
 import { PeriodToggle, PlanStepper } from "@/components/my-tasks/my-work-plan";
-import { V3_STATUS_LABEL } from "@/components/my-tasks/work-v3";
+import { V3_STATUS_LABEL, WORK_BLOCK_NEUTRAL, WorkRowsTable, type WorkRowsBlock } from "@/components/my-tasks/work-v3";
+import { WorkTabMobileBar } from "@/components/my-tasks/work-tab-mobile";
+import { WorkFilterCell } from "@/components/my-tasks/my-tasks-mobile-filters";
+import { countChangedFilters } from "@/components/my-tasks/work-table-model";
+import { MT_BUTTON, MT_BUTTON_PRIMARY } from "@/components/my-tasks/work-v3-style";
+import { getInitials } from "@/lib/initials";
 import { entryKey } from "@/components/my-tasks/my-work-cards-model";
 import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { LiveScheduleCard } from "@/components/clients/clients-commerce-tab";
@@ -75,6 +80,10 @@ import { cn } from "@/lib/utils";
 //  - Người chỉ xem (can.editWork / createTask = false — hiện chỉ bot; Tài chính được tạo / sửa từ Anna 29/12): không ô tick, không "＋ Tạo việc" / "Áp mẫu", Kanban không kéo, chi tiết việc
 //    (drawer / màn điện thoại) khoá đổi trạng thái / hạn và ẩn nút Hoàn thành.
 //  - Thẻ "Lịch Livestream" giữ như tab Vận hành cũ: chỉ hiện ở chip Livestream, dưới panel.
+// OGS-437 — điện thoại (≤ 900px): List = bảng 1 dòng / việc dùng chung với My Work (WorkRowsTable — 7 cột, ô Brand chỉ tên nhãn, việc con
+// thụt vào "↳" ngay dưới việc cha, chỉ bấm tên / mã mới mở chi tiết), thay thẻ .mobilecard; ô tìm + nút "Bộ lọc" (Trạng thái, Nhóm theo) +
+// hàng Tạo việc / Áp mẫu riêng (WorkTabMobileBar). Hàng chip dịch vụ giữ nguyên. Nhãn nguồn tạo không hiện trên dòng — màn chi tiết có
+// dòng "Nguồn tạo". Máy tính giữ bảng cũ.
 
 const PRIORITY_CODE: Record<Priority, string> = { CRITICAL: "P0", HIGH: "P1", MEDIUM: "P2", LOW: "P3" };
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -120,6 +129,8 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
   const [creating, setCreating] = useState(false);
   const [kanbanBusy, setKanbanBusy] = useState<ReadonlySet<string>>(new Set());
   const [blockedAsk, setBlockedAsk] = useState<MyWorkEntry | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const requestRef = useRef(0);
 
   // Link cũ ?service=S: chip đã chọn ở máy chủ → lưu lại + bỏ ?service khỏi URL (đổi chip sau đó không bị link cũ đè khi tải lại).
@@ -352,62 +363,36 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
       </Fragment>
     ));
 
-  const cardsOf = (rows: readonly ClientWorkEntry[]) =>
-    rows.map((e) => (
-      <Fragment key={e.id}>
-        <div className="mobilecard" data-task-id={e.id}>
-          {tick(e)}
-          <div className="grow">
-            <b>
-              <button type="button" className="open" onClick={() => setOpened(e)}>
-                {e.title}
-              </button>
-            </b>
-            <div className="line">
-              {e.brand && <span className="meta">{e.brand.name}</span>}
-              {statusChip(e)}
-              {priorityChip(e.priority)}
-            </div>
-            <div className="line">
-              {e.creator && <span className="chip source">{creatorText(e.creator)}</span>}
-              {e.key && <span className="meta">{e.key}</span>}
-            </div>
-          </div>
-          <div className="end">{e.deadline ? deadlineCell(e) : null}</div>
-        </div>
-        {e.subtasks.map((s) => (
-          <div key={s.id} className="mobilecard sub" data-subtask-id={s.id}>
-            {tick(s)}
-            <div className="grow">
-              <button type="button" className="open" onClick={() => setOpened(s)} aria-label={t("viecCon", { title: e.title })}>
-                ↳ {s.title}
-              </button>
-              <div className="line">{statusChip(s)}</div>
-            </div>
-            <div className="end">{s.deadline ? deadlineCell(s) : null}</div>
-          </div>
-        ))}
-      </Fragment>
-    ));
+  // OGS-437: điện thoại — khối của bảng dùng chung (đầu nhóm như My Work, chữ "x/y xong" giữ như tab); việc con ngay dưới việc cha.
+  const mobileBlocks: WorkRowsBlock[] = groups.map((g) => {
+    const title = groupTitle(g.name, g.kind);
+    return {
+      key: g.key,
+      kind: g.kind,
+      head: g.kind === "none" ? null : { name: title, avatar: g.kind === "pic" ? (g.name ? getInitials(g.name) : "?") : null, color: WORK_BLOCK_NEUTRAL },
+      count: t("nhomXong", { done: g.done, total: g.total }),
+      rows: g.rows.flatMap((e) => [{ entry: e }, ...e.subtasks.map((s) => ({ entry: s, nested: true }))]),
+    };
+  });
 
   const listBody = (
-    <div data-work-list>
-      {groups.map((g) => {
-        const showHead = g.kind !== "none";
-        const isOpen = !collapsed.has(g.key);
-        const title = groupTitle(g.name, g.kind);
-        return (
-          <section key={g.key} data-group={g.kind}>
-            {showHead && (
-              <button type="button" className="grouphead" aria-expanded={isOpen} aria-label={t("thuNhom", { name: title })} onClick={() => toggleGroup(g.key)}>
-                <span>
-                  {isOpen ? "▾" : "▸"} {title}
-                </span>
-                <span>{t("nhomXong", { done: g.done, total: g.total })}</span>
-              </button>
-            )}
-            {isOpen && (
-              <>
+    <>
+      <div data-work-list className="max-[900px]:hidden">
+        {groups.map((g) => {
+          const showHead = g.kind !== "none";
+          const isOpen = !collapsed.has(g.key);
+          const title = groupTitle(g.name, g.kind);
+          return (
+            <section key={g.key} data-group={g.kind}>
+              {showHead && (
+                <button type="button" className="grouphead" aria-expanded={isOpen} aria-label={t("thuNhom", { name: title })} onClick={() => toggleGroup(g.key)}>
+                  <span>
+                    {isOpen ? "▾" : "▸"} {title}
+                  </span>
+                  <span>{t("nhomXong", { done: g.done, total: g.total })}</span>
+                </button>
+              )}
+              {isOpen && (
                 <div className="tablewrap">
                   <table aria-label={t("bangAria")}>
                     <thead>
@@ -424,15 +409,30 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
                     <tbody>{rowsOf(g.rows)}</tbody>
                   </table>
                 </div>
-                <div className="mobilecards">{cardsOf(g.rows)}</div>
-              </>
-            )}
-          </section>
-        );
-      })}
-    </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <div className="min-[901px]:hidden" data-work-list-mobile>
+        <WorkRowsTable
+          blocks={mobileBlocks}
+          collapsed={collapsed}
+          onToggle={toggleGroup}
+          today={data.today}
+          now={now}
+          activeKey={opened ? entryKey(opened) : null}
+          onOpen={setOpened}
+          complete={tickHandlers}
+          touch
+          columns={{ brand: "brand" }}
+          tick={can.editWork}
+          waitingAsBlocked
+          fitHead
+        />
+      </div>
+    </>
   );
-
   const byDay = useMemo(() => clientWorkByDay(shown.dated), [shown.dated]);
   const calDays = useMemo(() => clientWorkCalendarDays(data.view, data.anchor), [data.view, data.anchor]);
   const calendarBody = (
@@ -505,6 +505,9 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
   else body = listBody;
 
   const createSource = createSourceOf(prefs.chip);
+  // OGS-437: dòng "Nguồn tạo" ở màn chi tiết điện thoại (việc con không có nhãn nguồn tạo → "—").
+  const openedEntry = opened?.kind === "item" ? data.entries.find((e) => e.id === opened.id) : undefined;
+  const openedCreator = openedEntry?.creator ? creatorText(openedEntry.creator) : null;
   const busy = load.status === "loading";
 
   return (
@@ -514,7 +517,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
         <PeriodToggle value={prefs.view} onChange={changeView} disabled={busy} />
       </div>
 
-      <div className="grid stats" role="group" aria-label={t("cardsAria")} aria-busy={busy || undefined}>
+      <div className="stats" role="group" aria-label={t("cardsAria")} aria-busy={busy || undefined}>
         {CLIENT_WORK_CARDS.map((card: ClientWorkCard) => {
           const on = prefs.card === card;
           return (
@@ -560,42 +563,89 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           })}
         </div>
 
-        <div className="filters">
-          <input
-            className="search"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("timViec")}
-            aria-label={t("timViecAria")}
-          />
-          <div className="fsel">
+        {/* Máy tính (≥ 901px): hàng lọc cũ. Điện thoại: WorkTabMobileBar bên dưới. */}
+        <div className="max-[900px]:hidden">
+          <div className="filters">
+            <input
+              className="search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("timViec")}
+              aria-label={t("timViecAria")}
+            />
+            <div className="fsel">
+              <CustomSelect
+                value={statusFilter}
+                onChange={(v) => setStatusFilter(isClientWorkStatusFilter(v) ? v : "all")}
+                options={CLIENT_WORK_STATUS_FILTERS.map((s) => ({ value: s, label: t(`trangThai.${s}`) }))}
+                aria-label={t("trangThaiAria")}
+              />
+            </div>
+            <div className="fsel">
+              <CustomSelect
+                value={prefs.groupBy}
+                onChange={(v) => updatePrefs({ groupBy: isClientWorkGroupBy(v) ? v : "pic" })}
+                options={CLIENT_WORK_GROUP_BYS.map((g) => ({ value: g, label: t(`nhom.${g}`) }))}
+                aria-label={t("nhomAria")}
+              />
+            </div>
+            {can.createTask && (
+              <button type="button" className="mini primary" onClick={openCreate} data-work-create>
+                {t("taoViec")}
+              </button>
+            )}
+            {can.applyTemplate && (
+              <Link href={applyTemplateHref(spaceId, applySourceOf(prefs.chip))} className="mini" data-work-apply>
+                {t("apMau")}
+              </Link>
+            )}
+          </div>
+        </div>
+        <WorkTabMobileBar
+          search={search}
+          onSearch={setSearch}
+          placeholder={t("timViec")}
+          ariaLabel={t("timViecAria")}
+          filtersId={filtersId}
+          filtersOpen={filtersOpen}
+          onFiltersOpen={setFiltersOpen}
+          filterCount={countChangedFilters([[statusFilter, "all"]])}
+          onReset={() => setStatusFilter("all")}
+          actions={
+            can.createTask || can.applyTemplate ? (
+              <>
+                {can.createTask && (
+                  <button type="button" onClick={openCreate} aria-haspopup="dialog" className={cn(MT_BUTTON_PRIMARY, "h-11 justify-center text-[14px]")} data-work-create-mobile>
+                    {t("taoViec")}
+                  </button>
+                )}
+                {can.applyTemplate && (
+                  <Link href={applyTemplateHref(spaceId, applySourceOf(prefs.chip))} className={cn(MT_BUTTON, "h-11 justify-center text-[14px]")} data-work-apply-mobile>
+                    {t("apMau")}
+                  </Link>
+                )}
+              </>
+            ) : undefined
+          }
+        >
+          <WorkFilterCell label={t("trangThaiAria")}>
             <CustomSelect
               value={statusFilter}
               onChange={(v) => setStatusFilter(isClientWorkStatusFilter(v) ? v : "all")}
               options={CLIENT_WORK_STATUS_FILTERS.map((s) => ({ value: s, label: t(`trangThai.${s}`) }))}
               aria-label={t("trangThaiAria")}
             />
-          </div>
-          <div className="fsel">
+          </WorkFilterCell>
+          <WorkFilterCell label={t("nhomAria")}>
             <CustomSelect
               value={prefs.groupBy}
               onChange={(v) => updatePrefs({ groupBy: isClientWorkGroupBy(v) ? v : "pic" })}
               options={CLIENT_WORK_GROUP_BYS.map((g) => ({ value: g, label: t(`nhom.${g}`) }))}
               aria-label={t("nhomAria")}
             />
-          </div>
-          {can.createTask && (
-            <button type="button" className="mini primary" onClick={openCreate} data-work-create>
-              {t("taoViec")}
-            </button>
-          )}
-          {can.applyTemplate && (
-            <Link href={applyTemplateHref(spaceId, applySourceOf(prefs.chip))} className="mini" data-work-apply>
-              {t("apMau")}
-            </Link>
-          )}
-        </div>
+          </WorkFilterCell>
+        </WorkTabMobileBar>
 
         {body}
         {load.status === "ready" && shown.noDate.length > 0 && (
@@ -641,6 +691,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           onDueChanged={() => reload(true)}
           complete={can.editWork ? tickHandlers : undefined}
           readOnlyReason={can.editWork ? null : t("chiXem")}
+          creator={openedCreator}
         />
       ) : (
         <MyTaskDrawer

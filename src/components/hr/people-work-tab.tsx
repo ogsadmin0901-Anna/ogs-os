@@ -3,7 +3,7 @@
 import "../clients/clients-work.css";
 import "../finance/fin-studio.css";
 import "./people-work.css";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { Priority, WorkItemStatus } from "@prisma/client";
@@ -48,7 +48,12 @@ import { MyTaskDrawer } from "@/components/my-tasks/my-task-drawer";
 import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail";
 import { PeriodToggle, PlanStepper } from "@/components/my-tasks/my-work-plan";
 import { MiniMonthCalendar } from "@/components/my-tasks/my-work-spaces";
-import { V3_STATUS_LABEL } from "@/components/my-tasks/work-v3";
+import { V3_STATUS_LABEL, WORK_BLOCK_NEUTRAL, WorkRowsTable, type WorkRowsBlock } from "@/components/my-tasks/work-v3";
+import { WorkTabMobileBar } from "@/components/my-tasks/work-tab-mobile";
+import { WorkFilterCell } from "@/components/my-tasks/my-tasks-mobile-filters";
+import { countChangedFilters } from "@/components/my-tasks/work-table-model";
+import { MT_BUTTON_PRIMARY } from "@/components/my-tasks/work-v3-style";
+import { getInitials } from "@/lib/initials";
 import { entryKey } from "@/components/my-tasks/my-work-cards-model";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +69,9 @@ import { cn } from "@/lib/utils";
 //    WorkKanban của V3, lưu qua movePeopleWorkTask (máy chủ kiểm quyền sửa việc). Bấm dòng → drawer chi tiết (điện thoại: màn chi tiết gọn).
 //  - Tạo việc: hộp Tạo việc chung (Create Studio) gắn sẵn Không gian Nhân sự; nguồn tạo (Anna / ChatGPT / Agent) hiện dưới tên việc.
 //  - Người chỉ xem (bot): không ô tick, không "＋ Tạo việc", Kanban không kéo, chi tiết khoá đổi trạng thái.
+// OGS-437 — điện thoại (≤ 900px): List = bảng 1 dòng / việc dùng chung với My Work (WorkRowsTable — 6 cột, KHÔNG Brand, bấm cả dòng mở chi
+// tiết, nhóm Backlog vẫn ở cuối), thay thẻ .mobilecard; ô tìm + nút "Bộ lọc" (Trạng thái, Ưu tiên) + hàng Tạo việc riêng
+// (WorkTabMobileBar). Nhãn nguồn tạo không hiện trên dòng — màn chi tiết có dòng "Nguồn tạo". Máy tính giữ bảng cũ.
 
 const PRIORITY_CODE: Record<Priority, string> = { CRITICAL: "P0", HIGH: "P1", MEDIUM: "P2", LOW: "P3" };
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -97,6 +105,8 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
   const [creating, setCreating] = useState(false);
   const [kanbanBusy, setKanbanBusy] = useState<ReadonlySet<string>>(new Set());
   const [blockedAsk, setBlockedAsk] = useState<MyWorkEntry | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const requestRef = useRef(0);
 
   const updatePrefs = useCallback((patch: Partial<PeopleWorkPrefs>) => {
@@ -293,36 +303,6 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
       </tr>
     ));
 
-  const cardsOf = (rows: readonly PeopleWorkEntry[]) =>
-    rows.map((e) => (
-      <div key={e.id} className="mobilecard" data-task-id={e.id} data-late={lateOf(e) || undefined} onClick={() => setOpened(e)}>
-        {tick(e)}
-        <div className="grow">
-          <b>
-            <button
-              type="button"
-              className="open"
-              onClick={(ev) => {
-                ev.stopPropagation();
-                setOpened(e);
-              }}
-            >
-              {e.title}
-            </button>
-          </b>
-          <div className="line">
-            {statusChip(e)}
-            {priorityChip(e.priority)}
-          </div>
-          <div className="line">
-            {e.creator && <span className="chip source">{creatorText(e.creator)}</span>}
-            {e.key && <span className="meta">{e.key}</span>}
-          </div>
-        </div>
-        <div className="end">{e.deadline ? deadlineCell(e) : null}</div>
-      </div>
-    ));
-
   const groupSection = (g: ClientWorkGroup<PeopleWorkEntry>) => {
     const isOpen = !collapsed.has(g.key);
     const isBacklog = g.key === PEOPLE_BACKLOG_KEY;
@@ -343,29 +323,65 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
           <span>{tFin("nhomXong", { done: g.done, total: g.total })}</span>
         </button>
         {isOpen && (
-          <>
-            <div className="tablewrap">
-              <table aria-label={tFin("bangAria", { name: title })}>
-                <thead>
-                  <tr>
-                    <th>{tFin("col.task")}</th>
-                    <th>{tFin("col.status")}</th>
-                    <th>{tFin("col.priority")}</th>
-                    <th>{tFin("col.deadline")}</th>
-                    <th>{tFin("col.code")}</th>
-                  </tr>
-                </thead>
-                <tbody>{rowsOf(g.rows)}</tbody>
-              </table>
-            </div>
-            <div className="mobilecards">{cardsOf(g.rows)}</div>
-          </>
+          <div className="tablewrap">
+            <table aria-label={tFin("bangAria", { name: title })}>
+              <thead>
+                <tr>
+                  <th>{tFin("col.task")}</th>
+                  <th>{tFin("col.status")}</th>
+                  <th>{tFin("col.priority")}</th>
+                  <th>{tFin("col.deadline")}</th>
+                  <th>{tFin("col.code")}</th>
+                </tr>
+              </thead>
+              <tbody>{rowsOf(g.rows)}</tbody>
+            </table>
+          </div>
         )}
       </section>
     );
   };
 
-  const listBody = <div data-people-work-list>{allGroups.map(groupSection)}</div>;
+  // OGS-437: điện thoại — khối của bảng dùng chung (đầu nhóm PIC như My Work, chữ "x/y xong" giữ như tab); nhóm Backlog ở cuối.
+  const mobileBlocks: WorkRowsBlock[] = allGroups.map((g) => {
+    const isBacklog = g.key === PEOPLE_BACKLOG_KEY;
+    return {
+      key: g.key,
+      kind: isBacklog ? "backlog" : "pic",
+      head: isBacklog
+        ? { name: t("backlog"), avatar: null, color: WORK_BLOCK_NEUTRAL, hint: t("backlogGoiY") }
+        : { name: g.name ?? tFin("chuaGiao"), avatar: g.name ? getInitials(g.name) : "?", color: WORK_BLOCK_NEUTRAL },
+      count: tFin("nhomXong", { done: g.done, total: g.total }),
+      rows: g.rows.map((e) => ({ entry: e })),
+    };
+  });
+
+  const listBody = (
+    <>
+      <div data-people-work-list className="max-[900px]:hidden">
+        {allGroups.map(groupSection)}
+      </div>
+      <div className="min-[901px]:hidden" data-people-work-list-mobile>
+        <WorkRowsTable
+          blocks={mobileBlocks}
+          collapsed={collapsed}
+          onToggle={toggleGroup}
+          today={data.today}
+          now={now}
+          activeKey={opened ? entryKey(opened) : null}
+          onOpen={setOpened}
+          complete={tickHandlers}
+          touch
+          columns={{ brand: null }}
+          tick={canEdit}
+          rowOpens
+          waitingAsBlocked
+          overdueOf={isPeopleWorkOverdue}
+          fitHead
+        />
+      </div>
+    </>
+  );
 
   const byDay = useMemo(() => clientWorkByDay(shown.dated), [shown.dated]);
   const calDays = useMemo(() => clientWorkCalendarDays(data.view, data.anchor), [data.view, data.anchor]);
@@ -438,6 +454,9 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
     card === "done" ? tFin("phanTramXong", { percent: data.progress.percent }) : card === "overdue" ? tFin("goiYQuaHan") : tWork("bamDeLoc");
   const progress = data.progress;
   const progressText = t("tienDoSo", { done: progress.done, total: progress.total, percent: progress.percent });
+  // OGS-437: dòng "Nguồn tạo" ở màn chi tiết điện thoại.
+  const openedEntry = opened ? data.entries.find((e) => e.id === opened.id) : undefined;
+  const openedCreator = openedEntry?.creator ? creatorText(openedEntry.creator) : null;
 
   return (
     <div className="cswork finwork peoplework" data-people-work aria-label={t("aria")}>
@@ -461,7 +480,7 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
         </aside>
 
         <div className="pwmain">
-          <div className="grid stats" role="group" aria-label={tWork("cardsAria")} aria-busy={busy || undefined}>
+          <div className="stats" role="group" aria-label={tWork("cardsAria")} aria-busy={busy || undefined}>
             {FIN_WORK_CARDS.map((card) => {
               const on = filter.card === card;
               return (
@@ -508,37 +527,78 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
               </div>
             </div>
 
-            <div className="filters">
-              <input
-                className="search"
-                type="search"
-                value={filter.search}
-                onChange={(e) => patch({ search: e.target.value })}
-                placeholder={tWork("timViec")}
-                aria-label={tWork("timViecAria")}
-              />
-              <div className="fsel">
+            {/* Máy tính (≥ 901px): hàng lọc cũ. Điện thoại: WorkTabMobileBar bên dưới. */}
+            <div className="max-[900px]:hidden">
+              <div className="filters">
+                <input
+                  className="search"
+                  type="search"
+                  value={filter.search}
+                  onChange={(e) => patch({ search: e.target.value })}
+                  placeholder={tWork("timViec")}
+                  aria-label={tWork("timViecAria")}
+                />
+                <div className="fsel">
+                  <CustomSelect
+                    value={filter.status}
+                    onChange={(v) => patch({ status: isClientWorkStatusFilter(v) ? v : "all" })}
+                    options={CLIENT_WORK_STATUS_FILTERS.map((s) => ({ value: s, label: tWork(`trangThai.${s}`) }))}
+                    aria-label={tWork("trangThaiAria")}
+                  />
+                </div>
+                <div className="fsel">
+                  <CustomSelect
+                    value={filter.priority}
+                    onChange={(v) => patch({ priority: isFinPriorityFilter(v) ? v : FIN_ALL })}
+                    options={[{ value: FIN_ALL, label: tFin("locUuTien.all") }, ...FIN_PRIORITIES.map((p) => ({ value: p, label: tFin(`locUuTien.${p}`) }))]}
+                    aria-label={tFin("locUuTienAria")}
+                  />
+                </div>
+                {canEdit && (
+                  <button type="button" className="mini primary" onClick={() => setCreating(true)} data-work-create>
+                    {tWork("taoViec")}
+                  </button>
+                )}
+              </div>
+            </div>
+            <WorkTabMobileBar
+              search={filter.search}
+              onSearch={(search) => patch({ search })}
+              placeholder={tWork("timViec")}
+              ariaLabel={tWork("timViecAria")}
+              filtersId={filtersId}
+              filtersOpen={filtersOpen}
+              onFiltersOpen={setFiltersOpen}
+              filterCount={countChangedFilters([
+                [filter.status, DEFAULT_PEOPLE_WORK_FILTER.status],
+                [filter.priority, DEFAULT_PEOPLE_WORK_FILTER.priority],
+              ])}
+              onReset={() => patch({ status: DEFAULT_PEOPLE_WORK_FILTER.status, priority: DEFAULT_PEOPLE_WORK_FILTER.priority })}
+              actions={
+                canEdit ? (
+                  <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" className={cn(MT_BUTTON_PRIMARY, "h-11 justify-center text-[14px]")} data-work-create-mobile>
+                    {tWork("taoViec")}
+                  </button>
+                ) : undefined
+              }
+            >
+              <WorkFilterCell label={tWork("trangThaiAria")}>
                 <CustomSelect
                   value={filter.status}
                   onChange={(v) => patch({ status: isClientWorkStatusFilter(v) ? v : "all" })}
                   options={CLIENT_WORK_STATUS_FILTERS.map((s) => ({ value: s, label: tWork(`trangThai.${s}`) }))}
                   aria-label={tWork("trangThaiAria")}
                 />
-              </div>
-              <div className="fsel">
+              </WorkFilterCell>
+              <WorkFilterCell label={tFin("locUuTienAria")}>
                 <CustomSelect
                   value={filter.priority}
                   onChange={(v) => patch({ priority: isFinPriorityFilter(v) ? v : FIN_ALL })}
                   options={[{ value: FIN_ALL, label: tFin("locUuTien.all") }, ...FIN_PRIORITIES.map((p) => ({ value: p, label: tFin(`locUuTien.${p}`) }))]}
                   aria-label={tFin("locUuTienAria")}
                 />
-              </div>
-              {canEdit && (
-                <button type="button" className="mini primary" onClick={() => setCreating(true)} data-work-create>
-                  {tWork("taoViec")}
-                </button>
-              )}
-            </div>
+              </WorkFilterCell>
+            </WorkTabMobileBar>
 
             <div className="weekly" role="group" aria-label={t("tienDoAria")} data-people-progress>
               <div className="weeklyhead">
@@ -594,6 +654,7 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
           onDueChanged={() => reload(true)}
           complete={canEdit ? tickHandlers : undefined}
           readOnlyReason={canEdit ? null : t("chiXem")}
+          creator={openedCreator}
         />
       ) : (
         <MyTaskDrawer

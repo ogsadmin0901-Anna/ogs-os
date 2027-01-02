@@ -249,9 +249,14 @@ interface MyTaskMobileDetailProps {
   onDueChanged?: () => void;
   /** OGS-360: màn chỉ xem (Tài chính ở tab Công việc Client Studio) — không đổi trạng thái / hạn, ẩn nút Hoàn thành, hiện câu này. */
   readOnlyReason?: string | null;
+  /**
+   * OGS-437: dòng "Nguồn tạo" (vd "Anna tạo", "Agent tạo") — tab Công việc Khách hàng / FIN / People không còn hiện nhãn này trên dòng ở
+   * điện thoại. null = chưa có dữ liệu ("—"). Không truyền (My Work) = không có dòng.
+   */
+  creator?: string | null;
 }
 
-export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChanged, complete, readOnlyReason }: MyTaskMobileDetailProps) {
+export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChanged, complete, readOnlyReason, creator }: MyTaskMobileDetailProps) {
   const t = useTranslations("components.myTasks.myTaskMobileDetail");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
@@ -366,6 +371,7 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
               </span>
             </Field>
             <Field label={t("giaoCho")}>{detail ? (detail.assignee?.name ?? t("chuaGiao")) : (entry.assignee?.name ?? "—")}</Field>
+            {creator !== undefined && <Field label={t("nguonTao")}>{creator ?? "—"}</Field>}
           </dl>
           {error && (
             <div role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">

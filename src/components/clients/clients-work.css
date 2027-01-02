@@ -42,18 +42,17 @@
 
 /* ---------- Thẻ số ---------- */
 
-.cswork .grid {
+/* OGS-437: lưới thẻ số gắn thẳng vào .stats (trước là lớp chung .grid) — lớp `grid` của Tailwind trong bảng dùng chung với My Work (bản
+   điện thoại) không bị khoảng cách 13px của khung đè. */
+.cswork .stats {
   display: grid;
   gap: 13px;
-}
-
-.cswork .grid > * {
-  min-width: 0;
-}
-
-.cswork .stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 17px;
+}
+
+.cswork .stats > * {
+  min-width: 0;
 }
 
 .cswork .stat {
