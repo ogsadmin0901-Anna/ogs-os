@@ -7167,6 +7167,7 @@
         "taoViecNhanh": "Quick add task"
       },
       "myTaskMobileDetail": {
+        "nguonTao": "Created via",
         "doiTrangThai": "Change status",
         "dangChon": "(selected)",
         "nhapGhiChuHoacLink": "Enter a note or an evidence link",

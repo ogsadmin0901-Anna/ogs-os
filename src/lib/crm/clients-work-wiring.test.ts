@@ -98,7 +98,7 @@ test("AC9: Công việc V3 (/calendar) không đổi — MyTasksView không dùn
   assert.doesNotMatch(read("src/components/clients/clients-work-tab.tsx"), /V3_PREFS_KEY|MY_PLAN_PREFS_KEY|ogs\.myTasks/);
 });
 
-test("AC7: nhãn nguồn tạo đọc gộp cho các việc đang hiện (không gọi loadCreationSource từng việc); List + mobilecard dùng chung chữ nhãn", () => {
+test("AC7: nhãn nguồn tạo đọc gộp cho các việc đang hiện (không gọi loadCreationSource từng việc); List máy tính có nhãn, điện thoại chuyển vào màn chi tiết (OGS-437)", () => {
   const src = read("src/lib/crm/clients-work-server.ts");
   assert.doesNotMatch(src, /loadCreationSource\(/);
   assert.match(src, /\.then\(\(rows\) => creatorOf\(rows, creatorReader\)\)/);
@@ -106,5 +106,7 @@ test("AC7: nhãn nguồn tạo đọc gộp cho các việc đang hiện (không
   assert.match(src, /creator: creators\.get\(e\.id\) \?\? null,/);
   const tab = read("src/components/clients/clients-work-tab.tsx");
   assert.match(tab, /clientWorkCreatorLabel\(c, \(key, values\) => t\(`nguonTao\.\$\{key\}`, values\)\)/);
-  assert.equal(tab.match(/<span className="chip source">\{creatorText\(e\.creator\)\}<\/span>/g)?.length, 2);
+  assert.equal(tab.match(/<span className="chip source">\{creatorText\(e\.creator\)\}<\/span>/g)?.length, 1);
+  assert.match(tab, /const openedCreator = openedEntry\?\.creator \? creatorText\(openedEntry\.creator\) : null;/);
+  assert.match(tab, /creator=\{openedCreator\}/);
 });
