@@ -64,6 +64,12 @@ interface CustomSelectProps {
    * "belowLg" = chỉ rộng hết khung dưới 1024px (lưới lọc điện thoại), từ lg trở lại co theo nội dung.
    */
   fullWidth?: boolean | "belowLg";
+  /**
+   * OGS-440 (variant="filter", hiện chỉ khung Tài chính bật): từ lg tên ô ("Kỳ", "Tài khoản"…) luôn hiện đủ, bỏ giới hạn 200px — chỉ
+   * phần giá trị quá dài mới bị rút gọn (tối đa 180px), rê chuột xem đủ "Tên: giá trị". Dưới lg giữ như cũ (cùng co theo ô lưới).
+   * Mặc định false = hành vi cũ.
+   */
+  keepLabel?: boolean;
   /** Optional accessible label for the trigger when no visible label is associated. */
   "aria-label"?: string;
   /** Optional id of an external element labelling the trigger. */
@@ -109,6 +115,7 @@ export function CustomSelect({
   label,
   allValue = "all",
   fullWidth = false,
+  keepLabel = false,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   id,
@@ -369,12 +376,16 @@ export function CustomSelect({
         <button
           {...triggerProps}
           aria-label={ariaLabel ?? label ?? placeholder}
+          // OGS-440: giá trị có thể bị rút gọn → rê chuột xem đủ "Tên: giá trị".
+          title={keepLabel ? (isFilterActive && selected ? `${label ?? placeholder}: ${selected.label}` : (label ?? placeholder)) : undefined}
           className={`inline-flex h-8 ${
             fullWidth === "belowLg"
-              ? "w-full max-w-full justify-between lg:w-auto lg:max-w-[min(200px,100%)] lg:justify-start"
+              ? `w-full max-w-full justify-between lg:w-auto ${keepLabel ? "" : "lg:max-w-[min(200px,100%)]"} lg:justify-start`
               : fullWidth
                 ? "w-full max-w-full justify-between"
-                : "max-w-[min(200px,100%)]"
+                : keepLabel
+                  ? "max-w-full"
+                  : "max-w-[min(200px,100%)]"
           } items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
             isFilterActive
               ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
@@ -383,10 +394,23 @@ export function CustomSelect({
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
           } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
         >
-          <span className="truncate">
-            {label ?? placeholder}
-            {isFilterActive && selected ? <span className="font-semibold">: {selected.label}</span> : null}
-          </span>
+          {keepLabel ? (
+            // OGS-440: tên ô không co (chỉ bị chặn ở bề rộng nút), phần giá trị nhận chỗ còn lại + rút gọn (từ lg tối đa 180px).
+            <span className="flex min-w-0 items-center">
+              <span className="max-w-full shrink-0 truncate">
+                {label ?? placeholder}
+                {isFilterActive && selected ? <span className="font-semibold">:</span> : null}
+              </span>
+              {isFilterActive && selected ? (
+                <span data-filter-value="" className="min-w-0 truncate pl-1 font-semibold lg:max-w-[180px]">{selected.label}</span>
+              ) : null}
+            </span>
+          ) : (
+            <span className="truncate">
+              {label ?? placeholder}
+              {isFilterActive && selected ? <span className="font-semibold">: {selected.label}</span> : null}
+            </span>
+          )}
           <svg
             width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"
             className={`shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""} ${isFilterActive ? "text-blue-500" : "text-slate-400"}`}
