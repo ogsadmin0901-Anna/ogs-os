@@ -179,7 +179,7 @@ export function ExpenseDrawerBody({ data, options, onChanged }: { data: ExpenseD
   const f = useFinFmt();
   const locale = useAppLocale();
   const e = data.expense;
-  const pnlLine = e.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!e.contractId, categoryId: e.categoryId }), finMessages(locale)) : t("notInPnl");
+  const pnlLine = e.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!e.contractId, categoryId: e.categoryId, ccCode: e.costCenterCode }), finMessages(locale)) : t("notInPnl");
   const rec = foExpenseRecord({ ...e, pnlLine });
   const foText = (c: (typeof FO_EXPENSE_COLUMNS)[number], v: ExportValue): string => {
     if (v === null || v === "") return "—";

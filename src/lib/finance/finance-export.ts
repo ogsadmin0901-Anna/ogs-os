@@ -136,7 +136,8 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
     rows: rows.map((r) => [
       r.code,
       r.customerName,
-      r.projectCode ?? r.projectName,
+      // OGS-446: chưa gắn dự án → Project_ID gốc của file Nhập Excel (nếu có).
+      r.projectCode ?? r.projectName ?? r.sourceProjectCode ?? null,
       // OGS-412: chưa gắn hợp đồng → Contract_ID gốc của file Nhập Excel (nếu có).
       r.contractCode ?? r.sourceContractCode ?? null,
       r.installment,
@@ -159,7 +160,7 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
 
 /** OGS-403: dữ liệu 37 cột FO sheet 04 của 1 khoản chi (dòng P&L dịch theo ngôn ngữ người xuất; không ghi P&L → "—"). */
 export function foExpenseSourceOf(r: ExpenseRow, locale: FinLocale): FoExpenseSource {
-  const pnlLine = r.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!r.contractId, categoryId: r.categoryId }), finMessages(locale)) : null;
+  const pnlLine = r.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!r.contractId, categoryId: r.categoryId, ccCode: r.costCenterCode }), finMessages(locale)) : null;
   return { ...r, pnlLine };
 }
 

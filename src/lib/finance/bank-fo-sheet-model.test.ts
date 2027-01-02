@@ -393,3 +393,45 @@ test("khớp 2 chiều: tháng có giao dịch, chưa nhập sao kê, đã chố
   assert.deepEqual(plan.diffs, []);
   assert.deepEqual(plan.creates, { bank: [], matches: [], months: [] });
 });
+
+test("OGS-446: nhập lại 05/06 — Match_ID FO đã bị OS tự cấp cho dòng khớp KHÁC (khác giao dịch + chứng từ) → dòng Mới, OS cấp mã mới; cùng nội dung khác mã → đã có; đẩy bộ đếm MAT theo mọi dòng", () => {
+  const os: OsState = {
+    ...OS,
+    banks: [...OS.banks, src({ id: "b3", code: "BNK-2026-0003", date: "2026-01-07", reference: "FT003", direction: "IN", amount: 500_000 })],
+    // MAT-0002: OS tự cấp khi khớp tay ở Đối soát (FO dùng MAT-0002 cho dòng khác, lần nhập trước bị bỏ qua vì chứng từ chưa có).
+    matches: [...OS.matches, match({ code: "MAT-0002", bankCode: "BNK-2026-0003", bankDate: "2026-01-07", docCode: "INV-2026-003", amount: 500_000 })],
+    invoices: ["INV-2026-001", "INV-2026-002", "INV-2026-003"],
+  };
+  const a = [
+    FILE_06A[0],
+    { Match_ID: "MAT-0002", Bank_Txn_ID: "BNK-2026-0002", "Doc Type": "INV", Doc_ID: "INV-2026-002", "Amount matched": "300000" },
+    // Cùng nội dung với MAT-0002 của OS (khớp tay) nhưng mã FO khác → đã có, không tạo dòng thứ 2.
+    { Match_ID: "MAT-0005", Bank_Txn_ID: "BNK-2026-0003", "Doc Type": "INV", Doc_ID: "INV-2026-003", "Amount matched": "500000" },
+    // Chứng từ chưa có → Lỗi, bỏ qua — nhưng số MAT vẫn được giữ chỗ.
+    { Match_ID: "MAT-0009", Bank_Txn_ID: "BNK-2026-0002", "Doc Type": "EXP", Doc_ID: "EXP-2026-0999", "Amount matched": "1" },
+  ];
+  const plan = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table(a, FILE_06B)), lookups(os));
+  assert.deepEqual(plan.counts["06A"], { new: 1, dup: 2, error: 1 });
+  assert.deepEqual(
+    plan.creates.matches.map((m) => [m.code, m.renumber ?? false, m.bankCode, m.docCode, m.amount]),
+    [["MAT-0002", true, "BNK-2026-0002", "INV-2026-002", 300_000]],
+  );
+  assert.deepEqual(plan.diffs, []);
+  assert.equal(plan.reserveMatchSeq, 9);
+  // Lưu xong, nhập lại cùng file: dòng renumber đã có trên OS với mã mới (MAT-0010) → theo nội dung là đã có, không tạo lại.
+  const after: OsState = {
+    ...os,
+    matches: [...os.matches, match({ code: "MAT-0010", bankCode: "BNK-2026-0002", bankDate: "2026-01-06", docCode: "INV-2026-002", amount: 300_000 })],
+  };
+  const again = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table(a, FILE_06B)), lookups(after));
+  assert.deepEqual(again.creates.matches, []);
+  assert.deepEqual(again.counts["06A"], { new: 0, dup: 3, error: 1 });
+});
+
+test("OGS-446: Match_ID đã có, file đổi CHỈ chứng từ (cùng giao dịch) → vẫn là dòng đã có bị sửa (danh sách lệch), không tạo mới", () => {
+  const os: OsState = { ...OS, invoices: ["INV-2026-001", "INV-2026-002"] };
+  const plan = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table([{ ...FILE_06A[0], Doc_ID: "INV-2026-002" }], FILE_06B)), lookups(os));
+  assert.deepEqual(plan.creates.matches, []);
+  assert.deepEqual(plan.diffs.map((d) => [d.key, d.diffs.map((x) => x.col)]), [["MAT-0001", ["Doc_ID"]]]);
+  assert.equal(planFoImport(fileOf(), lookups(OS)).reserveMatchSeq, 1);
+});

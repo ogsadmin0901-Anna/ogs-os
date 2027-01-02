@@ -1,4 +1,4 @@
-import { countsAsRevenue } from "@/lib/finance/finance-catalog";
+import { countsAsRevenue, INVESTMENT_ACCOUNT_CODE } from "@/lib/finance/finance-catalog";
 import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
 import { COMPANY_START_MONTH, COMPANY_START_YEAR, clampStartYear, isSelectableYear } from "@/lib/company-start";
@@ -12,6 +12,9 @@ import type { PeriodChecklist } from "@/lib/finance/period-close-model";
 //    (không gồm Đặt cọc, Thu hộ).
 //  - Khoản chi (chỉ Sub-category Ghi P&L) xếp dòng theo Category — pnlLineOfExpense: Chi phí trực tiếp · Chi phí nhân sự · Chi phí bán hàng ·
 //    Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → trực tiếp, còn lại → G&A.
+//  - OGS-446 (khớp sheet 08 FO): Chi phí nhân sự = khoản chi Category Payroll (lương, BHXH, freelancer) theo tháng của ngày khoản chi
+//    (= Accounting Period (auto) của FO), CC02–CC04; Payroll của CC01 (delivery) → Chi phí trực tiếp. Thuế nộp thay (PIT 3335, GTGT 3331) và
+//    tiền gửi / đầu tư (TK 1281) không vào P&L.
 //  - LÃI GỘP = DT − trực tiếp; Biên lãi gộp % = Lãi gộp / DT × 100 (DT = 0 → "—"); EBITDA = Lãi gộp − nhân sự − bán hàng − G&A;
 //    PBT = EBITDA − D&A; NPAT = PBT − Thuế TNDN. OGS-406: D&A, Thuế TNDN Thực tế OS chưa có nguồn số → ô "N/A" (không ghi 0); PBT / NPAT
 //    khi đó tính như D&A / Thuế = 0 (chú thích dưới bảng: "chưa trừ Khấu hao / Thuế TNDN") và 2 ô Chênh lệch / % đạt của PBT / NPAT
@@ -287,7 +290,7 @@ export interface PnlExpenseFact {
   amountExVat: number;
   /** Có gắn hợp đồng (khoản chi cũ chưa có Category → Chi phí trực tiếp). */
   hasContract: boolean;
-  /** Mã CC; null = thiếu CC. Chỉ dùng cho bộ lọc Trung tâm chi phí. */
+  /** Mã CC; null = thiếu CC. Dùng cho bộ lọc Trung tâm chi phí + OGS-446: Payroll của CC01 (delivery) → Chi phí trực tiếp. */
   ccCode: string | null;
   /** OGS-203: Category theo file FO (fincat_cogs | fincat_ga | fincat_payroll | fincat_sales); null = khoản chi cũ. */
   categoryId: string | null;
@@ -308,17 +311,21 @@ export const PLAN_COST_KEYS = ["COGS", "STAFF", "SALES", "GA", "DA", "CIT"] as c
 export type PnlExpenseLine = "COGS" | "STAFF" | "SALES" | "GA";
 const EXPENSE_LINES: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["COGS", "STAFF", "SALES", "GA"]);
 
+/** OGS-446: Cost Center đội thực hiện (delivery) — lương của CC này là chi phí trực tiếp (như sheet 08 FO). */
+export const DELIVERY_COST_CENTER = "CC01";
+
 /**
- * Khoản chi → dòng P&L theo Category (file FO): COGS/Direct Cost → Chi phí trực tiếp; Payroll → Chi phí nhân sự; Sales & Marketing →
- * Chi phí bán hàng; G&A → Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → Chi phí trực tiếp, còn lại → Chi phí G&A.
- * (Sub-category "Ghi P&L = Không" đã bị loại trước ở DB — PNL_EXPENSE_WHERE.)
+ * Khoản chi → dòng P&L theo Category (file FO): COGS/Direct Cost → Chi phí trực tiếp; Payroll → Chi phí nhân sự (không gồm delivery), riêng
+ * Payroll của CC01 (delivery — OGS-446) → Chi phí trực tiếp; Sales & Marketing → Chi phí bán hàng; G&A → Chi phí G&A. Khoản chi cũ chưa có
+ * Category: gắn hợp đồng → Chi phí trực tiếp, còn lại → Chi phí G&A.
+ * (Khoản chi không Ghi P&L — thuế 3335 / 3331, 242, tiền gửi 1281… — đã bị loại trước ở DB — PNL_EXPENSE_WHERE.)
  */
-export function pnlLineOfExpense(e: Pick<PnlExpenseFact, "hasContract" | "categoryId">): PnlExpenseLine {
+export function pnlLineOfExpense(e: Pick<PnlExpenseFact, "hasContract" | "categoryId"> & { ccCode?: string | null }): PnlExpenseLine {
   switch (e.categoryId) {
     case "fincat_cogs":
       return "COGS";
     case "fincat_payroll":
-      return "STAFF";
+      return (e.ccCode ?? "").trim().toUpperCase() === DELIVERY_COST_CENTER ? "COGS" : "STAFF";
     case "fincat_sales":
       return "SALES";
     case "fincat_ga":
@@ -328,11 +335,22 @@ export function pnlLineOfExpense(e: Pick<PnlExpenseFact, "hasContract" | "catego
   }
 }
 
+/**
+ * OGS-446: khoản chi có vào P&L không (ô "Dòng P&L" ở chi tiết khoản chi / file xuất) — cùng luật PNL_EXPENSE_WHERE (finance-scope.ts):
+ * không bị đánh dấu "Không ghi P&L", Sub-category (nếu có) Ghi P&L, và không phải tiền gửi / đầu tư TK 1281 (Sub-category hoặc Account override).
+ */
+export function expenseInPnl(e: { excludeFromPnl: boolean; accountOverride: string | null; subCategory: { inPnl: boolean; accountCode: string } | null }): boolean {
+  if (e.excludeFromPnl) return false;
+  if ((e.accountOverride ?? "").trim() === INVESTMENT_ACCOUNT_CODE) return false;
+  if (!e.subCategory) return true;
+  return e.subCategory.inPnl && e.subCategory.accountCode.trim() !== INVESTMENT_ACCOUNT_CODE;
+}
+
 export interface PnlActuals {
   revenue: number;
   /** Chi phí trực tiếp. */
   cogs: number;
-  /** Chi phí nhân sự (không gồm delivery). Lương từ HR (kỳ Paid) cộng vào ở đợt sheet 08. */
+  /** Chi phí nhân sự (không gồm delivery) — OGS-446: khoản chi Payroll của CC02–CC04 (CC01 nằm ở Chi phí trực tiếp). */
   staff: number;
   sales: number;
   ga: number;

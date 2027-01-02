@@ -446,3 +446,16 @@ test("OGS-362 AC3 / AC5: tiền Tab 1 đủ chữ số (không rút gọn); ki�
   assert.ok(read("src/components/ceo/radar/radar-ui.tsx").includes('useContext(RadarEmptyTextContext) ?? t("na")'));
   assert.ok(read("src/components/ceo/radar/plan-screen.tsx").includes("<RadarEmptyTextContext.Provider value={empty}>"));
 });
+
+test("OGS-446: Payroll chưa gán nhóm CEO của CC01 (delivery) → Chi phí trực tiếp như tab P&L; tổng chi / Lợi nhuận = tổng khoản chi P&L", () => {
+  const a = planActualsOf({
+    revenue: 1_000,
+    expenses: [{ ...payroll(300, null), ccCode: "CC01" }, { ...payroll(200, null), ccCode: "CC02" }, { ...payroll(50, "SALARY"), ccCode: "CC01" }],
+    assignedGroups: ["SALARY"],
+  });
+  assert.equal(a.direct, 300);
+  assert.equal(a.other, 200);
+  assert.equal(a.salary, 50);
+  assert.equal(a.expenseTotal, 550);
+  assert.equal(a.profit, 450);
+});

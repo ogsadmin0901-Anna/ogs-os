@@ -236,6 +236,10 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs439-doi-ma-khach-thu-abc` (OGS-439, **chỉ xem trước**, `data-fix-ogs439.ts`): khách thử «Abc» (id s105k7giumnohmn3c8530wf4) mà
   `prisma/sql/2027-01-02-ogs439-doi-ma-khach-thu-abc.sql` sẽ đổi mã CUS001 → TEST-ABC (Anna chốt 02/01/2027, không xoá khách, không đụng
   Couple TX). Đã có khách khác mang mã TEST-ABC → ghi chú "CHẶN", file không đổi. Đã đổi / đã xoá → 0 dòng. Chọn bằng `--only OGS-439`.
+- `ogs446-*` (OGS-446, **chỉ xem trước**, `data-fix-ogs446.ts`): 4 mục theo 4 câu UPDATE của `prisma/sql/2027-01-02-ogs446-pnl-khop-fo.sql` —
+  Sub-category Payroll → Ghi P&L = Có (trừ 3335 / 3331 / 242 / 1281); 2 dòng «Chứng chỉ tiền gửi Bảo Lộc» (16/12 + 29/12/2026) → Sub-category
+  «Tiền gửi / Đầu tư»; INV-2026-041 Loại thu cọc / thu hộ → Dịch vụ (ghi chú có nguồn tạo, người tạo, lần sửa cuối, nhật ký); dự án id
+  xcvptvb0jwnlbrkrzz3p3y6g PRJ021 → PRJ016 (đã có dự án khác mang PRJ016 → "CHẶN"). File đã chạy → 0 dòng. Chọn bằng `--only OGS-446`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB

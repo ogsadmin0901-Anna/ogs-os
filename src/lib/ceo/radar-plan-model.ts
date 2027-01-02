@@ -118,6 +118,8 @@ export interface PlanExpenseFact {
   /** Category của khoản chi (fincat_*); null = khoản chi cũ. */
   categoryId: string | null;
   hasContract: boolean;
+  /** OGS-446: mã Cost Center (Payroll chưa gán nhóm CEO của CC01 → Chi phí trực tiếp, như tab P&L). Thiếu = không biết. */
+  ccCode?: string | null;
   /** Nhóm CEO của Sub-category (chỉ tính khi Sub-category thuộc Payroll). */
   ceoGroup: CeoGroup | null;
   /** Category của Sub-category (để chắc Sub-category thuộc Payroll). */

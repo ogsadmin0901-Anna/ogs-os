@@ -607,3 +607,54 @@ test("OGS-439: chữ ký kế hoạch đổi khi lần thu / số tiền cập n
   assert.notEqual(importSignature(a), importSignature(b));
   assert.equal(importSignature(a), importSignature(planSheet03Import([fileRow(5, rec)], lookups({ freeBanks: [bank()] }))));
 });
+
+// ---------- OGS-446: Project_ID chưa có trên OS chỉ Cảnh báo khi khách tìm được; Loại thu lệch không ghi đè ----------
+
+test("OGS-446 AC6: INV-2026-050 — Project_ID PRJ016 + Contract_ID CON022 chưa có, Customer_ID có → Cảnh báo, tạo không gắn dự án, giữ mã gốc", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-050", contractCode: "CON022", projectCode: "PRJ016", gross: 59_875_200, revenueRecognitionDate: "2026-12-24", issueDate: "2026-12-24", dueDate: "2027-01-24", servicePeriod: "2026-12" }));
+  const plan = planSheet03Import([fileRow(5, rec)], lookups());
+  assert.deepEqual(
+    plan.rows.map((r) => [r.label, r.issues.map((i) => i.code), r.warnings.map((w) => `${w.code}:${w.value}`)]),
+    [["WARN", [], ["contractNotLinked:CON022", "projectNotLinked:PRJ016"]]],
+  );
+  assert.equal(plan.creates.length, 1);
+  const c = plan.creates[0];
+  assert.equal(c.projectId, null);
+  assert.equal(c.sourceProjectCode, "PRJ016");
+  assert.equal(c.customerId, "cus6");
+  assert.equal(c.amountExVat, 55_440_000);
+  // 27 cột OS sẽ tính hiện lại mã gốc → không báo lệch Project_ID.
+  assert.ok(!plan.rows[0].diffs.some((d) => d.col === "Project_ID"));
+  assert.equal(sheet03Record(source({ projectCode: null, sourceProjectCode: "PRJ016" })).Project_ID, "PRJ016");
+});
+
+test("OGS-446 AC7: sau khi đổi PRJ021 → PRJ016 trên OS, nhập lại thì INV-2026-050 gắn đúng dự án đó (không cảnh báo dự án)", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-050", contractCode: "CON022", projectCode: "PRJ016" }));
+  const plan = planSheet03Import([fileRow(5, rec)], lookups({ projects: new Map([["PRJ016", [{ id: "xcvptvb0jwnlbrkrzz3p3y6g", code: "PRJ016" }]]]) }));
+  assert.deepEqual(plan.rows[0].warnings.map((w) => w.code), ["contractNotLinked"]);
+  assert.equal(plan.creates[0].projectId, "xcvptvb0jwnlbrkrzz3p3y6g");
+  assert.equal(plan.creates[0].sourceProjectCode, null);
+});
+
+test("OGS-446: Project_ID và Customer_ID đều không tìm thấy → vẫn Lỗi; hóa đơn đã có mà Project_ID chưa có → Cảnh báo chỉ đối chiếu", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-051", projectCode: "PRJ099" }));
+  const both = planSheet03Import([fileRow(5, rec, { Customer_ID: "CUS999" })], lookups());
+  assert.deepEqual(both.rows[0].issues.map((i) => i.code), ["customerNotFound", "projectNotFound"]);
+  assert.equal(both.creates.length, 0);
+  const osRec = sheet03Record(source({ code: "INV-2026-052" }));
+  const existing = planSheet03Import([fileRow(5, osRec, { Project_ID: "PRJ099" })], lookups({ invoices: new Map([["INV-2026-052", osRec]]) }));
+  assert.equal(existing.rows[0].label, "DIFF");
+  assert.deepEqual(existing.rows[0].warnings.map((w) => `${w.code}:${w.value}`), ["projectNotFoundExisting:PRJ099"]);
+  assert.equal(existing.creates.length, 0);
+});
+
+test("OGS-446 (G3): hóa đơn đã có, Loại thu trên OS (Đặt cọc) khác file (Dịch vụ) → Cảnh báo, KHÔNG ghi đè Loại thu", () => {
+  const osRec = sheet03Record(source({ code: "INV-2026-041", revenueType: "DEPOSIT" }));
+  const plan = planSheet03Import([fileRow(5, { ...osRec, "Revenue Type": "Dịch vụ" })], lookups({ invoices: new Map([["INV-2026-041", osRec]]) }));
+  const row = plan.rows[0];
+  assert.equal(row.label, "DIFF");
+  assert.deepEqual(row.warnings.map((w) => `${w.code}:${w.value}`), ["revenueTypeKept:Đặt cọc → Dịch vụ"]);
+  assert.deepEqual(row.diffs.map((d) => d.col), ["Revenue Type"]);
+  assert.equal(plan.creates.length, 0);
+  assert.equal(plan.updates.length, 0);
+});

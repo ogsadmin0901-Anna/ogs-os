@@ -30,6 +30,10 @@ import { bankPaymentsOverAmount, PAY_TOLERANCE } from "@/lib/finance/expense-tab
 // THUẦN (không DB, không giờ hệ thống). Test: bank-fo-sheet-model.test.ts. Đọc file: locateFoSheet05 (bank-sheet05-model.ts) +
 // locateSheet06 (bank-sheet06-model.ts); ghi DB: src/actions/finance-bank-sheet.ts.
 //  - Chỉ thêm dòng mới; khoá chống trùng: sheet 05 = Bank_Txn_ID (+ Key như Nhập sao kê), bảng A = Match_ID, bảng B = Tháng.
+//  - OGS-446 (nhập lại 05/06 bị báo trùng): bộ đếm MAT trước đây chỉ đẩy theo dòng nhập được → OS tự cấp lại đúng số MAT của dòng FO bị bỏ
+//    qua (chứng từ chưa có) cho dòng khớp khác (khớp tay, thêm đợt chi) → nhập lại thì dòng FO đụng mã, bị coi là "đã có". Nay: bảng A so
+//    thêm theo NỘI DUNG (giao dịch NH + chứng từ + số tiền) — cùng nội dung = đã có; Match_ID đã có trên OS mà khác cả giao dịch lẫn chứng từ = trùng
+//    mã → dòng Mới, OS cấp mã mới (renumber). Lúc lưu đẩy bộ đếm MAT tới số lớn nhất của MỌI dòng bảng A trong file (reserveMatchSeq).
 //  - Dòng đã có mà ô nhập khác OS → danh sách lệch; chỉ ghi đè dòng người dùng chọn. Dòng lệch rơi vào tháng đã chốt (ngày trên OS hoặc
 //    ngày trong file) → không cho chọn (lý do periodLocked). Dòng khớp "OS (cũ)" chỉ cập nhật được Ghi chú (lý do legacy).
 //  - Lỗi: ô sai định dạng, khoá lặp trong file, bảng A trỏ tới Bank_Txn_ID chưa có (trên OS lẫn trong sheet 05 của chính file) hoặc chứng từ
@@ -101,10 +105,12 @@ export interface FoDiffRow {
 
 export type FoCounts = Record<FoTable, { new: number; dup: number; error: number }>;
 
-/** Dòng khớp sẽ tạo (giữ Match_ID của file). */
+/** Dòng khớp sẽ tạo (giữ Match_ID của file; OGS-446: renumber → Match_ID của file đã bị dòng khớp KHÁC trên OS dùng, OS cấp mã mới lúc lưu). */
 export interface NewMatchPlan {
   line: number;
+  /** Match_ID của file (renumber = true: chỉ để hiện / báo, mã lưu do OS cấp). */
   code: string;
+  renumber?: boolean;
   bankCode: string;
   docType: DocType;
   docCode: string;
@@ -186,6 +192,11 @@ export interface FoPlan {
   creates: { bank: NewBankTxnPlan[]; matches: NewMatchPlan[]; months: NewMonthPlan[] };
   /** id dòng lệch → cập nhật (chỉ dòng không bị chặn). */
   updates: Map<string, FoUpdate>;
+  /**
+   * OGS-446: số MAT-NNNN lớn nhất trong bảng A của file (MỌI dòng, kể cả dòng Lỗi bị bỏ qua) — lúc lưu đẩy bộ đếm MAT lên tới số này để OS
+   * không tự cấp trùng Match_ID của dòng FO sẽ nhập lại sau (nguyên nhân "báo trùng" khi nhập lại 05/06). 0 = không có.
+   */
+  reserveMatchSeq: number;
 }
 
 export const diffRowId = (table: FoTable, key: string) => `${table}:${key}`;
@@ -236,6 +247,13 @@ const orNull = (v: string) => (v ? v : null);
 /** Số tiền chênh lệch dạng "1.234" (chữ trong câu báo lỗi). */
 const vndText = (n: number) => Math.round(n).toLocaleString("vi-VN");
 
+/** OGS-446: khoá nội dung của 1 dòng khớp — giao dịch NH + loại chứng từ + mã chứng từ (không phân biệt hoa thường) + số tiền khớp. */
+const contentKey = (bankCode: string, docType: string, docCode: string, amount: number) =>
+  `${codeKey(bankCode)}|${docType.trim().toUpperCase()}|${codeKey(docCode)}|${Math.round(amount)}`;
+const sameBank = (m: ExistingMatch, bankCode: string) => codeKey(String(m.record.Bank_Txn_ID ?? "")) === codeKey(bankCode);
+const sameDoc = (m: ExistingMatch, docType: string, docCode: string) =>
+  String(m.record["Doc Type"] ?? "") === docType && codeKey(String(m.record.Doc_ID ?? "")) === codeKey(docCode);
+
 function planMatches(
   rows: readonly Sheet06FileRow<Sheet06AColumn>[],
   lk: FoLookups,
@@ -251,6 +269,13 @@ function planMatches(
   for (const r of rows) {
     const k = codeKey(r.cells.Match_ID ?? "");
     idCount.set(k, (idCount.get(k) ?? 0) + 1);
+  }
+  // OGS-446: dòng khớp đã có theo nội dung (giao dịch NH + loại + mã chứng từ + số tiền) — cùng nội dung là cùng dòng khớp dù Match_ID khác (vd dòng
+  // OS tự cấp mã khi khớp tay ở Đối soát / thêm đợt chi) → không tạo dòng thứ 2.
+  const byContent = new Map<string, ExistingMatch>();
+  for (const m of lk.matches.values()) {
+    const k = contentKey(String(m.record.Bank_Txn_ID ?? ""), String(m.record["Doc Type"] ?? ""), String(m.record.Doc_ID ?? ""), Number(m.record["Amount matched"] ?? 0));
+    if (!byContent.has(k)) byContent.set(k, m);
   }
   const counts = { new: 0, dup: 0, error: 0 };
   for (const r of rows) {
@@ -284,7 +309,12 @@ function planMatches(
     else amount = money.value;
     if (note.length > NOTE_MAX) issues.push({ code: "textTooLong", col: "Ghi chú", value: String(NOTE_MAX) });
     if (source.length > SOURCE_MAX) issues.push({ code: "textTooLong", col: "Nguồn khớp", value: String(SOURCE_MAX) });
-    const existing = lk.matches.get(key);
+    // OGS-446: Match_ID của file đã có trên OS nhưng trỏ tới giao dịch NH KHÁC và chứng từ KHÁC → trùng mã (OS tự cấp cùng số MAT cho dòng
+    // khớp khác), không phải cùng dòng → tạo dòng mới với mã OS cấp (renumber). Khác 1 trong 2 → vẫn là cùng dòng đã sửa (danh sách lệch).
+    const byCode = lk.matches.get(key);
+    const sameContent = docType && bankCode && docCode && amount > 0 ? byContent.get(contentKey(bankCode, docType, docCode, amount)) : undefined;
+    const codeClash = !!byCode && !sameContent && !!docType && !sameBank(byCode, bankCode) && !sameDoc(byCode, docType, docCode);
+    const existing = sameContent ?? (codeClash ? undefined : byCode);
     const unapprovedExp = docType === "EXP" && !!docCode && lk.unapprovedExpenseCodes.has(codeKey(docCode));
     if (!existing && unapprovedExp) issues.push({ code: "expenseNotApproved", col: "Doc_ID", value: docCode });
     // OGS-432: số tiền của dòng EXP mới (sẽ tạo đợt chi) — kiểm ngay, báo đúng dòng thay vì chặn lúc lưu.
@@ -324,7 +354,17 @@ function planMatches(
         bankAllocated.set(expUse.bank, (bankAllocated.get(expUse.bank) ?? osBank?.allocated ?? 0) + amount);
       }
       counts.new++;
-      out.creates.matches.push({ line: r.line, code: id, bankCode, docType, docCode, amount, source: source || MATCH_SOURCE.MANUAL, note: orNull(note) });
+      out.creates.matches.push({
+        line: r.line,
+        code: id,
+        ...(codeClash ? { renumber: true } : {}),
+        bankCode,
+        docType,
+        docCode,
+        amount,
+        source: source || MATCH_SOURCE.MANUAL,
+        note: orNull(note),
+      });
       continue;
     }
     counts.dup++;
@@ -437,6 +477,7 @@ export function planFoImport(file: FoFile, lk: FoLookups): FoPlan {
     diffs: [],
     creates: { bank: [], matches: [], months: [] },
     updates: new Map(),
+    reserveMatchSeq: Math.max(0, ...file.sheet06A.map((r) => matSeqOf(r.cells.Match_ID ?? "") ?? 0).filter((n) => n < 1_000_000_000)),
   };
   const bankAlias = planBank(file.sheet05, lk, out);
   const newBanks = new Map(out.creates.bank.filter((b) => b.code).map((b) => [codeKey(b.code!), b.date]));

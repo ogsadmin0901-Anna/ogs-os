@@ -6943,6 +6943,9 @@ model FinInvoice {
   /// OGS-412: Contract_ID gốc của file sheet 03 khi Nhập Excel mà OS chưa có hợp đồng đó (contractId để trống) — giữ để sau gắn lại.
   /// Drawer chi tiết / Xuất Excel hiện mã này ở ô Contract_ID khi hóa đơn chưa gắn hợp đồng. Hóa đơn khác NULL.
   sourceContractCode String?        @map("source_contract_code") @db.VarChar(60)
+  /// OGS-446: Project_ID gốc của file sheet 03 khi Nhập Excel mà OS chưa có dự án đó (khách tìm được → chỉ Cảnh báo, projectId để trống) —
+  /// giữ để sau gắn lại. Drawer / Xuất Excel hiện mã này ở ô Project_ID khi hóa đơn chưa gắn dự án. Hóa đơn khác NULL.
+  sourceProjectCode  String?        @map("source_project_code") @db.VarChar(60)
   createdById     String?           @db.VarChar(30)
   createdBy       User?             @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt       DateTime          @default(now()) @db.Timestamptz()

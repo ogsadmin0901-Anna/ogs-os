@@ -191,6 +191,8 @@ export interface Sheet03Source {
   paymentMethod: PaymentMethod | null;
   /** OGS-412: Contract_ID gốc của file khi Nhập Excel mà OS chưa có hợp đồng — hiện ở ô Contract_ID khi hóa đơn chưa gắn hợp đồng. */
   sourceContractCode?: string | null;
+  /** OGS-446: Project_ID gốc của file khi Nhập Excel mà OS chưa có dự án — hiện ở ô Project_ID khi hóa đơn chưa gắn dự án. */
+  sourceProjectCode?: string | null;
 }
 
 /** Số / link hóa đơn: số hóa đơn; chưa có số thì link chứng từ. */
@@ -205,7 +207,7 @@ export function sheet03Record(s: Sheet03Source): Sheet03Record {
     Invoice_ID: s.code,
     Contract_ID: s.contractCode ?? s.sourceContractCode ?? null,
     Customer_ID: s.customerCode,
-    Project_ID: s.projectCode,
+    Project_ID: s.projectCode ?? s.sourceProjectCode ?? null,
     "Khách hàng (auto)": s.customerOnlyName,
     "Revenue Type": REVENUE_TYPE_LABEL[s.revenueType],
     "Account_Code (auto)": null,
@@ -477,12 +479,19 @@ export const isCreateLabel = (l: ImportLabel): boolean => l === "NEW" || l === "
  *  - customerBlankFinancial / customerNotFoundFinancial: dòng Thu nhập tài chính không có / không tìm thấy Customer_ID → không gắn khách.
  *  - contractNotLinked: dòng Mới, Contract_ID chưa có trên OS → tạo không gắn hợp đồng, giữ mã gốc.
  *  - contractNotFound: hóa đơn đã có, Contract_ID chưa có trên OS → chỉ đối chiếu.
+ *  - OGS-446 projectNotLinked: dòng Mới, Project_ID chưa có trên OS mà Customer_ID tìm được → tạo không gắn dự án, giữ mã gốc (sourceProjectCode).
+ *  - OGS-446 projectNotFoundExisting: hóa đơn đã có, Project_ID chưa có trên OS (khách tìm được) → chỉ đối chiếu.
+ *  - OGS-446 revenueTypeKept: hóa đơn đã có mà Loại thu trên OS khác file → KHÔNG ghi đè (G3), báo để Finance sửa tay nếu cần.
  */
 export type ImportWarningCode =
   | "customerBlankFinancial"
   | "customerNotFoundFinancial"
   | "contractNotLinked"
   | "contractNotFound"
+  // OGS-446:
+  | "projectNotLinked"
+  | "projectNotFoundExisting"
+  | "revenueTypeKept"
   // OGS-439:
   | "dueBeforeIssue"
   | "collectedNoDate"
@@ -621,6 +630,8 @@ export interface NewInvoicePlan {
   contractId: string | null;
   /** OGS-412: Contract_ID gốc của file khi OS chưa có hợp đồng đó (contractId null); còn lại null. */
   sourceContractCode: string | null;
+  /** OGS-446: Project_ID gốc của file khi OS chưa có dự án đó (projectId null — khách tìm được); còn lại null. */
+  sourceProjectCode: string | null;
   projectId: string | null;
   revenueType: RevenueType;
   installment: string | null;
@@ -817,8 +828,18 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
     if (contractCode && !contract) warnings.push({ code: existing ? "contractNotFound" : "contractNotLinked", col: "Contract_ID", value: contractCode });
     const projectCode = text(v.Project_ID);
     const projectHits = projectCode ? (lk.projects.get(codeKey(projectCode)) ?? []) : [];
-    if (projectCode && projectHits.length === 0) issues.push({ code: "projectNotFound", col: "Project_ID", value: projectCode });
+    // OGS-446: Project_ID chưa có trên OS mà Customer_ID tìm được → Cảnh báo (như Contract_ID): dòng Mới tạo không gắn dự án, giữ mã gốc;
+    // hóa đơn đã có chỉ đối chiếu. Khách cũng không tìm thấy (hoặc không có khách) → vẫn Lỗi.
+    const projectMissing = !!projectCode && projectHits.length === 0;
+    if (projectMissing && customer) warnings.push({ code: existing ? "projectNotFoundExisting" : "projectNotLinked", col: "Project_ID", value: projectCode });
+    else if (projectMissing) issues.push({ code: "projectNotFound", col: "Project_ID", value: projectCode });
     if (projectHits.length > 1) issues.push({ code: "projectAmbiguous", col: "Project_ID", value: projectCode ?? "" });
+
+    // OGS-446 (G3): hóa đơn đã có mà Loại thu trên OS khác file (vd INV-2026-041 "Đặt cọc" trên OS, file "Dịch vụ") → không ghi đè, chỉ báo.
+    const osRevenueType = existing ? parseRevenueType(String(existing["Revenue Type"] ?? "")) : null;
+    if (existing && revenueType && osRevenueType && osRevenueType !== revenueType) {
+      warnings.push({ code: "revenueTypeKept", col: "Revenue Type", value: `${REVENUE_TYPE_LABEL[osRevenueType]} → ${REVENUE_TYPE_LABEL[revenueType]}` });
+    }
 
     let expected: Sheet03Record | null = existing ?? null;
     let plan: NewInvoicePlan | null = null;
@@ -865,6 +886,7 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
           customerId: customer?.id ?? null,
           contractId: contract?.id ?? null,
           sourceContractCode: contract ? null : contractCode,
+          sourceProjectCode: projectMissing && !contract?.projectId ? projectCode : null,
           projectId: project?.id ?? contract?.projectId ?? null,
           revenueType,
           installment: text(v.Đợt),
@@ -934,6 +956,7 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
         customerCode: customer ? customerCode : null,
         customerOnlyName: customer?.name ?? null,
         projectCode: project?.code ?? contract?.projectCode ?? null,
+        sourceProjectCode: plan.sourceProjectCode,
         revenueType: plan.revenueType,
         installment: plan.installment,
         invoiceNo: plan.invoiceNo,

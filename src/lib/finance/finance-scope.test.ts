@@ -8,6 +8,8 @@ import {
   invoiceDateWhere,
   invoiceScope,
   PNL_EXPENSE_WHERE,
+  INVESTMENT_ACCOUNT_CODE,
+  NON_INVESTMENT_EXPENSE_WHERE,
   receivedLegWhere,
   recognitionDateWhere,
   taskDeadlineWhere,
@@ -81,8 +83,22 @@ test("OGS-203: Client của hóa đơn = khách lưu ở hóa đơn; hóa đơn 
   });
 });
 
-test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L; OGS-432: bỏ khoản Không ghi P&L / có Account override", () => {
-  assert.deepEqual(PNL_EXPENSE_WHERE, { excludeFromPnl: false, OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] });
+test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L; OGS-432: bỏ khoản Không ghi P&L / có Account override; OGS-446: luôn bỏ tiền gửi TK 1281", () => {
+  assert.deepEqual(PNL_EXPENSE_WHERE, {
+    excludeFromPnl: false,
+    AND: [{ OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] }, NON_INVESTMENT_EXPENSE_WHERE],
+  });
+});
+
+test("OGS-446: khoản chi không phải tiền gửi = Account override trống / khác 1281 VÀ Sub-category trống / khác TK 1281 (không dùng NOT — giữ dòng NULL)", () => {
+  assert.equal(INVESTMENT_ACCOUNT_CODE, "1281");
+  assert.deepEqual(NON_INVESTMENT_EXPENSE_WHERE, {
+    AND: [
+      { OR: [{ accountOverride: null }, { accountOverride: { not: "1281" } }] },
+      { OR: [{ subCategoryId: null }, { subCategory: { is: { accountCode: { not: "1281" } } } }] },
+    ],
+  });
+  assert.ok(!JSON.stringify(NON_INVESTMENT_EXPENSE_WHERE).includes('"NOT"'));
 });
 
 test("Client = Không gắn → dự án không gắn khách, không gắn phụ lục (hoặc không có dự án)", () => {
