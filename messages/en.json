@@ -16252,7 +16252,11 @@
           "activities": "{count, plural, one {# care activity} other {# care activities}}",
           "comments": "{count, plural, one {# comment} other {# comments}}",
           "insights": "{count, plural, one {# customer insight} other {# customer insights}}",
-          "campaigns": "{count, plural, one {# outreach campaign} other {# outreach campaigns}}"
+          "campaigns": "{count, plural, one {# outreach campaign} other {# outreach campaigns}}",
+          "drafts": "{count, plural, one {# proposal draft} other {# proposal drafts}}",
+          "changeLogs": "{count, plural, one {# change history entry} other {# change history entries}}",
+          "payments": "{count, plural, one {# collection} other {# collections}}",
+          "contacts": "{count, plural, one {# contact} other {# contacts}}"
         },
         "dong": "Close",
         "dangLuu": "Saving…",
@@ -16285,7 +16289,20 @@
         "khongXoaDuocNhieu": "{n} clients couldn't be deleted",
         "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
         "khongTimThay": "Client not found (it may have been deleted)",
-        "thaoTacNhan": "Brand actions"
+        "thaoTacNhan": "Brand actions",
+        "thaoTacKhach": "Actions for client {name}",
+        "xoa": "Delete",
+        "xoaHanKhachHoi": "Permanently delete client {name}?",
+        "xoaHan": "Delete permanently",
+        "dangKiem": "Checking data linked to this client…",
+        "khongKiemDuoc": "Couldn't check the client's data, try again later",
+        "chanXoaHan": "Can't delete because the client still has:",
+        "chuaDocDuocSo": "Couldn't read all of the client's data.",
+        "lyDoChan": "This is real data (Finance, projects, tasks, contacts…) so it isn't deleted along. Handle these items first, then delete again.",
+        "seXoaKem": "Will be deleted along with the client:",
+        "khongCoDuLieuKem": "The client has no linked data — only the client profile is deleted.",
+        "goNhanViec": "{count, plural, one {# task carrying a brand of this client will be unlinked from the brand and the client — the task is kept.} other {# tasks carrying a brand of this client will be unlinked from the brand and the client — the tasks are kept.}}",
+        "canhBaoXoaHan": "This cannot be undone. The deletion is recorded in the audit log."
       },
       "work": {
         "aria": "Client work",
@@ -20170,6 +20187,7 @@
     "clientDeleteKhongThayNhan": "Brand not found",
     "clientDeleteNhanCoDuLieu": "The brand still has {summary} — can't delete. Hide the brand instead",
     "clientDeleteKhachCoDuLieu": "The client still has {summary} — can't delete. Set the status to Inactive instead",
+    "clientPurgeKhachCoDuLieuThat": "The client has {summary} — real data that can't be deleted along. Handle these items first",
     "kanbanViecCanDuyet": "This task needs approval — move it to Review",
     "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done",
     "myWorkOrderSapXepSai": "Invalid sort option",
