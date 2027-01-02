@@ -37,13 +37,18 @@ export async function periodChecklists(months: readonly string[]): Promise<Map<s
   const range = { gte: day(`${sorted[0]}-01`), lt: day(`${nextMonth(sorted[sorted.length - 1])}-01`) };
   // Đếm tổng hợp ở DB theo tháng (góp ý Review: không đọc từng GD / khoản chi). Tháng theo cột @db.Date (lịch VN, như monthKeyOf).
   const [bankRows, unclassifiedRows, invoicesNoDate] = await Promise.all([
-    // GD NH chưa khớp: |Số tiền − Σ số đã khớp| > 1₫ — cùng luật unmatchedOf của Tổng quan (UNMATCHED_TOLERANCE_VND).
+    // GD NH chưa khớp: |Số tiền − Σ số đã khớp| > 1₫ — cùng luật unmatchedOf của Tổng quan (UNMATCHED_TOLERANCE_VND). OGS-451: chiều Ra
+    // đã khớp đúng Money Out + Phí + VAT phí (giao dịch thẻ) cũng là đã khớp.
     db.$queryRaw<{ month: string; n: bigint }[]>`
       SELECT to_char(t."date", 'YYYY-MM') AS month, COUNT(*) AS n
       FROM "fin_bank_txn" t
       LEFT JOIN (SELECT "bank_txn_id", SUM("amount") AS matched FROM "fin_bank_match" GROUP BY "bank_txn_id") m ON m."bank_txn_id" = t."id"
       WHERE t."date" >= ${range.gte} AND t."date" < ${range.lt}
         AND ABS(t."amount" - COALESCE(m.matched, 0)) > ${UNMATCHED_TOLERANCE_VND}
+        AND NOT (
+          t."direction" <> 'IN' AND t."amount" > 0 AND COALESCE(t."fee", 0) + COALESCE(t."fee_vat", 0) > 0
+          AND ABS(t."amount" + COALESCE(t."fee", 0) + COALESCE(t."fee_vat", 0) - COALESCE(m.matched, 0)) <= ${UNMATCHED_TOLERANCE_VND}
+        )
       GROUP BY 1`,
     // "Chưa phân loại" = khoản chi chưa có Category (như lọc "Chưa phân loại" của tab Chi phí — OGS-203).
     db.$queryRaw<{ month: string; n: bigint }[]>`

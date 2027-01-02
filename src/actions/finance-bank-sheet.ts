@@ -20,7 +20,7 @@ import { ymd } from "@/lib/finance/finance-model";
 import { legForBankMatch } from "@/lib/finance/bank-match-sync";
 import { syncDepositsFromBank } from "@/lib/finance/deposit-queries";
 import { foWorkbookFromUpload, type FoSourceError } from "@/lib/finance/bank-sheet-source";
-import { bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
+import { amountWithFeesOf, bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
 import { codeKey, locateSheet06, monthInputsOf, type Sheet06FileError } from "@/lib/finance/bank-sheet06-model";
 import {
   foSignature,
@@ -102,7 +102,8 @@ async function loadLookups(): Promise<FoLookups> {
         { payable: expensePayableOf(payablePartsOf(e)), paid: paidOf.get(e.id) ?? 0, date: ymd(e.date)!, fx: (e.fxFeeAmount != null && Number(e.fxFeeAmount) > 0) || (e.fxFeePct != null && Number(e.fxFeePct) > 0) },
       ]),
     ),
-    bankPayments: new Map(banks.filter((b) => b.direction === "OUT").map((b) => [codeKey(b.code), { amount: b.amount, allocated: bankPaid.get(b.id) ?? 0 }])),
+    // OGS-451: trần đợt chi trên 1 BNK = Money Out + Phí + VAT phí (cùng luật assertPaymentBank).
+    bankPayments: new Map(banks.filter((b) => b.direction === "OUT").map((b) => [codeKey(b.code), { amount: amountWithFeesOf(b), allocated: bankPaid.get(b.id) ?? 0 }])),
     statements: new Map(recon.months.filter((m) => m.hasStatement).map((m) => [m.month, monthInputsOf(m.record)])),
     lockedMonths,
   };

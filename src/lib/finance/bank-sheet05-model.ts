@@ -98,6 +98,14 @@ export interface Sheet05Source {
 export const moneyInOf = (s: Pick<Sheet05Source, "direction" | "amount">) => (s.direction === "IN" ? s.amount : 0);
 export const moneyOutOf = (s: Pick<Sheet05Source, "direction" | "amount">) => (s.direction === "IN" ? 0 : s.amount);
 
+/**
+ * OGS-451: mức "có phí" khi đối soát giao dịch chiều Ra = Money Out + Phí + VAT phí (giao dịch thẻ: Tổng phải trả của khoản chi đã gồm phí
+ * ngoại tệ). Chiều Vào / Money Out = 0 → đúng số tiền giao dịch (không cộng phí). Dùng chung trạng thái, gợi ý khớp, trần đợt chi trên 1 BNK.
+ */
+export function amountWithFeesOf(s: { direction: string; amount: number; fee: number | null; feeVat: number | null }): number {
+  return moneyOutOf(s) > 0 ? s.amount + (s.fee ?? 0) + (s.feeVat ?? 0) : s.amount;
+}
+
 /** Chiều + Số tiền từ Money In / Money Out (một dòng chỉ có 1 trong 2). Cả 2 bằng 0 → giữ `fallback` (dòng chỉ có phí…). */
 export function directionOf(moneyIn: number, moneyOut: number, fallback: "IN" | "OUT" = "OUT"): { direction: "IN" | "OUT"; amount: number } {
   if (moneyIn > 0) return { direction: "IN", amount: moneyIn };

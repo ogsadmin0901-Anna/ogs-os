@@ -1,4 +1,5 @@
 import {
+  amountWithFeesOf,
   parseBankMoney,
   parseSignedMoney,
   planSheet05Import,
@@ -166,7 +167,7 @@ export interface FoLookups {
    * ngoại tệ không. Thiếu khoản → không kiểm số (máy chủ vẫn kiểm lúc lưu).
    */
   expenseMoney?: ReadonlyMap<string, { payable: number; paid: number; date: string; fx: boolean }>;
-  /** OGS-432: giao dịch NH đã có (codeKey) → số tiền + Σ đợt chi đang gắn. */
+  /** OGS-432: giao dịch NH đã có (codeKey) → trần đợt chi (OGS-451: Money Out + Phí + VAT phí) + Σ đợt chi đang gắn. */
   bankPayments?: ReadonlyMap<string, { amount: number; allocated: number }>;
   /** Tháng đã có dòng sao kê ở bảng B → 4 số đã nhập. */
   statements: ReadonlyMap<string, MonthInputs>;
@@ -481,7 +482,7 @@ export function planFoImport(file: FoFile, lk: FoLookups): FoPlan {
   };
   const bankAlias = planBank(file.sheet05, lk, out);
   const newBanks = new Map(out.creates.bank.filter((b) => b.code).map((b) => [codeKey(b.code!), b.date]));
-  const newBankAmounts = new Map(out.creates.bank.filter((b) => b.code && b.direction === "OUT").map((b) => [codeKey(b.code!), b.amount]));
+  const newBankAmounts = new Map(out.creates.bank.filter((b) => b.code && b.direction === "OUT").map((b) => [codeKey(b.code!), amountWithFeesOf(b)]));
   planMatches(file.sheet06A, lk, newBanks, bankAlias, out, newBankAmounts);
   planMonths(file.sheet06B, lk, out);
   return out;

@@ -11,6 +11,7 @@ import { fullYearOf, inPeriod, isYearPeriod, missingMonthsOf, yearMonths } from 
 //    FO) — OGS-449, Anna 02/01/2027, thay luật "không cộng dồn" ngày 30/12. Tiền ra gồm phí + VAT phí. Cuối kỳ = Đầu kỳ + Vào − Ra. Chênh lệch = Cuối kỳ −
 //    Closing sao kê: chỉ hiện, không tự điều chỉnh. MỘT hàm cho Finance và CEO Command Center: Đầu / Vào / Ra / Cuối qua bankBalanceOf (bank-balance-model.ts, OGS-401).
 //  - Gợi ý khớp đơn giản: cùng số tiền (±1 ₫), ngày lệch ≤ 7 — chỉ là gợi ý, người có quyền bấm xác nhận mới tạo dòng khớp.
+//  - OGS-451: giao dịch chiều Ra có 2 mức so số tiền — Money Out, và Money Out + Phí + VAT phí (giao dịch thẻ) — cho trạng thái và gợi ý.
 
 /** Sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. OGS-449: + Tiền gửi & CCTG. */
 export const BANK_SUBTABS = ["transactions", "reconciliation", "deposits"] as const;
@@ -27,13 +28,16 @@ export function isBankReconStatus(v: unknown): v is BankReconStatus {
 }
 
 /**
- * Trạng thái 1 giao dịch theo số đã phân bổ (tổng Amount matched các dòng khớp của giao dịch) so với số tiền giao dịch:
- * |đã phân bổ − số tiền| ≤ 1 ₫ → Đã khớp; chưa phân bổ đồng nào → Chưa khớp; vượt số tiền → Chênh lệch; còn lại → Khớp một phần.
+ * Trạng thái 1 giao dịch theo số đã phân bổ (tổng Amount matched các dòng khớp của giao dịch) so với số tiền giao dịch.
+ * OGS-451 (PO chốt Q1 = A): giao dịch chiều Ra có 2 mức — Money Out (`amount`) và Money Out + Phí + VAT phí (`amountWithFees`):
+ * bằng 1 trong 2 mức (±1 ₫) → Đã khớp; chưa phân bổ đồng nào → Chưa khớp; vượt mức có phí → Chênh lệch; còn lại (dưới Money Out, hoặc
+ * giữa 2 mức) → Khớp một phần. Không truyền `amountWithFees` (chiều Vào / không phí) → 1 mức như cũ.
  */
-export function bankReconStatusOf(allocated: number, amount: number): BankReconStatus {
-  if (Math.abs(allocated - amount) <= RECON_AMOUNT_TOLERANCE) return "MATCHED";
+export function bankReconStatusOf(allocated: number, amount: number, amountWithFees: number = amount): BankReconStatus {
+  const near = (level: number) => Math.abs(allocated - level) <= RECON_AMOUNT_TOLERANCE;
+  if (near(amount) || near(amountWithFees)) return "MATCHED";
   if (allocated <= 0) return "UNMATCHED";
-  if (allocated > amount) return "OVER";
+  if (allocated > Math.max(amount, amountWithFees)) return "OVER";
   return "PARTIAL";
 }
 
@@ -58,13 +62,24 @@ export function allocatedOf(r: Pick<BankTxnLike, "sheet">): number {
   return typeof v === "number" ? v : 0;
 }
 
-/** Số còn chưa phân bổ = số tiền − đã phân bổ (âm = phân bổ vượt). */
-export function unallocatedOf(r: Pick<BankTxnLike, "sheet" | "amount">): number {
-  return r.amount - allocatedOf(r);
+const moneyOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/** OGS-451: mức có phí của giao dịch = Money Out + Phí + VAT phí (cột sheet 05); chiều Vào → số tiền giao dịch. Cùng luật amountWithFeesOf. */
+export function amountWithFeesOfTxn(r: Pick<BankTxnLike, "sheet" | "amount">): number {
+  return moneyOf(r.sheet["Money Out"]) > 0 ? r.amount + moneyOf(r.sheet["Phí"]) + moneyOf(r.sheet["VAT phí"]) : r.amount;
 }
 
 export function txnReconStatus(r: Pick<BankTxnLike, "sheet" | "amount">): BankReconStatus {
-  return bankReconStatusOf(allocatedOf(r), r.amount);
+  return bankReconStatusOf(allocatedOf(r), r.amount, amountWithFeesOfTxn(r));
+}
+
+/**
+ * Số còn chưa phân bổ. OGS-451: Đã khớp (theo 1 trong 2 mức) → 0; còn lại = mức có phí − đã phân bổ (âm = phân bổ vượt). Đây cũng là số
+ * điền sẵn của "+ Thêm phân bổ" (form tự hạ xuống Còn phải trả của khoản chi khi chọn khoản chi).
+ */
+export function unallocatedOf(r: Pick<BankTxnLike, "sheet" | "amount">): number {
+  if (txnReconStatus(r) === "MATCHED") return 0;
+  return amountWithFeesOfTxn(r) - allocatedOf(r);
 }
 
 // ---------- Bảng Giao dịch (6 cột) ----------
@@ -272,7 +287,10 @@ export interface MatchCandidate {
   date: string | null;
   /** Tổng gồm VAT. */
   gross: number;
-  /** Tổng đã khớp cho chứng từ (mọi giao dịch). */
+  /**
+   * Tổng đã khớp cho chứng từ (mọi giao dịch). OGS-451: khoản chi lấy số lớn hơn giữa Σ dòng khớp và Σ đợt chi (Đã thanh toán) → chứng từ
+   * còn cần khớp không vượt Còn phải trả.
+   */
   matched: number;
   /** Tên khách / nhà cung cấp / nội dung để người xem nhận ra. */
   name: string | null;
@@ -295,16 +313,20 @@ export const SUGGESTION_LIMIT = 5;
 
 /**
  * Gợi ý khớp cho 1 giao dịch: chứng từ đúng chiều (Vào → INV, Ra → EXP), ngày lệch ≤ 7, chưa khớp đủ, chưa nối với giao dịch này, và
- * cùng số tiền (±1 ₫) — số tiền giao dịch = tổng chứng từ, hoặc phần còn chưa phân bổ = phần chứng từ còn cần khớp (khớp nhiều–một).
- * Giao dịch đã phân bổ đủ → không gợi ý. Gần ngày trước.
+ * cùng số tiền (±1 ₫) — tổng chứng từ = số tiền giao dịch, hoặc phần còn chưa phân bổ = phần chứng từ còn cần khớp (khớp nhiều–một).
+ * OGS-451: giao dịch chiều Ra so cả 2 mức — Money Out và Money Out + Phí + VAT phí (`amountWithFees`, giao dịch thẻ: Tổng phải trả của khoản
+ * chi gồm phí ngoại tệ). Số điền sẵn = min(phần chưa phân bổ tính theo mức có phí, chứng từ còn cần khớp — khoản chi: Còn phải trả).
+ * Giao dịch đã khớp (1 trong 2 mức) → không gợi ý. Gần ngày trước.
  */
 export function suggestMatches(
-  txn: { date: string; direction: string; amount: number; allocated: number; linkedDocCodes: readonly string[] },
+  txn: { date: string; direction: string; amount: number; amountWithFees?: number; allocated: number; linkedDocCodes: readonly string[] },
   docs: readonly MatchCandidate[],
   limit: number = SUGGESTION_LIMIT,
 ): MatchSuggestion[] {
-  const remaining = txn.amount - txn.allocated;
-  if (remaining <= RECON_AMOUNT_TOLERANCE) return [];
+  const withFees = txn.amountWithFees ?? txn.amount;
+  const remaining = withFees - txn.allocated;
+  if (remaining <= RECON_AMOUNT_TOLERANCE || bankReconStatusOf(txn.allocated, txn.amount, withFees) === "MATCHED") return [];
+  const remainingNoFees = txn.amount - txn.allocated;
   const wanted = txn.direction === "IN" ? "INV" : "EXP";
   const linked = new Set(txn.linkedDocCodes.map((c) => c.trim().toUpperCase()));
   const same = (a: number, b: number) => Math.abs(a - b) <= RECON_AMOUNT_TOLERANCE;
@@ -315,7 +337,8 @@ export function suggestMatches(
     if (gap > RECON_DATE_TOLERANCE_DAYS) continue;
     const docRemaining = d.gross - d.matched;
     if (docRemaining <= RECON_AMOUNT_TOLERANCE) continue;
-    if (!same(d.gross, txn.amount) && !same(docRemaining, remaining)) continue;
+    const sameAmount = same(d.gross, txn.amount) || same(d.gross, withFees) || same(docRemaining, remaining) || same(docRemaining, remainingNoFees);
+    if (!sameAmount) continue;
     out.push({ docType: d.docType, code: d.code, date: d.date, gross: d.gross, name: d.name, docRemaining, amount: Math.min(remaining, docRemaining), dayGap: gap });
   }
   return out.sort((a, b) => a.dayGap - b.dayGap || a.code.localeCompare(b.code)).slice(0, limit);
