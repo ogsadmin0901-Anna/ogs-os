@@ -34,6 +34,8 @@ import {
   type UnclassifiedExpense,
   type UnclassifiedInvoice,
 } from "@/lib/finance/pnl-model";
+import { groupValueEm } from "@/lib/finance/kpi-fit-model";
+import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/finance/use-kpi-fit";
 import { cn } from "@/lib/utils";
 
 // Tab "Doanh thu / Chi phí / Lợi nhuận" (OGS-85 mục 7). Kỳ + bộ lọc nằm trên URL (?tab=pnl&period=…) — đổi thì tải lại số từ máy chủ
@@ -212,15 +214,28 @@ function PnlKpiCards({ view, locale, t }: { view: PnlView; locale: FinLocale; t:
       hint: lockState === "open" ? t.kpi.open : lockState === "locked" ? t.kpi.locked : fmt(t.kpi.partial, { locked: view.lock.lockedMonths, months: view.lock.months }),
     },
   ];
+  // OGS-441: số nằm trọn 1 dòng, cùng cỡ chữ cả 4 thẻ (17px điện thoại / 22px máy tính, sàn 14px; thiếu chỗ thì chia hàng) — use-kpi-fit.ts.
+  const values = cards.map((c) => c.value);
+  const fit = useKpiFit(values.join("\u0001"));
+  const fontSize = kpiValueFontSize(groupValueEm(values));
   return (
-    <div role="group" aria-label={t.kpi.aria} className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div
+      ref={fit.ref}
+      role="group"
+      aria-label={t.kpi.aria}
+      style={fit.style}
+      className={cn("mb-3 gap-2 [--kpi-cols:2] [--kpi-max:17px] sm:[--kpi-max:22px] lg:[--kpi-cols:4]", KPI_FIT_GRID_CLASS)}
+    >
       {cards.map((c) => (
         <article
           key={c.label}
-          className={cn("min-w-0 rounded-xl border px-3 py-2.5 sm:px-4 sm:py-3", c.dark ? "border-os-accent bg-os-accent text-white" : "border-os-line bg-os-surface")}
+          data-kpi-card
+          className={cn("@container min-w-0 rounded-xl border px-3 py-2.5 sm:px-4 sm:py-3", c.dark ? "border-os-accent bg-os-accent text-white" : "border-os-line bg-os-surface")}
         >
           <p className={cn("text-[11px] font-semibold sm:text-[12px]", c.dark ? "text-white/80" : "text-slate-500")}>{c.label}</p>
-          <p className={cn("mt-1 break-words text-[17px] font-bold tabular-nums tracking-tight sm:text-[22px]", c.dark ? "text-white" : "text-os-ink")}>{c.value}</p>
+          <p className={cn("mt-1 whitespace-nowrap font-bold tabular-nums tracking-tight", c.dark ? "text-white" : "text-os-ink")} style={{ fontSize }}>
+            <span data-kpi-num>{c.value}</span>
+          </p>
           <p className={cn("mt-0.5 text-[11px] leading-snug sm:text-[12px]", c.dark ? "text-white/80" : "text-slate-500")}>{c.hint}</p>
         </article>
       ))}
