@@ -223,7 +223,21 @@ export const NON_INVESTMENT_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
  */
 export const PNL_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
   excludeFromPnl: false,
+  // OGS-448: khoản chi trả trước có lịch phân bổ không tính cả số theo ngày chi — P&L cộng phần phân bổ từng tháng (PREPAID_EXPENSE_WHERE).
+  OR: [{ prepaidMonths: null }, { prepaidStartMonth: null }, { prepaidMonths: { lte: 0 } }],
   AND: [{ OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] }, NON_INVESTMENT_EXPENSE_WHERE],
+};
+
+/**
+ * OGS-448 (Anna chốt 02/01/2027 18:48): khoản chi trả trước có lịch phân bổ (Số tháng phân bổ > 0 + Phân bổ từ tháng) — P&L chia đều vào
+ * Chi phí G&A từng tháng (prepaid-model.ts prepaidSlices, đọc bằng pnl-prepaid-queries.ts). Bỏ qua cờ «Không ghi P&L» và Ghi P&L của
+ * Sub-category (TK 242 = Không — lý do khoản trả trước trước đây không lên P&L); tiền gửi / đầu tư 1281 vẫn loại. Không xét ngày chi — lọc
+ * theo tháng phân bổ ở phía đọc.
+ */
+export const PREPAID_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
+  prepaidMonths: { gt: 0 },
+  prepaidStartMonth: { not: null },
+  AND: [NON_INVESTMENT_EXPENSE_WHERE],
 };
 
 /** Gộp điều kiện (bỏ null) bằng AND — không spread để không ghi đè khoá của nhau. */

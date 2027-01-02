@@ -25,6 +25,7 @@ import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch } from "@/li
 import { createExpensePayment, lockExpense, logApproval, payablePartsOf, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
 import { approvalAfterEdit, expensePayableOf, moneyChanged, PAY_TOLERANCE, withholdingsAfterEdit } from "@/lib/finance/expense-tab-model";
 import { expensePaymentSnapshot, expenseSnapshot, writeFinDeleteLog } from "@/lib/finance/fin-delete-log-server";
+import { normalizePrepaid, prepaidMonths as prepaidMonthList } from "@/lib/finance/prepaid-model";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -72,12 +73,25 @@ async function assertCategory(tx: Tx, data: ExpenseInput, old: OldCategory): Pro
   if (!sub.active && old?.subCategoryId !== data.subCategoryId) throw new ActionError(FIN_MSG.subCategoryInactive);
 }
 
+/**
+ * OGS-448: lịch phân bổ trả trước sẽ lưu — không gửi cả 2 ô → undefined (giữ nguyên lịch cũ); có gửi → chuẩn hoá (trống / 0 = bỏ phân bổ,
+ * tháng bắt đầu trống = tháng của Ngày chi).
+ */
+function prepaidOf(data: ExpenseInput): { prepaidMonths: number | null; prepaidStartMonth: string | null } | undefined {
+  if (data.prepaidMonths === undefined && data.prepaidStartMonth === undefined) return undefined;
+  const r = normalizePrepaid({ months: data.prepaidMonths, startMonth: data.prepaidStartMonth }, data.date.toISOString().slice(0, 10));
+  if (!r.ok) throw new ActionError(r.error);
+  return { prepaidMonths: r.months, prepaidStartMonth: r.startMonth };
+}
+
 /** Dữ liệu ghi DB: bỏ mã gửi lại + ô BNK cũ (OGS-403: thanh toán ghi bằng đợt chi, liên kết cũ giữ nguyên), thêm tiền PIT tự tính. */
 function expenseData(data: ExpenseInput) {
-  const { clientRequestId: _requestId, bankTransactionId: _bank, ...rest } = data;
+  const { clientRequestId: _requestId, bankTransactionId: _bank, prepaidMonths: _months, prepaidStartMonth: _start, ...rest } = data;
   void _requestId;
   void _bank;
-  return { ...rest, pitAmount: pitAmountOf(data.amountExVat, data.pitRate) };
+  void _months;
+  void _start;
+  return { ...rest, ...(prepaidOf(data) ?? {}), pitAmount: pitAmountOf(data.amountExVat, data.pitRate) };
 }
 
 const vnd = (n: number) => `${n.toLocaleString("vi-VN")} ₫`;
@@ -97,6 +111,11 @@ export async function createFinExpense(input: unknown): Promise<{ id: string; co
     create: () =>
       db.$transaction(async (tx) => {
         await assertPeriodsOpen(tx, [data.date]);
+        // OGS-448: khoản trả trước có lịch phân bổ → mọi tháng được phân bổ phải đang mở.
+        const prepaid = prepaidOf(data);
+        if (prepaid) {
+          await assertPeriodsOpen(tx, prepaidMonthList({ months: prepaid.prepaidMonths, startMonth: prepaid.prepaidStartMonth }).map((m) => new Date(`${m}-01T00:00:00.000Z`)));
+        }
         await assertExpenseRefs(tx, data, null);
         const code = await nextFinanceCode(tx, "EXP");
         // OGS-403: khoản chi mới luôn Chờ duyệt (CEO duyệt rồi mới thêm đợt chi / tính Phải trả).
@@ -121,10 +140,30 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
     const locked = await lockExpense(tx, expenseId);
     const old = await tx.finExpense.findUnique({
       where: { id: expenseId },
-      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeePct: true, fxFeeAmount: true },
+      select: {
+        date: true,
+        categoryId: true,
+        subCategoryId: true,
+        amountExVat: true,
+        vatRate: true,
+        pitWithheld: true,
+        fxFeePct: true,
+        fxFeeAmount: true,
+        prepaidMonths: true,
+        prepaidStartMonth: true,
+      },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date, data.date]);
+    // OGS-448: đổi lịch phân bổ trả trước → số P&L của mọi tháng trong lịch cũ / mới đổi → các tháng đó phải đang mở.
+    const prepaid = prepaidOf(data);
+    if (prepaid && (prepaid.prepaidMonths !== old.prepaidMonths || prepaid.prepaidStartMonth !== old.prepaidStartMonth)) {
+      const months = [
+        ...prepaidMonthList({ months: old.prepaidMonths, startMonth: old.prepaidStartMonth }),
+        ...prepaidMonthList({ months: prepaid.prepaidMonths, startMonth: prepaid.prepaidStartMonth }),
+      ];
+      await assertPeriodsOpen(tx, [...new Set(months)].map((m) => new Date(`${m}-01T00:00:00.000Z`)));
+    }
     await assertExpenseRefs(tx, data, old);
     // OGS-403: Tổng phải trả mới ≥ Đã thanh toán; sửa tiền → duyệt lại; đang Từ chối → gửi lại.
     // OGS-432: Tổng phải trả gồm thuế TNCN khấu trừ + phí ngoại tệ — form không có 2 ô này, máy chủ tính lại theo số mới

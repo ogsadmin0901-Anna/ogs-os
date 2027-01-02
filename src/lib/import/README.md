@@ -240,6 +240,19 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   Sub-category Payroll → Ghi P&L = Có (trừ 3335 / 3331 / 242 / 1281); 2 dòng «Chứng chỉ tiền gửi Bảo Lộc» (16/12 + 29/12/2026) → Sub-category
   «Tiền gửi / Đầu tư»; INV-2026-041 Loại thu cọc / thu hộ → Dịch vụ (ghi chú có nguồn tạo, người tạo, lần sửa cuối, nhật ký); dự án id
   xcvptvb0jwnlbrkrzz3p3y6g PRJ021 → PRJ016 (đã có dự án khác mang PRJ016 → "CHẶN"). File đã chạy → 0 dòng. Chọn bằng `--only OGS-446`.
+- `ogs448-*` (OGS-448, **chỉ xem trước**, `data-fix-ogs448.ts`): `prisma/sql/2027-01-02-ogs448-payroll-len-pnl.sql` bỏ cờ «không lên P&L» của
+  khoản chi Payroll (override trống / 334 / 3383; giữ thuế 3335 / 3331, tiền gửi 1281). Mục `ogs448-payroll-bo-co` = từng khoản sẽ bỏ cờ (file đã
+  chạy → 0 dòng); `ogs448-payroll-thang-cc` = bảng Payroll 2026 theo tháng × CC01–CC04 / thiếu CC (số đang lên P&L → sau khi sửa, chưa duyệt,
+  ô «FO sheet 08» / «Chênh lệch» để trống; sheet 04 FO chỉ có Payroll CC03 — CC01 / CC04 của FO sheet 08 từ file HR); `ogs448-con-ngoai-pnl` =
+  khoản 2026 vẫn không lên P&L theo Category / Sub-category / override; `ogs448-tien-gui-thang11` = EXP-2026-0125 «Chứng chỉ tiền gửi Bảo Lộc»
+  03/11/2026 → «Tiền gửi / Đầu tư» 1281 (file `prisma/sql/2027-01-02-ogs448-tien-gui-bao-loc-thang11.sql`); `ogs448-tra-truoc-replus` =
+  EXP-2026-0103 Replus thuê văn phòng 20.280.000 (TK 242) → phân bổ 36 tháng từ 10/2026 vào Chi phí G&A (file
+  `prisma/sql/2027-01-02-ogs448-phan-bo-tra-truoc-replus.sql`, có câu trước db push); `ogs448-tra-truoc-phan-mem` = 3 khoản phần mềm trả trước
+  EXP-2026-0003 (36 tháng), 0004, 0007 (24 tháng), từ 01/2026 → cộng 139.444 ₫/tháng vào Chi phí G&A (file
+  `prisma/sql/2027-01-02-ogs448-tra-truoc-phan-bo-phan-mem.sql`; khoản không có / số tiền chưa VAT khác bảng FO → «CHẶN», file bỏ qua);
+  `ogs448-ga-2026-thang` = G&A 2026 theo tháng trước / sau 4 khoản phân bổ, so FO sheet 08 (T1–T9 139.444, T10–T12 702.778, cả năm
+  66.095.364 ±12), báo kỳ đã khoá.
+  Chọn bằng `--only OGS-448`.
 - `ogs449-tien-gui-cctg` (OGS-449, **chỉ xem trước**, `data-fix-ogs449.ts`): các khoản `prisma/sql/2027-01-02-ogs449-tien-gui-cctg.sql` sẽ
   THÊM vào bảng mới `fin_deposit` (sổ Tiền gửi & CCTG) — mỗi giao dịch NH «Gửi tiền có kỳ hạn» / «Tất toán tiền gửi» 1 dòng (Mã = mã BNK):
   loại, số sổ, gốc / giá mua, Đang giữ / Đã tất toán, giao dịch tất toán ghép được; ghi chú phần thiếu (số sổ, ngày mở của sổ mở trước 2026,
@@ -279,6 +292,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs429.ts` | Mục chỉ xem trước của OGS-429 — mã bản code cho phiên bản mẫu đã nạp (thuần) |
 | `data-fix-ogs431.ts` | Mục chỉ xem trước của OGS-431 — bật cột URL / Created date Working link khách, thêm cột Brand Working File Tài chính (thuần) |
 | `data-fix-ogs439.ts` | Mục chỉ xem trước của OGS-439 — đổi mã khách thử «Abc» CUS001 → TEST-ABC (thuần) |
+| `data-fix-ogs448.ts` | Mục chỉ xem trước của OGS-448 — bỏ cờ «không lên P&L» khoản chi Payroll + bảng Payroll 2026 tháng × CC, tiền gửi tháng 11, lịch phân bổ trả trước (Replus + 3 phần mềm) + bảng G&A 2026 (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

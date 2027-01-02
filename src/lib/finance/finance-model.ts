@@ -23,6 +23,7 @@ import type { PaymentStatus } from "@/lib/finance/finance-formulas";
 import type { Sheet05Record, Sheet05Source } from "@/lib/finance/bank-sheet05-model";
 import { DOC_TYPES } from "@/lib/finance/bank-sheet06-model";
 import { REJECT_REASON_MAX, type ApprovalStatus, type ExpenseStatusCode } from "@/lib/finance/expense-tab-model";
+import { isMonthKey, PREPAID_MAX_MONTHS } from "@/lib/finance/prepaid-model";
 
 // Kiểu dữ liệu + câu báo + kiểm dữ liệu gửi lên các action Finance (OGS-69). THUẦN — server parse lại mọi thứ, không tin client.
 // Test: finance-model.test.ts.
@@ -295,6 +296,9 @@ export interface ExpenseRow {
   dataSource: string | null;
   /** OGS-439: "Tên file hóa đơn" (chữ gốc "Link hóa đơn" của sheet 04 khi không phải link) — chỉ hiện ở chi tiết, không vào Xuất Excel. */
   invoiceFileName?: string | null;
+  /** OGS-448: phân bổ chi phí trả trước — Số tháng phân bổ + Phân bổ từ tháng ("YYYY-MM"); trống = không phân bổ. */
+  prepaidMonths?: number | null;
+  prepaidStartMonth?: string | null;
 }
 
 /** OGS-250: 1 giao dịch NH = dữ liệu lưu (Sheet05Source) + 25 cột sheet 05 đã tính (bank-sheet05-model.ts). */
@@ -602,6 +606,21 @@ export const expenseSchema = z.object({
     .number({ error: "PIT% không hợp lệ" })
     .refine((v) => (PIT_RATES as readonly number[]).includes(v), "PIT% không hợp lệ")
     .default(0),
+  /**
+   * OGS-448: phân bổ chi phí trả trước — «Số tháng phân bổ» (trống / 0 = không phân bổ) + «Phân bổ từ tháng» "YYYY-MM" (trống = tháng của
+   * Ngày chi). Không gửi cả 2 ô (API / bản cũ) → giữ nguyên lịch đang có. Máy chủ chuẩn hoá bằng prepaid-model.ts normalizePrepaid.
+   */
+  prepaidMonths: z
+    .number({ error: "Số tháng phân bổ phải là số" })
+    .int("Số tháng phân bổ phải là số nguyên")
+    .min(0, "Số tháng phân bổ không được âm")
+    .max(PREPAID_MAX_MONTHS, `Số tháng phân bổ tối đa ${PREPAID_MAX_MONTHS}`)
+    .nullish(),
+  prepaidStartMonth: z
+    .string({ error: "Tháng bắt đầu phân bổ không hợp lệ" })
+    .trim()
+    .refine((v) => v === "" || isMonthKey(v), "Tháng bắt đầu phân bổ không hợp lệ")
+    .nullish(),
   clientRequestId,
 });
 export type ExpenseInput = z.infer<typeof expenseSchema>;

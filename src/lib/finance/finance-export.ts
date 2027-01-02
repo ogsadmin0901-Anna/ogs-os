@@ -43,8 +43,10 @@ import {
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
-import { parsePnlFilters, parsePnlPeriod, PNL_EXPORT_KINDS, pnlExportMatrix, pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
+import { expensePnlLineLabel, parsePnlFilters, parsePnlPeriod, PNL_EXPORT_KINDS, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 import { annexListFor } from "@/lib/annexes/annex-server";
 import {
   apRows,
@@ -162,7 +164,8 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
 
 /** OGS-403: dữ liệu 37 cột FO sheet 04 của 1 khoản chi (dòng P&L dịch theo ngôn ngữ người xuất; không ghi P&L → "—"). */
 export function foExpenseSourceOf(r: ExpenseRow, locale: FinLocale): FoExpenseSource {
-  const pnlLine = r.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!r.contractId, categoryId: r.categoryId, ccCode: r.costCenterCode }), finMessages(locale)) : null;
+  // OGS-448: khoản trả trước có lịch phân bổ → «Chi phí G&A · phân bổ N tháng (…)».
+  const pnlLine = expensePnlLineLabel(r, finMessages(locale));
   return { ...r, pnlLine };
 }
 
@@ -623,7 +626,8 @@ function pnlSheetOf(ctx: ExportContext, pnl: DashPnl): ExportSheet {
 async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<ExportSheet> {
   await requireFinanceView();
   const range = { gte: dbDay(f.from), lte: dbDay(f.to) };
-  const [invoices, expenses] = await Promise.all([
+  const months = monthsInRange(f.from, f.to);
+  const [invoices, expenses, prepaid] = await Promise.all([
     db.finInvoice.findMany({
       // OGS-401 (D1): theo ngày ghi nhận doanh thu, trống thì ngày hóa đơn — như tab P&L / Tổng quan.
       where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), invoiceScope(f)),
@@ -634,11 +638,16 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
       select: { date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
+    // OGS-448: phân bổ chi phí trả trước vào Chi phí G&A từng tháng (như tab P&L).
+    loadPrepaidSlices(months[0], months[months.length - 1], expenseScope(f)),
   ]);
   const pnl = pnlByMonth(
-    monthsInRange(f.from, f.to),
+    months,
     invoices.map((i) => ({ issueDate: ymd(i.issueDate), revenueRecognitionDate: ymd(i.revenueRecognitionDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    [
+      ...expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+      ...prepaid.map((x) => ({ date: x.date, ...prepaidPnlFact(x) })),
+    ],
   );
   return pnlSheetOf(ctx, pnl);
 }

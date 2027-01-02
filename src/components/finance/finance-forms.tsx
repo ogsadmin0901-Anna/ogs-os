@@ -29,6 +29,7 @@ import {
 import { exVatFromGross, withVat } from "@/lib/finance/finance-formulas";
 import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, LegRow, SubCategoryOption, VendorRow } from "@/lib/finance/finance-model";
 import { newRequestId } from "@/lib/finance/request-id";
+import { isPrepaidAccount, isPrepaidPlan, prepaidMonthlyAmount, prepaidRangeText } from "@/lib/finance/prepaid-model";
 import { BANK_FORM_LABEL } from "@/lib/finance/bank-sheet05-model";
 import {
   FinModal,
@@ -366,6 +367,9 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
     docUrl: initial?.docUrl ?? "",
     // OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc; trống = xếp "Chưa đến hạn" ở AR & AP Tracker.
     dueDate: initial?.dueDate ?? "",
+    // OGS-448: phân bổ chi phí trả trước — trống = không phân bổ; tháng bắt đầu trống = tháng của Ngày chi (máy chủ tự điền).
+    prepaidMonths: initial?.prepaidMonths ? String(initial.prepaidMonths) : "",
+    prepaidStartMonth: initial?.prepaidStartMonth ?? "",
   });
   // Sub-category vừa thêm bằng "+ Thêm mới" (chưa có trong options tới khi trang làm mới).
   const [added, setAdded] = useState<SubCategoryOption[]>([]);
@@ -378,9 +382,21 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
     .filter((x) => x.categoryId === f.categoryId && (x.active || x.value === f.subCategoryId))
     .map((x) => ({ value: x.value, label: x.inPnl ? x.label : t("khongGhiPnl", { label: x.label }) }));
   const categoryName = options.categories.find((c) => c.value === f.categoryId)?.label ?? "";
+  // OGS-448: xem trước phần phân bổ mỗi tháng (số P&L = trước VAT; phí ngoại tệ nếu có máy chủ cộng thêm).
+  const prepaidMonthsNum = f.prepaidMonths.trim() === "" ? null : Number(f.prepaidMonths);
+  const prepaidStart = f.prepaidStartMonth || f.date.slice(0, 7);
+  const prepaidOk = prepaidMonthsNum !== null && isPrepaidPlan({ months: prepaidMonthsNum, startMonth: prepaidStart });
+  const subAccount = allSubs.find((x) => x.value === f.subCategoryId)?.accountCode ?? null;
+  const prepaidMissing = !prepaidOk && isPrepaidAccount(initial?.accountOverride ?? null, subAccount);
   async function save() {
     await once(async () => {
-      const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat ?? DEFAULT_VAT_RATE };
+      const input = {
+        ...f,
+        amountExVat: f.amountExVat ?? 0,
+        vatRate: vat ?? DEFAULT_VAT_RATE,
+        prepaidMonths: prepaidMonthsNum,
+        prepaidStartMonth: f.prepaidStartMonth.trim() || null,
+      };
       const ok = initial
         ? await run(() => updateFinExpense(initial.id, input), t("daLuuKhoanChi"))
         : await run(() => createFinExpense({ ...input, clientRequestId: requestId }), (r) => t("daTao", { code: r.code }));
@@ -439,6 +455,24 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
         <ReadonlyField label={t("tienPitTuTinh")} value={t("tienD", { value: fmt.vnd(pitAmountOf(f.amountExVat ?? 0, f.pitRate)) })} />
         <p className="self-end text-[11px] text-slate-500 sm:col-span-2">{t("pitGoiY")}</p>
         <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+        {/* OGS-448: phân bổ chi phí trả trước (TK 242) — chia đều vào Chi phí G&A từng tháng. */}
+        <TextField label={t("soThangPhanBo")} type="number" value={f.prepaidMonths} onChange={(v) => set("prepaidMonths", v)} />
+        <TextField label={t("phanBoTuThang")} type="month" value={f.prepaidStartMonth} onChange={(v) => set("prepaidStartMonth", v)} placeholder="YYYY-MM" />
+        <ReadonlyField
+          label={t("phanBoMoiThang")}
+          value={
+            prepaidOk
+              ? t("phanBoMoiThangGiaTri", {
+                  value: fmt.vnd(Math.round(prepaidMonthlyAmount(f.amountExVat ?? 0, prepaidMonthsNum!))),
+                  ...prepaidRangeText({ months: prepaidMonthsNum!, startMonth: prepaidStart }),
+                })
+              : "—"
+          }
+          className="sm:col-span-2"
+        />
+        <p className={`text-[11px] sm:col-span-2 lg:col-span-4 ${prepaidMissing ? "font-semibold text-amber-700" : "text-slate-500"}`}>
+          {prepaidMissing ? t("phanBoThieu242") : t("phanBoGoiY")}
+        </p>
       </FormGrid>
       {/* OGS-403: thanh toán ghi bằng đợt chi trong drawer (không còn ô Giao dịch NH ở form); khoản mới / sửa tiền → chờ CEO duyệt. */}
       <p className="mt-3 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-[12px] leading-relaxed text-slate-700">

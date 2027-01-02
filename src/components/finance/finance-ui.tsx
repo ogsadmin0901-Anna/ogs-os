@@ -169,12 +169,20 @@ export function TextField({
   onChange: (v: string) => void;
   placeholder?: string;
   className?: string;
-  type?: "text" | "date" | "url" | "email" | "tel";
+  type?: "text" | "date" | "url" | "email" | "tel" | "month" | "number";
 }) {
   const id = useId();
   return (
     <FormField label={label} htmlFor={id} className={className}>
-      <input id={id} type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={OS_INPUT_CLASS} />
+      <input
+        id={id}
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className={OS_INPUT_CLASS}
+        {...(type === "number" ? { min: 0, step: 1, inputMode: "numeric" as const } : {})}
+      />
     </FormField>
   );
 }

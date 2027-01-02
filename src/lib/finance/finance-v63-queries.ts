@@ -26,6 +26,8 @@ import { buildDashboard, dashboardAsOf, dashboardChartMonthsOf, dashboardRange, 
 import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
 import { loadCapitalTxns, loadDepositFlowTxns, loadDepositValues } from "@/lib/finance/deposit-queries";
 import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 import { vnDateOnly } from "@/lib/vn-time";
 import { buildBudgetLines, expenseStatusMatches, pnlExpenseAmountOf, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
 import { monthsInRange } from "@/lib/finance/finance-export-model";
@@ -97,7 +99,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
   const chart = dashboardChartMonthsOf(range);
   const periodDates = { gte: dbDay(range.from), lte: dbDay(range.to) };
   const chartFrom = chart[0] < range.fromMonth ? chart[0] : range.fromMonth;
-  const [invoices, expenses, docExpenses, bankRows, aging, bankTxns, depositTxns, deposits, capitalTxns] = await Promise.all([
+  const [invoices, expenses, prepaid, docExpenses, bankRows, aging, bankTxns, depositTxns, deposits, capitalTxns] = await Promise.all([
     // Mọi loại hóa đơn có ngày D1 trong kỳ: Doanh thu (chỉ loại Doanh thu — buildPnlReport), cọc / thu hộ (callout), thiếu chứng từ.
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(periodDates), invoiceScope(f)),
@@ -108,6 +110,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, PNL_EXPENSE_WHERE, expenseScope(f)),
       select: { date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
+    // OGS-448: phân bổ chi phí trả trước — phần của các tháng trong kỳ vào Chi phí G&A (như tab P&L).
+    loadPrepaidSlices(range.fromMonth, range.toMonth, expenseScope(f)),
     // Thiếu chứng từ: mọi khoản chi trong kỳ (kể cả không Ghi P&L).
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, expenseScope(f)),
@@ -138,7 +142,11 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       docUrl: i.docUrl,
     })),
     // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (khoản chi cũ không có phí → như trước).
-    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    expenses: [
+      ...expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+      // Kỳ bắt đầu giữa tháng: phần phân bổ của tháng đầu vẫn tính (ngày đại diện = ngày đầu kỳ) — cùng số tab P&L theo tháng.
+      ...prepaid.map((x) => ({ date: x.date < range.from ? range.from : x.date, ...prepaidPnlFact(x) })),
+    ],
     docExpenses: docExpenses.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate), docUrl: e.docUrl })),
     bankRows,
     ar: aging.ar,

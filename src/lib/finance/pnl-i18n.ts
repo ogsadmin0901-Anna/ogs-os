@@ -60,7 +60,9 @@ const vi = {
     NPAT: "Lợi nhuận sau thuế",
   },
   footNote:
-    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Chi phí nhân sự lấy từ khoản chi danh mục Lương (lương, BHXH, cộng tác viên) theo Trung tâm chi phí và tháng của ngày khoản chi: CC02, CC03, CC04 vào Chi phí nhân sự; CC01 (đội thực hiện) vào Chi phí trực tiếp. Không tính thuế nộp thay (TNCN 3335, GTGT 3331) để không đếm 2 lần. Tiền gửi / đầu tư (TK 1281, vd Chứng chỉ tiền gửi) không phải chi phí, không lên P&L. Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế thực tế chưa trừ 2 khoản này nên ô Chênh lệch và % đạt của 2 dòng đó để N/A.",
+    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Chi phí nhân sự lấy từ khoản chi danh mục Lương (lương, BHXH, cộng tác viên) theo Trung tâm chi phí và tháng của ngày khoản chi: CC02, CC03, CC04 vào Chi phí nhân sự; CC01 (đội thực hiện) vào Chi phí trực tiếp. Nguồn lương là khoản chi Lương nhập từ bảng 04 (Sổ thu chi), không lấy từ file lương HR, nên có thể lệch dòng nhân sự của bảng 08 FO (bảng 08 lấy lương từ file HR, gồm cả lương đội thực hiện CC01) — phần lệch này đã được chấp nhận. Không tính thuế nộp thay (TNCN 3335, GTGT 3331) để không đếm 2 lần. Tiền gửi / đầu tư (TK 1281, vd Chứng chỉ tiền gửi) không phải chi phí, không lên P&L. Chi phí trả trước (TK 242, vd thuê văn phòng trả trước) không tính cả số vào tháng chi mà chia đều theo Số tháng phân bổ từ tháng bắt đầu, mỗi tháng 1 phần vào Chi phí G&A (như dòng Phân bổ chi phí trả trước của bảng 08 FO). Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế thực tế chưa trừ 2 khoản này nên ô Chênh lệch và % đạt của 2 dòng đó để N/A.",
+  /** OGS-448: ô Dòng P&L của khoản chi trả trước có lịch phân bổ. */
+  prepaidLine: "{line} · phân bổ {months} tháng ({from} – {to})",
   missing: "N/A",
   points: "đpt",
   noData: "Kỳ này chưa có dữ liệu",
@@ -240,7 +242,8 @@ const en: FinMessages = {
     NPAT: "Net profit after tax",
   },
   footNote:
-    "Budget = Finance monthly plan table. Staff costs come from Payroll-category expenses (salary, social insurance, freelancers) by cost center and expense-date month: CC02, CC03, CC04 go to Staff costs; CC01 (delivery team) goes to Direct costs. Taxes paid on behalf (PIT 3335, VAT 3331) are excluded to avoid double counting. Deposits / investments (account 1281, e.g. certificates of deposit) are not expenses and stay off the P&L. D&A and corporate income tax have no data source yet (N/A) — actual profit before / after tax does not deduct them, so their variance and % achieved show N/A.",
+    "Budget = Finance monthly plan table. Staff costs come from Payroll-category expenses (salary, social insurance, freelancers) by cost center and expense-date month: CC02, CC03, CC04 go to Staff costs; CC01 (delivery team) goes to Direct costs. Payroll comes from Payroll expenses imported from sheet 04 (cash book), not from the HR payroll file, so it may differ from the staff lines of FO sheet 08 (which takes payroll from the HR file, including CC01 delivery salaries) — this difference is accepted. Taxes paid on behalf (PIT 3335, VAT 3331) are excluded to avoid double counting. Deposits / investments (account 1281, e.g. certificates of deposit) are not expenses and stay off the P&L. Prepaid expenses (account 242, e.g. prepaid office rent) are not booked in full in the payment month; they are spread evenly over the allocation months from the start month, one share per month in G&A (like the prepaid amortization line of FO sheet 08). D&A and corporate income tax have no data source yet (N/A) — actual profit before / after tax does not deduct them, so their variance and % achieved show N/A.",
+  prepaidLine: "{line} · spread over {months} months ({from} – {to})",
   missing: "N/A",
   points: "pts",
   noData: "No data for this period yet",

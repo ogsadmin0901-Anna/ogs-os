@@ -18,6 +18,8 @@ import {
 import { periodChecklists } from "@/lib/finance/period-close-queries";
 import { sumChecklists } from "@/lib/finance/period-close-model";
 import { pnlExpenseAmountOf } from "@/lib/finance/expense-tab-model";
+import { loadPrepaidSlices } from "@/lib/finance/pnl-prepaid-queries";
+import { prepaidPnlFact } from "@/lib/finance/prepaid-model";
 
 // Đọc số cho báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85) — server-only. Mỗi hàm export tự kiểm quyền trước khi đọc
 // (finance.view). OGS-406: nhật ký khóa kỳ chuyển sang period-close-queries.ts; view có thêm trạng thái khóa + checklist của kỳ. Cách tính ở pnl-model.ts (thuần, có test). Không trả tên NV / nội dung khoản chi
@@ -73,7 +75,8 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
   const legacy = legacyContractWhere(filters);
   // OGS-401 (D1): hóa đơn vào kỳ theo Ngày ghi nhận doanh thu, trống thì ngày hóa đơn (revenueDateWhere) — cùng luật Tổng quan + CEO.
   const invoiceWhere = andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), legacy ? { contract: { is: legacy } } : null, invoiceScope(filters));
-  const [invoices, expenses, plan, options, totals, locks, checklists] = await Promise.all([
+  const lastMonth = period.months[period.months.length - 1];
+  const [invoices, expenses, prepaid, plan, options, totals, locks, checklists] = await Promise.all([
     db.finInvoice.findMany({
       where: invoiceWhere,
       select: { id: true, code: true, amountExVat: true, revenueType: true, projectId: true, contractId: true, contract: { select: { code: true, projectId: true } } },
@@ -85,6 +88,8 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       select: { id: true, code: true, date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),
+    // OGS-448: phân bổ chi phí trả trước — phần của từng tháng trong kỳ vào Chi phí G&A (cùng phạm vi lọc).
+    loadPrepaidSlices(period.months[0], lastMonth, expenseWhere),
     hasContractFilter(filters) ? Promise.resolve([]) : db.finPlanLine.findMany({ where: { month: { in: period.months } }, select: { month: true, lineKey: true, amount: true } }),
     loadPnlFilterOptions(),
     hasAnyFilter(filters)
@@ -104,12 +109,25 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     filters,
     invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
     // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (khoản chi cũ không có phí → như trước).
-    expenses: expenses.map((e) => ({ amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    expenses: [
+      ...expenses.map((e) => ({ amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+      ...prepaid.map(prepaidPnlFact),
+    ],
     plan: plan.map((p) => ({ month: p.month, lineKey: p.lineKey, amount: num(p.amount) })),
   });
-  const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat) + num(totals[1]._sum.fxFeeAmount)) : null;
+  // OGS-448: tổng đọc thẳng = khoản chi tính theo ngày chi + phần phân bổ trả trước của kỳ (khi không lọc, prepaid = cả công ty).
+  const prepaidTotal = prepaid.reduce((s, x) => s + x.amount, 0);
+  const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat) + num(totals[1]._sum.fxFeeAmount) + prepaidTotal) : null;
 
-  const noCc = expenses.filter((e) => !e.costCenter);
+  // Thiếu CC: khoản chi theo ngày chi + khoản trả trước có phần phân bổ trong kỳ (1 dòng / khoản, số = phần phân bổ của kỳ).
+  const prepaidNoCc = new Map<string, { id: string; code: string; date: Date; amountExVat: number }>();
+  for (const x of prepaid) {
+    if (x.ccCode) continue;
+    const cur = prepaidNoCc.get(x.expenseId);
+    if (cur) cur.amountExVat += x.amount;
+    else prepaidNoCc.set(x.expenseId, { id: x.expenseId, code: x.code, date: day(x.expenseDate), amountExVat: x.amount });
+  }
+  const noCc = [...expenses.filter((e) => !e.costCenter).map((e) => ({ id: e.id, code: e.code, date: e.date, amountExVat: num(e.amountExVat) })), ...prepaidNoCc.values()];
   // "Chưa phân loại" chỉ liệt kê hóa đơn được tính vào Doanh thu (OGS-182).
   const noProject = invoices.filter((i) => countsAsRevenue(i.revenueType) && !i.projectId && !i.contract?.projectId);
   return {
@@ -120,7 +138,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     checklist: sumChecklists(period.months.map((m) => checklists.get(m)!)),
     check,
     unclassified: {
-      expenses: noCc.slice(0, UNCLASSIFIED_LIMIT).map((e) => ({ id: e.id, code: e.code, date: ymd(e.date)!, amountExVat: num(e.amountExVat) })),
+      expenses: noCc.slice(0, UNCLASSIFIED_LIMIT).map((e) => ({ id: e.id, code: e.code, date: ymd(e.date)!, amountExVat: Math.round(e.amountExVat) })),
       expenseCount: noCc.length,
       invoices: noProject
         .slice(0, UNCLASSIFIED_LIMIT)
