@@ -8,6 +8,8 @@ import { FIN_MSG } from "@/lib/finance/finance-model";
 import { expensePayableOf } from "@/lib/finance/expense-tab-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
+import { legReachesOgs } from "@/lib/finance/finance-catalog";
+import { IMPORT_COLLECTION_NOTE } from "@/lib/finance/invoice-sheet03-model";
 
 // OGS-250 — giữ dòng khớp "OS (cũ)" (fin_bank_match.legacy_ref) KHỚP 2 CHIỀU với liên kết cũ chặng thu / khoản chi → giao dịch NH.
 // Đã thu của hóa đơn / Đã trả của khoản chi vẫn tính theo liên kết cũ (không đổi số tab Hóa đơn, Khoản chi); bảng khớp mới là nguồn của
@@ -103,6 +105,32 @@ export async function assertDocHasNoMatches(tx: Tx, where: { invoiceId: string }
 }
 
 /**
+ * OGS-439: lần thu tạo từ Nhập Excel sheet 03 (ghi chú IMPORT_COLLECTION_NOTE, không có dòng khớp đi kèm) cùng hóa đơn, cùng số tiền với dòng
+ * khớp INV vừa thêm → dòng khớp NHẬN lần thu đó (legacyRef = leg:<id>) thay vì tạo lần thu thứ hai (tránh trừ AR 2 lần khi Nhập từ Sheet
+ * 05/06 sau khi nhập sheet 03). Ưu tiên lần thu đã nối đúng giao dịch này; không có thì lần thu chưa nối giao dịch nào → nối vào giao dịch
+ * của dòng khớp (qua cùng chốt chặn assertLegBank). Trả true = đã nhận.
+ */
+async function adoptImportedLeg(tx: Tx, match: { id: string; bankTransactionId: string; invoiceId: string; amount: number }): Promise<boolean> {
+  const legs = await tx.finInvoiceLeg.findMany({
+    where: { invoiceId: match.invoiceId, note: IMPORT_COLLECTION_NOTE, amount: match.amount, OR: [{ bankTransactionId: match.bankTransactionId }, { bankTransactionId: null }] },
+    select: { id: true, route: true, bankTransactionId: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const taken = new Set(
+    (await tx.finBankMatch.findMany({ where: { legacyRef: { in: legs.map((l) => legLegacyRef(l.id)) } }, select: { legacyRef: true } })).map((m) => m.legacyRef),
+  );
+  const free = legs.filter((l) => legReachesOgs(l.route) && !taken.has(legLegacyRef(l.id)));
+  const leg = free.find((l) => l.bankTransactionId === match.bankTransactionId) ?? free.find((l) => l.bankTransactionId === null);
+  if (!leg) return false;
+  if (!leg.bankTransactionId) {
+    await assertLegBank(tx, match.bankTransactionId, match.amount);
+    await tx.finInvoiceLeg.update({ where: { id: leg.id }, data: { bankTransactionId: match.bankTransactionId } });
+  }
+  await tx.finBankMatch.update({ where: { id: match.id }, data: { legacyRef: legLegacyRef(leg.id) } });
+  return true;
+}
+
+/**
  * OGS-405: dòng khớp INV vừa thêm / vừa đổi sang hóa đơn khác (Đối soát, Nhập từ Sheet) với giao dịch NH chiều Vào → tạo đợt thu (chặng thu
  * về OGS) đi kèm, như OGS-403 làm cho khoản chi: số tiền = Amount matched, ngày = ngày giao dịch, nối giao dịch đó (→ "Đã về OGS" của hóa đơn
  * tăng, Còn nợ AR giảm đúng số của đợt). Dòng khớp thành dòng đi theo chặng (legacyRef = leg:<id>, nguồn giữ nguyên): sửa / xoá chặng ở trang
@@ -116,6 +144,7 @@ export async function legForBankMatch(
 ): Promise<void> {
   const bank = await tx.finBankTransaction.findUnique({ where: { id: match.bankTransactionId }, select: { date: true, direction: true } });
   if (!bank || bank.direction !== "IN" || match.amount <= 0) return;
+  if (await adoptImportedLeg(tx, match)) return;
   // Như form chặng thu: khoá BNK + tổng chặng nối vào BNK (kể cả chặng này) ≤ số tiền BNK.
   await assertLegBank(tx, match.bankTransactionId, match.amount);
   // Khoá hóa đơn (2 lần khớp cùng hóa đơn cùng lúc thì lần sau đợi) rồi chặn tổng chặng về OGS vượt tiền gồm VAT.

@@ -24,7 +24,15 @@ import {
   type Sheet03FileRow,
   type Sheet03Lookups,
   type Sheet03Source,
+  bankCandidate,
+  HELD_IMPORT_TYPES,
+  IMPORT_COLLECTION_NOTE,
+  importSignature,
+  pickCustomer,
+  type ExistingInvoiceInfo,
+  type FreeBankTxn,
 } from "./invoice-sheet03-model";
+import { HELD_REVENUE_TYPES } from "./revenue-tab-model";
 
 // OGS-249 — 27 cột sheet "03 Revenue & Invoice": tính cột, xuất, đọc file, đối chiếu khi nhập.
 
@@ -200,13 +208,15 @@ test("AC4: Invoice_ID mới + mã hợp lệ → Mới, kế hoạch tạo (Đã
   assert.equal(invoiceSeqOf(c.code), 50);
 });
 
-test("dòng Mới có Collected Amount trong file mà OS chưa có lần thu → vẫn Mới, báo lệch", () => {
+test("dòng Mới có Collected Amount mà thiếu Collected Date → Cảnh báo (OGS-439), vẫn tạo hóa đơn, không tạo lần thu, báo lệch", () => {
   const rec = sheet03Record(source({ code: "INV-2026-051" }));
   const plan = planSheet03Import([fileRow(5, rec, { "Collected Amount": "5.000.000 ₫" })], lookups());
-  assert.equal(plan.rows[0].label, "NEW");
+  assert.equal(plan.rows[0].label, "WARN");
+  assert.deepEqual(plan.rows[0].warnings.map((w) => w.code), ["collectedNoDate"]);
   assert.deepEqual(plan.rows[0].diffs, [{ col: "Collected Amount", file: "5.000.000 ₫", os: "0 ₫" }]);
   assert.equal(plan.counts.newWithDiff, 1);
   assert.equal(plan.creates.length, 1);
+  assert.equal(plan.collections.length, 0);
 });
 
 test("AC5: sửa Invoice Total của hóa đơn đã có → Lệch (cột, số file, số OS), không tạo / sửa", () => {
@@ -444,4 +454,156 @@ test("OGS-432 AC8: Revenue Type theo chữ đầu — bản xem trước giữ c
     plan.creates.map((c) => c.revenueType),
     ["REVENUE", "DEPOSIT"],
   );
+});
+
+// ---------- OGS-439 ----------
+
+function info(over: Partial<ExistingInvoiceInfo> = {}): ExistingInvoiceInfo {
+  return { id: "inv1", vatRate: 8, issueDate: "2026-11-05", revenueType: "REVENUE", collectionRoute: "DIRECT", legCount: 0, legTotal: 0, matchedBanks: [], ...over };
+}
+const bank = (over: Partial<FreeBankTxn> = {}): FreeBankTxn => ({ id: "b192", code: "BNK-2026-0192", date: "2026-12-24", amount: 86_400_000, matchedDocs: [], ...over });
+
+test("OGS-439 AC2: Due Date sớm hơn Invoice Date → Cảnh báo, vẫn tạo, giữ nguyên 2 ngày như file", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-002", issueDate: "2026-11-05", dueDate: "2026-11-01" }));
+  const plan = planSheet03Import([fileRow(5, rec)], lookups());
+  assert.equal(plan.rows[0].label, "WARN");
+  assert.deepEqual(plan.rows[0].issues, []);
+  assert.deepEqual(plan.rows[0].warnings, [{ code: "dueBeforeIssue", col: "Due Date" }]);
+  assert.equal(plan.creates.length, 1);
+  assert.equal(plan.creates[0].issueDate, "2026-11-05");
+  assert.equal(plan.creates[0].dueDate, "2026-11-01");
+});
+
+test("OGS-439 AC3: mã khách trùng — đúng 1 khách ở space Clients thì chọn khách đó (khách thử Abc bị bỏ qua); không thì vẫn Lỗi trùng", () => {
+  assert.equal(pickCustomer([{ id: "abc", inClients: false }, { id: "couple", inClients: true }])?.id, "couple");
+  assert.equal(pickCustomer([{ id: "a", inClients: true }, { id: "b", inClients: true }]), null);
+  assert.equal(pickCustomer<{ id: string; inClients?: boolean }>([{ id: "a" }, { id: "b" }]), null);
+  assert.equal(pickCustomer([{ id: "only", inClients: false }])?.id, "only");
+  const rec = sheet03Record(source({ code: "INV-2026-010", customerCode: "CUS001", customerOnlyName: "Couple TX" }));
+  const cus001 = [
+    { id: "s105k7giumnohmn3c8530wf4", name: "Abc", inClients: false },
+    { id: "couple", name: "Couple TX", inClients: true },
+  ];
+  const plan = planSheet03Import([fileRow(5, rec)], lookups({ customers: new Map([["CUS001", cus001]]) }));
+  assert.equal(plan.rows[0].label, "NEW");
+  assert.equal(plan.creates[0].customerId, "couple");
+  const both = planSheet03Import([fileRow(5, rec)], lookups({ customers: new Map([["CUS001", cus001.map((c) => ({ ...c, inClients: true }))]]) }));
+  assert.deepEqual(both.rows[0].issues.map((i) => i.code), ["customerAmbiguous"]);
+});
+
+test("OGS-439 AC7: hóa đơn Mới ghi đã thu đủ + giao dịch NH cùng số tiền, cùng ngày → tạo lần thu nối giao dịch, số tự tính ra Đã thu đủ", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-090", received: 86_400_000, collectedDate: "2026-12-24", bankMatched: true, daysOverdue: 0 }));
+  const plan = planSheet03Import([fileRow(5, rec)], lookups({ freeBanks: [bank(), bank({ id: "other", code: "BNK-2026-0193", amount: 1_000 })] }));
+  const row = plan.rows[0];
+  assert.equal(row.label, "NEW");
+  assert.deepEqual(row.diffs, []);
+  assert.equal(rec["Payment Status (auto)"], SHEET03_STATUS.PAID);
+  assert.deepEqual(plan.collections, [
+    { line: 5, invoiceCode: "INV-2026-090", invoiceId: null, route: "CLIENT_OGS", amount: 86_400_000, date: "2026-12-24", bankTransactionId: "b192", bankCode: "BNK-2026-0192" },
+  ]);
+  assert.deepEqual(row.collection, { amount: 86_400_000, date: "2026-12-24", bankCode: "BNK-2026-0192" });
+  assert.equal(plan.counts.collections, 1);
+  assert.equal(IMPORT_COLLECTION_NOTE, "Nhập Excel sheet 03");
+});
+
+test("OGS-439 AC7: hóa đơn đã có (Đã thu 0) + dòng khớp sheet 06 đã có → tạo lần thu nối giao dịch của dòng khớp; hợp đồng qua đối tác → Đối tác → OGS", () => {
+  const os = sheet03Record(source({ code: "INV-2026-042" }));
+  const plan = planSheet03Import([fileRow(5, os, { "Collected Amount": "86.400.000", "Collected Date": "24/12/2026" })], {
+    ...lookups({ invoices: new Map([["INV-2026-042", os]]) }),
+    existing: new Map([["INV-2026-042", info({ id: "inv42", collectionRoute: "PARTNER", matchedBanks: [{ id: "bm", code: "BNK-2026-0150", free: 86_400_000 }] })]]),
+    freeBanks: [bank()],
+  });
+  assert.equal(plan.rows[0].label, "DIFF");
+  assert.deepEqual(plan.rows[0].warnings, []);
+  assert.deepEqual(
+    plan.collections.map((c) => [c.invoiceId, c.route, c.bankCode]),
+    [["inv42", "PARTNER_OGS", "BNK-2026-0150"]],
+  );
+  assert.equal(plan.creates.length, 0);
+});
+
+test("OGS-439 AC8 + G3: hóa đơn đã có lần thu → không tạo thêm; tổng lệch file → cảnh báo", () => {
+  const os = sheet03Record(source({ code: "INV-2026-043", received: 86_400_000, collectedDate: "2026-12-24", bankMatched: true, daysOverdue: 0 }));
+  const lk = (legTotal: number) => ({ ...lookups({ invoices: new Map([["INV-2026-043", os]]) }), existing: new Map([["INV-2026-043", info({ legCount: 1, legTotal })]]), freeBanks: [bank()] });
+  const same = planSheet03Import([fileRow(5, os)], lk(86_400_000));
+  assert.equal(same.rows[0].label, "MATCH");
+  assert.equal(same.collections.length, 0);
+  assert.deepEqual(same.rows[0].warnings, []);
+  const diff = planSheet03Import([fileRow(5, os)], lk(50_000_000));
+  assert.equal(diff.collections.length, 0);
+  assert.deepEqual(diff.rows[0].warnings, [{ code: "collectionTotalDiff", col: "Collected Amount", amounts: [50_000_000, 86_400_000] }]);
+});
+
+test("OGS-439 AC10: không tìm được giao dịch NH (không có / khác số tiền / khác ngày / đã khớp chứng từ khác) → vẫn tạo lần thu, cảnh báo chưa nối", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-091", received: 86_400_000, collectedDate: "2026-12-24", bankMatched: true, daysOverdue: 0 }));
+  for (const freeBanks of [[], [bank({ amount: 86_000_000 })], [bank({ date: "2026-12-25" })], [bank({ matchedDocs: ["EXP-2026-0001"] })], [bank(), bank({ id: "b2", code: "BNK-2" })]]) {
+    const plan = planSheet03Import([fileRow(5, rec)], lookups({ freeBanks }));
+    assert.equal(plan.rows[0].label, "WARN");
+    assert.deepEqual(plan.rows[0].warnings.map((w) => w.code), ["collectionNotLinked"]);
+    assert.equal(plan.collections.length, 1);
+    assert.equal(plan.collections[0].bankTransactionId, null);
+    // Chưa nối → chưa tính Đã thu (luật D9) → Collected Amount lệch vẫn báo.
+    assert.ok(plan.rows[0].diffs.some((d) => d.col === "Collected Amount"));
+  }
+  // Giao dịch đã khớp đúng hóa đơn này ở sheet 06 → vẫn dùng được.
+  assert.deepEqual(bankCandidate("INV-2026-091", undefined, 86_400_000, "2026-12-24", [bank({ matchedDocs: ["INV-2026-091"] })]), { id: "b192", code: "BNK-2026-0192" });
+  // Dòng khớp có sẵn nhưng giao dịch đã nối hết tiền → sang cách 2.
+  assert.deepEqual(bankCandidate("X", { matchedBanks: [{ id: "bm", code: "BM", free: 0 }] }, 86_400_000, "2026-12-24", [bank()]), { id: "b192", code: "BNK-2026-0192" });
+  assert.equal(bankCandidate("X", { matchedBanks: [{ id: "a", code: "A", free: 9e9 }, { id: "b", code: "B", free: 9e9 }] }, 1, "2026-12-24", [bank()]), null);
+});
+
+test("OGS-439: 2 dòng cùng nhắm 1 giao dịch NH → không nối dòng nào (tránh nối nhầm)", () => {
+  const a = sheet03Record(source({ code: "INV-2026-092", received: 86_400_000, collectedDate: "2026-12-24", bankMatched: true, daysOverdue: 0 }));
+  const b = { ...a, Invoice_ID: "INV-2026-093" };
+  const plan = planSheet03Import([fileRow(5, a), fileRow(6, b)], lookups({ freeBanks: [bank()] }));
+  assert.deepEqual(
+    plan.collections.map((c) => c.bankTransactionId),
+    [null, null],
+  );
+});
+
+test("OGS-439: thiếu Collected Date → không tạo lần thu; kỳ ngày thu đã chốt → không tạo; thu vượt số hóa đơn → vẫn tạo + cảnh báo; cọc → cảnh báo tách riêng", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-094" }));
+  const noDate = planSheet03Import([fileRow(5, rec, { "Collected Amount": "1.000.000" })], lookups());
+  assert.deepEqual(noDate.rows[0].warnings.map((w) => w.code), ["collectedNoDate"]);
+  assert.equal(noDate.collections.length, 0);
+  const locked = planSheet03Import([fileRow(5, rec, { "Collected Amount": "1.000.000", "Collected Date": "05/01/2026" })], lookups({ lockedMonths: new Set(["2026-01"]) }));
+  assert.deepEqual(locked.rows[0].warnings, [{ code: "collectionPeriodLocked", col: "Collected Date", value: "2026-01" }]);
+  assert.equal(locked.collections.length, 0);
+  const over = planSheet03Import([fileRow(5, rec, { "Collected Amount": "90.000.000", "Collected Date": "24/12/2026" })], lookups());
+  assert.deepEqual(over.rows[0].warnings.map((w) => w.code), ["collectionNotLinked", "collectionOverGross"]);
+  assert.deepEqual(over.rows[0].warnings[1].amounts, [86_400_000, 90_000_000]);
+  assert.equal(over.collections[0].amount, 90_000_000);
+  const dep = sheet03Record(source({ code: "INV-2026-095", revenueType: "DEPOSIT" }));
+  const held = planSheet03Import([fileRow(5, dep, { "Collected Amount": "86.400.000", "Collected Date": "24/12/2026" })], lookups({ freeBanks: [bank()] }));
+  assert.deepEqual(held.rows[0].warnings.map((w) => w.code), ["collectionHeld"]);
+  assert.equal(held.collections.length, 1);
+  assert.deepEqual([...HELD_IMPORT_TYPES].sort(), [...HELD_REVENUE_TYPES].sort());
+});
+
+test("OGS-439 AC11: hóa đơn đã có, Invoice Total file đổi → cảnh báo cũ → mới, cập nhật khi kỳ chưa khóa; kỳ khóa → chỉ cảnh báo", () => {
+  const os = sheet03Record(source({ code: "INV-2026-042", gross: 104_024_386 }));
+  const row = fileRow(5, os, { "Invoice Total (gồm VAT)": "104.512.757" });
+  const lk = (locked: string[]) => ({ ...lookups({ invoices: new Map([["INV-2026-042", os]]), lockedMonths: new Set(locked) }), existing: new Map([["INV-2026-042", info({ id: "inv42" })]]) });
+  const open = planSheet03Import([row], lk([]));
+  assert.deepEqual(open.rows[0].warnings, [{ code: "amountChanged", col: "Invoice Total (gồm VAT)", amounts: [104_024_386, 104_512_757] }]);
+  assert.equal(open.updates.length, 1);
+  const u = open.updates[0];
+  assert.deepEqual([u.invoiceId, u.oldGross, u.newGross, u.issueDate], ["inv42", 104_024_386, 104_512_757, "2026-11-05"]);
+  assert.equal(Math.round((u.amountExVat * 108) / 100), 104_512_757);
+  assert.deepEqual(open.rows[0].amountUpdate, { oldGross: 104_024_386, newGross: 104_512_757 });
+  assert.equal(open.counts.updates, 1);
+  const locked = planSheet03Import([row], lk(["2026-11"]));
+  assert.deepEqual(locked.rows[0].warnings, [{ code: "amountChangedLocked", col: "Invoice Total (gồm VAT)", value: "2026-11", amounts: [104_024_386, 104_512_757] }]);
+  assert.equal(locked.updates.length, 0);
+  // Lệch ≤ 1 ₫ → không cập nhật.
+  assert.equal(planSheet03Import([fileRow(5, os, { "Invoice Total (gồm VAT)": "104.024.387" })], lk([])).updates.length, 0);
+});
+
+test("OGS-439: chữ ký kế hoạch đổi khi lần thu / số tiền cập nhật đổi (xác nhận phải đúng bản xem trước)", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-096", received: 86_400_000, collectedDate: "2026-12-24", bankMatched: true, daysOverdue: 0 }));
+  const a = planSheet03Import([fileRow(5, rec)], lookups({ freeBanks: [bank()] }));
+  const b = planSheet03Import([fileRow(5, rec)], lookups());
+  assert.notEqual(importSignature(a), importSignature(b));
+  assert.equal(importSignature(a), importSignature(planSheet03Import([fileRow(5, rec)], lookups({ freeBanks: [bank()] }))));
 });

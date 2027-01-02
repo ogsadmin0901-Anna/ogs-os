@@ -233,6 +233,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   Working link khách chuyển sang hiện (Mã = key cột), tên "Created time" → "Created date", cột Brand mới của Working File Tài chính (dòng
   thêm), lựa chọn cột đã lưu của từng người thêm Brand (Mã = tên đăng nhập; cũ / mới = danh sách cột). Không đụng link nào. Chọn bằng
   `--only OGS-431`.
+- `ogs439-doi-ma-khach-thu-abc` (OGS-439, **chỉ xem trước**, `data-fix-ogs439.ts`): khách thử «Abc» (id s105k7giumnohmn3c8530wf4) mà
+  `prisma/sql/2027-01-02-ogs439-doi-ma-khach-thu-abc.sql` sẽ đổi mã CUS001 → TEST-ABC (Anna chốt 02/01/2027, không xoá khách, không đụng
+  Couple TX). Đã có khách khác mang mã TEST-ABC → ghi chú "CHẶN", file không đổi. Đã đổi / đã xoá → 0 dòng. Chọn bằng `--only OGS-439`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -266,6 +269,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs411.ts` | Mục chỉ xem trước của OGS-411 — xoá việc thử gắn nhãn «asdasa», rồi xoá nhãn và khách thử «Abc» (CUS001), liệt kê việc + dữ liệu gắn kèm (thuần) |
 | `data-fix-ogs429.ts` | Mục chỉ xem trước của OGS-429 — mã bản code cho phiên bản mẫu đã nạp (thuần) |
 | `data-fix-ogs431.ts` | Mục chỉ xem trước của OGS-431 — bật cột URL / Created date Working link khách, thêm cột Brand Working File Tài chính (thuần) |
+| `data-fix-ogs439.ts` | Mục chỉ xem trước của OGS-439 — đổi mã khách thử «Abc» CUS001 → TEST-ABC (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

@@ -219,6 +219,8 @@ export function ExpenseDrawerBody({ data, options, onChanged }: { data: ExpenseD
         <DrawerFields
           items={[
             { label: t("docLink"), value: <DocLink url={e.docUrl} /> },
+            // OGS-439: tên file hóa đơn (sheet 04 ghi tên file thay vì link) — trống thì ẩn.
+            ...(e.invoiceFileName ? [{ label: t("invoiceFileName"), value: <span className="break-all">{e.invoiceFileName}</span> }] : []),
             { label: t("accountCode"), value: e.accountCode },
           ]}
         />

@@ -9,7 +9,9 @@ import type { ExportColumn, ExportValue } from "@/lib/finance/finance-export-mod
 // đối chiếu (actions/finance-invoice-import.ts) → 3 nơi ra cùng số. THUẦN (không DB, không giờ hệ thống). Test: invoice-sheet03-model.test.ts.
 //  - Tên cột giữ nguyên tiếng Anh như sheet (Anna chốt 24/12) — không dịch theo ngôn ngữ giao diện; giá trị chữ (Payment Status,
 //    Revenue Type, Hình thức thu, Bank match, Nguồn dữ liệu) cũng theo chữ của sheet.
-//  - Cột "(auto)" + Collected Amount / Collected Date: OS tự tính, khi nhập chỉ đối chiếu (không ghi đè, không tạo lần thu).
+//  - Cột "(auto)" + Collected Amount / Collected Date: OS tự tính, khi nhập vẫn đối chiếu. OGS-439: Collected Amount > 0 + Collected Date →
+//    tạo 1 lần thu (chặng về OGS) cho hóa đơn CHƯA có lần thu nào, nối giao dịch NH khi tìm được đúng 1 giao dịch (planCollection).
+//  - OGS-439: hóa đơn đã có mà Invoice Total của file khác → cập nhật số tiền khi kỳ chưa khóa (chỉ ô tiền), kỳ khóa chỉ cảnh báo.
 //  - Account_Code (auto): để trống tới khi kế toán chốt bảng mã (Giả định G3) — không đối chiếu.
 
 export const SHEET03_NAME = "03 Revenue & Invoice";
@@ -476,12 +478,28 @@ export const isCreateLabel = (l: ImportLabel): boolean => l === "NEW" || l === "
  *  - contractNotLinked: dòng Mới, Contract_ID chưa có trên OS → tạo không gắn hợp đồng, giữ mã gốc.
  *  - contractNotFound: hóa đơn đã có, Contract_ID chưa có trên OS → chỉ đối chiếu.
  */
-export type ImportWarningCode = "customerBlankFinancial" | "customerNotFoundFinancial" | "contractNotLinked" | "contractNotFound";
+export type ImportWarningCode =
+  | "customerBlankFinancial"
+  | "customerNotFoundFinancial"
+  | "contractNotLinked"
+  | "contractNotFound"
+  // OGS-439:
+  | "dueBeforeIssue"
+  | "collectedNoDate"
+  | "collectionNotLinked"
+  | "collectionTotalDiff"
+  | "collectionOverGross"
+  | "collectionHeld"
+  | "collectionPeriodLocked"
+  | "amountChanged"
+  | "amountChangedLocked";
 
 export interface ImportWarning {
   code: ImportWarningCode;
   col: Sheet03Column;
   value?: string;
+  /** OGS-439: cặp số tiền [cũ / OS, mới / file] của cảnh báo số tiền (collectionTotalDiff, collectionOverGross, amountChanged*). */
+  amounts?: readonly [number, number];
 }
 
 /** Mã lý do Lỗi — chữ: messages components.finance.invoiceImport.issue.<code> ({col}, {value}, {month}). */
@@ -504,7 +522,6 @@ export type ImportIssueCode =
   | "revenueTypeUnknown"
   | "paymentMethodUnknown"
   | "servicePeriodFormat"
-  | "dueBeforeIssue"
   | "periodLocked"
   | "textTooLong"
   | "badLink";
@@ -534,6 +551,65 @@ export interface ImportPreviewRow {
   issues: ImportIssue[];
   /** OGS-412: Cảnh báo (không chặn) — dòng không Lỗi mà có cảnh báo: Mới → WARN; đã có → vẫn Khớp / Lệch, kèm cảnh báo. */
   warnings: ImportWarning[];
+  /** OGS-439: lần thu sẽ tạo khi Xác nhận (null = không tạo). */
+  collection?: { amount: number; date: string; bankCode: string | null } | null;
+  /** OGS-439: hóa đơn đã có sẽ được cập nhật số tiền (gồm VAT) cũ → mới khi Xác nhận. */
+  amountUpdate?: { oldGross: number; newGross: number } | null;
+}
+
+/** OGS-439: ghi chú (nguồn) của lần thu tạo từ file — phân biệt với lần thu nhập tay; bank-match-sync legForBankMatch dùng để nhận lại lần thu này. */
+export const IMPORT_COLLECTION_NOTE = "Nhập Excel sheet 03";
+
+/** OGS-439: lần thu sẽ tạo từ Collected Amount / Collected Date. */
+export interface CollectionPlan {
+  line: number;
+  invoiceCode: string;
+  /** null = hóa đơn tạo mới cùng lần nhập (tra id theo mã sau khi tạo). */
+  invoiceId: string | null;
+  route: "CLIENT_OGS" | "PARTNER_OGS";
+  amount: number;
+  /** "YYYY-MM-DD". */
+  date: string;
+  bankTransactionId: string | null;
+  bankCode: string | null;
+}
+
+/** OGS-439: hóa đơn đã có, cập nhật số tiền theo file (giữ VAT %, chỉ đổi tiền). */
+export interface AmountUpdatePlan {
+  line: number;
+  invoiceId: string;
+  code: string;
+  oldGross: number;
+  newGross: number;
+  amountExVat: number;
+  /** Ngày hóa đơn (kiểm khóa kỳ lúc ghi). */
+  issueDate: string | null;
+}
+
+/** OGS-439: hóa đơn đã có trên OS — đủ để quyết định lần thu / cập nhật số tiền. */
+export interface ExistingInvoiceInfo {
+  id: string;
+  vatRate: number;
+  issueDate: string | null;
+  revenueType: RevenueType;
+  /** Tuyến thu của hợp đồng (PARTNER → chặng "Đối tác → OGS"). */
+  collectionRoute: string | null;
+  /** Số lần thu (mọi chặng) đã có + tổng tiền các chặng về OGS. */
+  legCount: number;
+  legTotal: number;
+  /** Giao dịch NH chiều Vào của các dòng khớp (sheet 06) đã trỏ tới hóa đơn này; free = số tiền giao dịch chưa nối lần thu. */
+  matchedBanks: readonly { id: string; code: string; free: number }[];
+}
+
+/** OGS-439: giao dịch NH chiều Vào chưa nối lần thu nào — ứng viên nối theo cùng số tiền + cùng ngày. */
+export interface FreeBankTxn {
+  id: string;
+  code: string;
+  /** "YYYY-MM-DD". */
+  date: string;
+  amount: number;
+  /** codeKey các chứng từ đã khớp với giao dịch này ở sheet 06 (khớp chứng từ khác → không dùng). */
+  matchedDocs: readonly string[];
 }
 
 /** Hóa đơn sẽ tạo (dòng Mới / Cảnh báo) — Đã thu = 0, Nguồn dữ liệu = "Nhập Excel". */
@@ -563,21 +639,41 @@ export interface NewInvoicePlan {
 export interface Sheet03Lookups {
   /** Hóa đơn đã có trong OS: khoá = codeKey(Invoice_ID) → 27 cột OS đang tính. */
   invoices: ReadonlyMap<string, Sheet03Record>;
-  /** Khoá = codeKey(mã). Mảng > 1 phần tử = mã trùng (không biết chọn ai). */
-  customers: ReadonlyMap<string, readonly { id: string; name: string }[]>;
-  contracts: ReadonlyMap<string, { id: string; projectId: string | null; projectCode: string | null; vatRate: number }>;
+  /**
+   * Khoá = codeKey(mã). Mảng > 1 phần tử = mã trùng. OGS-439: inClients = khách thuộc space Clients (nơi duy nhất tạo được khách — OGS-383);
+   * mã trùng mà đúng 1 khách ở space Clients → chọn khách đó (pickCustomer), còn lại vẫn Lỗi trùng.
+   */
+  customers: ReadonlyMap<string, readonly { id: string; name: string; inClients?: boolean }[]>;
+  contracts: ReadonlyMap<string, { id: string; projectId: string | null; projectCode: string | null; vatRate: number; collectionRoute?: string | null }>;
   projects: ReadonlyMap<string, readonly { id: string; code: string }[]>;
   /** Tháng "YYYY-MM" đã chốt. */
   lockedMonths: ReadonlySet<string>;
   /** Hôm nay (UTC-midnight ngày lịch VN). */
   today: Date;
+  /** OGS-439: khoá = codeKey(Invoice_ID) của hóa đơn đã có. Thiếu → không tạo lần thu / không cập nhật số tiền cho hóa đơn đó. */
+  existing?: ReadonlyMap<string, ExistingInvoiceInfo>;
+  /** OGS-439: giao dịch NH chiều Vào chưa nối lần thu nào. */
+  freeBanks?: readonly FreeBankTxn[];
+}
+
+/** OGS-439: mã khách → 1 khách: đúng 1 khách; hoặc nhiều khách mà đúng 1 khách ở space Clients (khách thử ở space khác bị bỏ qua). */
+export function pickCustomer<T extends { inClients?: boolean }>(hits: readonly T[]): T | null {
+  if (hits.length === 1) return hits[0];
+  const clients = hits.filter((h) => h.inClients);
+  return clients.length === 1 ? clients[0] : null;
 }
 
 export interface ImportPlan {
   rows: ImportPreviewRow[];
   creates: NewInvoicePlan[];
-  /** newWithDiff: dòng sẽ tạo (Mới / Cảnh báo) có số tự tính lệch; existingWithWarning: dòng đã có (Khớp / Lệch) kèm cảnh báo. */
-  counts: Record<ImportLabel, number> & { newWithDiff: number; existingWithWarning: number };
+  /** OGS-439: lần thu sẽ tạo + hóa đơn đã có sẽ cập nhật số tiền. */
+  collections: CollectionPlan[];
+  updates: AmountUpdatePlan[];
+  /**
+   * newWithDiff: dòng sẽ tạo (Mới / Cảnh báo) có số tự tính lệch; existingWithWarning: dòng đã có (Khớp / Lệch) kèm cảnh báo. OGS-439:
+   * collections / updates = số lần thu sẽ tạo / số hóa đơn đã có sẽ cập nhật số tiền.
+   */
+  counts: Record<ImportLabel, number> & { newWithDiff: number; existingWithWarning: number; collections: number; updates: number };
 }
 
 export const codeKey = (s: string) => s.trim().toUpperCase();
@@ -630,14 +726,42 @@ function readRow(cells: Partial<Record<Sheet03Column, string>>): { values: Parti
 
 const text = (v: Sheet03Value | undefined): string | null => (v === null || v === undefined || v === "" ? null : String(v));
 
+/** OGS-439: loại Đặt cọc / Thu hộ (TK 3388) — tách riêng, không cộng vào Đã thu (= HELD_REVENUE_TYPES của revenue-tab-model; test so khớp). */
+export const HELD_IMPORT_TYPES: ReadonlySet<RevenueType> = new Set<RevenueType>(["DEPOSIT", "COLLECTION_3388"]);
+
+/**
+ * OGS-439 — giao dịch NH để nối lần thu (G2, chỉ khi có ĐÚNG 1 ứng viên):
+ *  1. dòng khớp (sheet 06) đã có trên OS nối giao dịch tiền vào với hóa đơn này, giao dịch còn đủ tiền chưa nối lần thu;
+ *  2. không có → giao dịch tiền vào chưa nối lần thu nào, cùng số tiền + cùng ngày với Collected Date, không khớp chứng từ khác.
+ * Nhiều ứng viên / không có → null (vẫn tạo lần thu, cảnh báo chưa nối).
+ */
+export function bankCandidate(
+  invoiceKey: string,
+  info: Pick<ExistingInvoiceInfo, "matchedBanks"> | undefined,
+  amount: number,
+  date: string,
+  freeBanks: readonly FreeBankTxn[],
+): { id: string; code: string } | null {
+  const viaMatch = (info?.matchedBanks ?? []).filter((b) => b.free >= amount);
+  if (viaMatch.length > 0) return viaMatch.length === 1 ? { id: viaMatch[0].id, code: viaMatch[0].code } : null;
+  const same = freeBanks.filter((b) => b.amount === amount && b.date === date && b.matchedDocs.every((d) => d === invoiceKey));
+  return same.length === 1 ? { id: same[0].id, code: same[0].code } : null;
+}
+
+const moneyOf = (v: Sheet03Value | undefined): number | null => (typeof v === "number" ? v : null);
+
 /**
  * Đối chiếu các dòng file với OS (spec OGS-249 mục 4, 9):
  *  - Lỗi: thiếu Invoice_ID, Invoice_ID trùng trong file (cả 2 dòng), không tìm thấy Customer_ID / Project_ID, mã trùng nhiều bản ghi, sai
  *    định dạng ngày / tiền / VAT %; dòng Mới còn cần Customer_ID, Revenue Type, Invoice Total, Service Period dạng YYYY-MM, kỳ chưa chốt.
  *  - OGS-412 Cảnh báo (không chặn): Contract_ID chưa có trên OS (dòng Mới → tạo không gắn hợp đồng, giữ mã gốc ở sourceContractCode);
  *    dòng Thu nhập tài chính Customer_ID trống / không tìm thấy → tạo không gắn khách. Dòng Mới có cảnh báo mang nhãn WARN (vẫn tạo).
- *  - Invoice_ID đã có: so mọi cột (trừ Account_Code) → Khớp / Lệch — KHÔNG sửa hóa đơn.
- *  - Invoice_ID chưa có: Mới → tạo; cột tự tính + Collected Amount / Date vẫn đối chiếu với số OS sẽ tính (Đã thu = 0), lệch thì báo.
+ *  - OGS-439 Cảnh báo: Due Date sớm hơn Invoice Date (vẫn tạo, giữ 2 ngày như file); các cảnh báo lần thu / số tiền đổi (dưới).
+ *  - Invoice_ID đã có: so mọi cột (trừ Account_Code) → Khớp / Lệch. OGS-439: Invoice Total khác → cập nhật số tiền khi kỳ chưa khóa.
+ *  - Invoice_ID chưa có: Mới → tạo; cột tự tính + Collected Amount / Date vẫn đối chiếu với số OS sẽ tính (gồm lần thu sẽ tạo), lệch thì báo.
+ *  - OGS-439 lần thu (Collected Amount > 0): thiếu Collected Date → cảnh báo, không tạo; hóa đơn đã có lần thu → không tạo thêm (tổng lệch
+ *    thì cảnh báo); kỳ của Collected Date đã chốt → cảnh báo, không tạo; còn lại tạo, nối giao dịch NH theo bankCandidate (1 giao dịch chỉ
+ *    nối cho 1 dòng của file — 2 dòng cùng nhắm 1 giao dịch → không nối dòng nào).
  */
 export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet03Lookups): ImportPlan {
   const idCount = new Map<string, number>();
@@ -645,8 +769,23 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
     const id = codeKey(r.cells.Invoice_ID ?? "");
     if (id) idCount.set(id, (idCount.get(id) ?? 0) + 1);
   }
+  // OGS-439: giao dịch NH ứng viên của từng dòng có Collected Amount + Date; giao dịch bị nhiều dòng nhắm tới → không nối dòng nào.
+  const candidates = new Map<number, { id: string; code: string }>();
+  const claims = new Map<string, number>();
+  for (const r of fileRows) {
+    const key = codeKey(r.cells.Invoice_ID ?? "");
+    const amount = parseSheetMoney(r.cells["Collected Amount"] ?? "");
+    const date = parseSheetDate(r.cells["Collected Date"] ?? "");
+    if (!key || !amount.ok || !amount.value || !date.ok || !date.value) continue;
+    const cand = bankCandidate(key, lk.existing?.get(key), amount.value, date.value, lk.freeBanks ?? []);
+    if (!cand) continue;
+    candidates.set(r.line, cand);
+    claims.set(cand.id, (claims.get(cand.id) ?? 0) + 1);
+  }
   const rows: ImportPreviewRow[] = [];
   const creates: NewInvoicePlan[] = [];
+  const collections: CollectionPlan[] = [];
+  const updates: AmountUpdatePlan[] = [];
   for (const r of fileRows) {
     const invoiceId = (r.cells.Invoice_ID ?? "").trim();
     const { values: v, issues } = readRow(r.cells);
@@ -669,9 +808,9 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
       if (financial) warnings.push({ code: "customerNotFoundFinancial", col: "Customer_ID", value: customerCode });
       else issues.push({ code: "customerNotFound", col: "Customer_ID", value: customerCode });
     }
-    // Mã khách trùng nhiều khách: vẫn Lỗi kể cả Thu nhập tài chính (G3 — TASK-0557 lo).
-    if (customerHits.length > 1) issues.push({ code: "customerAmbiguous", col: "Customer_ID", value: customerCode ?? "" });
-    const customer = customerHits.length === 1 ? customerHits[0] : null;
+    // OGS-439: mã trùng mà đúng 1 khách ở space Clients → chọn khách đó. Còn trùng → Lỗi kể cả Thu nhập tài chính (G3 — TASK-0557 lo).
+    const customer = pickCustomer(customerHits);
+    if (customerHits.length > 1 && !customer) issues.push({ code: "customerAmbiguous", col: "Customer_ID", value: customerCode ?? "" });
     const contractCode = text(v.Contract_ID);
     const contract = contractCode ? lk.contracts.get(codeKey(contractCode)) : undefined;
     // OGS-412: Contract_ID chưa có trên OS → Cảnh báo (trước là Lỗi). Dòng Mới: tạo không gắn hợp đồng, giữ mã gốc; đã có: chỉ đối chiếu (G4).
@@ -683,6 +822,7 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
 
     let expected: Sheet03Record | null = existing ?? null;
     let plan: NewInvoicePlan | null = null;
+    let project: { id: string; code: string } | null = null;
 
     if (!existing && invoiceId && issues.length === 0) {
       // Dòng Mới: kiểm thêm các ô bắt buộc để tạo.
@@ -696,16 +836,17 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
         else issues.push({ code: "customerMissing", col: "Customer_ID" });
       }
       if (contractCode && !contract && contractCode.length > SOURCE_CONTRACT_CODE_MAX) issues.push({ code: "textTooLong", col: "Contract_ID", value: String(SOURCE_CONTRACT_CODE_MAX) });
-      const total = typeof v["Invoice Total (gồm VAT)"] === "number" ? v["Invoice Total (gồm VAT)"] : null;
+      const total = moneyOf(v["Invoice Total (gồm VAT)"]);
       if (total === null) issues.push({ code: "totalMissing", col: "Invoice Total (gồm VAT)" });
       const spRaw = text(v["Service Period (YYYY-MM)"]);
       const servicePeriod = spRaw ? normalizeMonth(spRaw) : null;
       if (spRaw && !servicePeriod) issues.push({ code: "servicePeriodFormat", col: "Service Period (YYYY-MM)", value: spRaw });
-      const project = projectHits[0] ?? null;
+      project = projectHits[0] ?? null;
       if (project && contract?.projectId && contract.projectId !== project.id) issues.push({ code: "contractProjectMismatch", col: "Project_ID", value: `${contractCode} · ${projectCode}` });
       const issueDate = text(v["Invoice Date"]);
       const dueDate = text(v["Due Date"]);
-      if (issueDate && dueDate && dueDate < issueDate) issues.push({ code: "dueBeforeIssue", col: "Due Date" });
+      // OGS-439: Due Date sớm hơn Invoice Date → Cảnh báo (trước là Lỗi), vẫn tạo, giữ nguyên 2 ngày như file. Form nhập tay vẫn chặn.
+      if (issueDate && dueDate && dueDate < issueDate) warnings.push({ code: "dueBeforeIssue", col: "Due Date" });
       if (issueDate && lk.lockedMonths.has(issueDate.slice(0, 7))) issues.push({ code: "periodLocked", col: "Invoice Date", value: issueDate.slice(0, 7) });
       for (const [col, max] of Object.entries(LIMITS) as [Sheet03Column, number][]) {
         const t = text(v[col]);
@@ -718,9 +859,6 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
 
       if (issues.length === 0 && revenueType && total !== null && (customer || financial)) {
         const vatRate = typeof v["VAT %"] === "number" ? v["VAT %"] : contract ? contract.vatRate : DEFAULT_VAT_RATE;
-        const amountExVat = exVatFromGross(total, vatRate);
-        const gross = withVat(amountExVat, vatRate);
-        const rrd = text(v["Revenue Recognition Date"]);
         plan = {
           line: r.line,
           code: invoiceId,
@@ -734,38 +872,86 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
           docUrl: ref && isLink ? ref : null,
           issueDate,
           servicePeriod,
-          revenueRecognitionDate: rrd,
+          revenueRecognitionDate: text(v["Revenue Recognition Date"]),
           vatRate,
-          amountExVat,
+          amountExVat: exVatFromGross(total, vatRate),
           dueDate,
           note: text(v["Ghi chú"]),
           paymentMethod: method,
         };
-        expected = sheet03Record({
-          code: invoiceId,
-          contractCode: contractCode,
-          customerCode: customer ? customerCode : null,
-          customerOnlyName: customer?.name ?? null,
-          projectCode: project?.code ?? contract?.projectCode ?? null,
-          revenueType,
-          installment: plan.installment,
-          invoiceNo: plan.invoiceNo,
-          docUrl: plan.docUrl,
-          issueDate,
-          servicePeriod,
-          revenueRecognitionDate: rrd,
-          vatRate,
-          gross,
-          dueDate,
-          received: 0,
-          collectedDate: null,
-          daysOverdue: daysOverdueOf(dueDate ? parseDateOnly(dueDate) : null, lk.today, gross),
-          bankMatched: false,
-          note: plan.note,
-          dataSource: DATA_SOURCE_EXCEL,
-          paymentMethod: method,
-        });
       }
+    }
+
+    // OGS-439: cập nhật số tiền (hóa đơn đã có) + lần thu.
+    const info = existing ? lk.existing?.get(key) : undefined;
+    let update: AmountUpdatePlan | null = null;
+    let collection: CollectionPlan | null = null;
+    if (issues.length === 0 && (plan || info)) {
+      let gross = plan ? withVat(plan.amountExVat, plan.vatRate) : moneyOf(existing?.["Invoice Total (gồm VAT)"]) ?? 0;
+      if (info) {
+        const fileTotal = moneyOf(v["Invoice Total (gồm VAT)"]);
+        if (fileTotal !== null && Math.abs(fileTotal - gross) > 1) {
+          const month = info.issueDate ? info.issueDate.slice(0, 7) : null;
+          if (month && lk.lockedMonths.has(month)) {
+            warnings.push({ code: "amountChangedLocked", col: "Invoice Total (gồm VAT)", value: month, amounts: [gross, fileTotal] });
+          } else {
+            const amountExVat = exVatFromGross(fileTotal, info.vatRate);
+            const newGross = withVat(amountExVat, info.vatRate);
+            warnings.push({ code: "amountChanged", col: "Invoice Total (gồm VAT)", amounts: [gross, newGross] });
+            update = { line: r.line, invoiceId: info.id, code: invoiceId, oldGross: gross, newGross, amountExVat, issueDate: info.issueDate };
+            gross = newGross;
+          }
+        }
+      }
+      const amount = moneyOf(v["Collected Amount"]);
+      if (amount !== null && amount > 0) {
+        const date = text(v["Collected Date"]);
+        if (!date) warnings.push({ code: "collectedNoDate", col: "Collected Date" });
+        else if (info && info.legCount > 0) {
+          // G3: hóa đơn đã có lần thu (nhập tay / lần nhập trước) → không tạo thêm; tổng lệch file → cảnh báo.
+          if (Math.abs(info.legTotal - amount) > 1) warnings.push({ code: "collectionTotalDiff", col: "Collected Amount", amounts: [info.legTotal, amount] });
+        } else if (lk.lockedMonths.has(date.slice(0, 7))) warnings.push({ code: "collectionPeriodLocked", col: "Collected Date", value: date.slice(0, 7) });
+        else {
+          const cand = candidates.get(r.line);
+          const bank = cand && claims.get(cand.id) === 1 ? cand : null;
+          const route = (plan ? contract?.collectionRoute : info?.collectionRoute) === "PARTNER" ? "PARTNER_OGS" : "CLIENT_OGS";
+          collection = { line: r.line, invoiceCode: invoiceId, invoiceId: info?.id ?? null, route, amount, date, bankTransactionId: bank?.id ?? null, bankCode: bank?.code ?? null };
+          if (!bank) warnings.push({ code: "collectionNotLinked", col: "Collected Amount" });
+          // G4 (TASK-0481): cọc / thu hộ — lần thu vào "Cọc / thu hộ đã thu", không cộng vào Đã thu.
+          if (HELD_IMPORT_TYPES.has(plan ? plan.revenueType : info!.revenueType)) warnings.push({ code: "collectionHeld", col: "Revenue Type" });
+          if (amount > gross) warnings.push({ code: "collectionOverGross", col: "Collected Amount", amounts: [gross, amount] });
+        }
+      }
+    }
+
+    if (plan) {
+      // Số OS sẽ tính sau khi tạo (kể cả lần thu sẽ tạo — chỉ tính Đã thu khi đã nối giao dịch NH, luật D9).
+      const gross = withVat(plan.amountExVat, plan.vatRate);
+      const received = collection?.bankTransactionId ? collection.amount : 0;
+      expected = sheet03Record({
+        code: invoiceId,
+        contractCode: contractCode,
+        customerCode: customer ? customerCode : null,
+        customerOnlyName: customer?.name ?? null,
+        projectCode: project?.code ?? contract?.projectCode ?? null,
+        revenueType: plan.revenueType,
+        installment: plan.installment,
+        invoiceNo: plan.invoiceNo,
+        docUrl: plan.docUrl,
+        issueDate: plan.issueDate,
+        servicePeriod: plan.servicePeriod,
+        revenueRecognitionDate: plan.revenueRecognitionDate,
+        vatRate: plan.vatRate,
+        gross,
+        dueDate: plan.dueDate,
+        received,
+        collectedDate: received > 0 ? collection!.date : null,
+        daysOverdue: daysOverdueOf(plan.dueDate ? parseDateOnly(plan.dueDate) : null, lk.today, gross - received),
+        bankMatched: received > 0,
+        note: plan.note,
+        dataSource: DATA_SOURCE_EXCEL,
+        paymentMethod: plan.paymentMethod,
+      });
     }
 
     const diffs: ImportDiff[] = [];
@@ -780,15 +966,38 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
     }
     const label: ImportLabel = issues.length > 0 ? "ERROR" : existing ? (diffs.length > 0 ? "DIFF" : "MATCH") : warnings.length > 0 ? "WARN" : "NEW";
     if (isCreateLabel(label) && plan) creates.push(plan);
-    rows.push({ line: r.line, invoiceId, revenueTypeRaw: revenueRaw, revenueType, label, diffs, issues, warnings });
+    const ok = label !== "ERROR" && (!!existing || (isCreateLabel(label) && !!plan));
+    if (ok && collection) collections.push(collection);
+    if (ok && update) updates.push(update);
+    rows.push({
+      line: r.line,
+      invoiceId,
+      revenueTypeRaw: revenueRaw,
+      revenueType,
+      label,
+      diffs,
+      issues,
+      warnings,
+      collection: ok && collection ? { amount: collection.amount, date: collection.date, bankCode: collection.bankCode } : null,
+      amountUpdate: ok && update ? { oldGross: update.oldGross, newGross: update.newGross } : null,
+    });
   }
-  const counts = { NEW: 0, WARN: 0, MATCH: 0, DIFF: 0, ERROR: 0, newWithDiff: 0, existingWithWarning: 0 };
+  const counts = { NEW: 0, WARN: 0, MATCH: 0, DIFF: 0, ERROR: 0, newWithDiff: 0, existingWithWarning: 0, collections: collections.length, updates: updates.length };
   for (const row of rows) {
     counts[row.label]++;
     if (isCreateLabel(row.label) && row.diffs.length > 0) counts.newWithDiff++;
     if ((row.label === "MATCH" || row.label === "DIFF") && row.warnings.length > 0) counts.existingWithWarning++;
   }
-  return { rows, creates, counts };
+  return { rows, creates, collections, updates, counts };
+}
+
+/** OGS-439: chữ ký kế hoạch ghi — xem trước và Xác nhận phải ra cùng chữ ký (khác → "changed", xem trước lại). */
+export function importSignature(plan: Pick<ImportPlan, "creates" | "collections" | "updates">): string {
+  return JSON.stringify({
+    c: plan.creates.map((c) => c.code),
+    l: plan.collections.map((c) => [c.invoiceCode, c.amount, c.date, c.bankCode]),
+    u: plan.updates.map((u) => [u.code, u.oldGross, u.newGross]),
+  });
 }
 
 /** Số thứ tự của mã INV-YYYY-NNN (để đẩy bộ đếm INV lên, tránh Nhập Thu sau này cấp trùng mã đã nhập). Không đúng mẫu → null. */
