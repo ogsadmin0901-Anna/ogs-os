@@ -10,6 +10,7 @@ import {
   foSaysNoPnl,
   locateSheet04,
   planSheet04Import,
+  sheet04ExcludeFromPnl,
   splitFoBatch,
   vendorSeqOf,
   type Sheet04Lookups,
@@ -381,4 +382,112 @@ test("OGS-446: chưa có Sub-category Tiền gửi / Đầu tư → giữ danh m
   const p = plan([base({ Transaction_ID: "EXP-2026-0502", "Expense Category": "G&A", "Sub-category": "Software Subscription", "Mô tả": "Chứng chỉ tiền gửi" })]);
   assert.deepEqual(p.rows[0].warnings.map((w) => w.code), ["depositNoPnl"]);
   assert.deepEqual([p.creates[0].subCategoryId, p.creates[0].excludeFromPnl], ["s_soft", true]);
+});
+
+// ---------- OGS-448: khoản chi Payroll lên P&L (Anna chốt 02/01/2027) ----------
+
+const LK_PAYROLL: Sheet04Lookups = {
+  ...LK,
+  costCenters: [...LK.costCenters, { id: "cc3", code: "CC03", name: "Kinh doanh" }],
+  categories: [...LK.categories, { id: "fincat_payroll", code: "PAYROLL", name: "Payroll" }],
+  subCategories: [
+    ...LK.subCategories,
+    { id: "s_gtgt", categoryId: "fincat_ga", name: "Tax GTGT", accountCode: "3331" },
+    { id: "finsub_payroll_01", categoryId: "fincat_payroll", name: "Salary & Allowance", accountCode: "334" },
+    { id: "finsub_payroll_02", categoryId: "fincat_payroll", name: "BHXH Employee", accountCode: "3383" },
+    { id: "finsub_payroll_03", categoryId: "fincat_payroll", name: "Freelancer", accountCode: "334" },
+    { id: "s_payroll_pit", categoryId: "fincat_payroll", name: "PIT nộp thay", accountCode: "3335" },
+    { id: "finsub_ga_10", categoryId: "fincat_ga", name: "Tiền gửi / Đầu tư", accountCode: "1281" },
+  ],
+};
+
+const payroll = (over: Row): Row => base({ "Expense Category": "Payroll", "Sub-category": "Salary & Allowance", "Mô tả": "Lương tháng 3", ...over });
+
+test("OGS-448 AC5: dòng Payroll ghi «Không ghi P&L» hoặc override 334 / 3383 → KHÔNG gắn cờ (lương lên P&L), mọi CC", () => {
+  const p = plan(
+    [
+      payroll({ Transaction_ID: "EXP-1", "P&L Line (auto)": "Không ghi P&L" }),
+      payroll({ Transaction_ID: "EXP-2", "Account override": "334", "Cost Center": "CC03" }),
+      payroll({ Transaction_ID: "EXP-3", "Sub-category": "BHXH Employee", "Account override": "3383", "Ghi chú": "Không ghi P&L — lấy từ file HR" }),
+      payroll({ Transaction_ID: "EXP-4", "Sub-category": "Freelancer", "Cost Center": "" }),
+    ],
+    LK_PAYROLL,
+  );
+  assert.deepEqual(p.rows.map((r) => r.label === "ERROR"), [false, false, false, false]);
+  assert.deepEqual(
+    p.creates.map((c) => [c.code, c.categoryId, c.accountOverride, c.excludeFromPnl]),
+    [
+      ["EXP-1", "fincat_payroll", null, false],
+      ["EXP-2", "fincat_payroll", "334", false],
+      ["EXP-3", "fincat_payroll", "3383", false],
+      ["EXP-4", "fincat_payroll", null, false],
+    ],
+  );
+});
+
+test("OGS-448 AC5: tiền gửi 1281 và thuế 3335 / 3331 vẫn không lên P&L — kể cả khi nằm trong Category Payroll", () => {
+  const p = plan(
+    [
+      payroll({ Transaction_ID: "EXP-10", "Account override": "3335" }),
+      payroll({ Transaction_ID: "EXP-11", "Account override": "3331" }),
+      payroll({ Transaction_ID: "EXP-12", "Sub-category": "PIT nộp thay" }),
+      payroll({ Transaction_ID: "EXP-13", "Account override": "1281" }),
+      payroll({ Transaction_ID: "EXP-14", "Mô tả": "Chứng chỉ tiền gửi Bảo Lộc" }),
+      base({ Transaction_ID: "EXP-15", "Expense Category": "G&A", "Sub-category": "PIT" }),
+      base({ Transaction_ID: "EXP-16", "Expense Category": "G&A", "Sub-category": "Tax GTGT" }),
+    ],
+    LK_PAYROLL,
+  );
+  assert.deepEqual(
+    p.creates.map((c) => [c.code, c.excludeFromPnl]),
+    [
+      ["EXP-10", true],
+      ["EXP-11", true],
+      ["EXP-12", true],
+      ["EXP-13", true],
+      ["EXP-14", true],
+      ["EXP-15", true],
+      ["EXP-16", true],
+    ],
+  );
+  // Tiền gửi trong Payroll vẫn chuyển sang Tiền gửi / Đầu tư (OGS-446).
+  assert.equal(p.creates.find((c) => c.code === "EXP-13")!.subCategoryId, "finsub_ga_10");
+});
+
+test("OGS-448 AC5: dòng chi loại khác giữ luật cũ — override bất kỳ hoặc «Không ghi P&L» → gắn cờ; Payroll override 242 → luật cũ", () => {
+  const p = plan(
+    [
+      base({ Transaction_ID: "EXP-20", "Account override": "242" }),
+      base({ Transaction_ID: "EXP-21", "Account override": "334" }),
+      base({ Transaction_ID: "EXP-22", "P&L Line (auto)": "Không ghi P&L" }),
+      base({ Transaction_ID: "EXP-23" }),
+      payroll({ Transaction_ID: "EXP-24", "Account override": "242" }),
+    ],
+    LK_PAYROLL,
+  );
+  assert.deepEqual(
+    p.creates.map((c) => [c.code, c.excludeFromPnl]),
+    [
+      ["EXP-20", true],
+      ["EXP-21", true],
+      ["EXP-22", true],
+      ["EXP-23", false],
+      ["EXP-24", true],
+    ],
+  );
+});
+
+test("OGS-448: luật gắn cờ thuần — Payroll theo Category, thuế / tiền gửi theo TK Sub-category hoặc Account override (không phân biệt khoảng trắng)", () => {
+  const f = (over: Partial<Parameters<typeof sheet04ExcludeFromPnl>[0]>) =>
+    sheet04ExcludeFromPnl({ categoryId: "fincat_payroll", subAccountCode: "334", accountOverride: null, deposit: false, foNoPnl: false, ...over });
+  assert.equal(f({}), false);
+  assert.equal(f({ foNoPnl: true }), false);
+  assert.equal(f({ accountOverride: " 3383 " }), false);
+  assert.equal(f({ accountOverride: "3335" }), true);
+  assert.equal(f({ subAccountCode: "3331" }), true);
+  assert.equal(f({ subAccountCode: "1281" }), true);
+  assert.equal(f({ deposit: true }), true);
+  assert.equal(f({ categoryId: "fincat_ga", subAccountCode: "6428" }), false);
+  assert.equal(f({ categoryId: "fincat_ga", subAccountCode: "6428", foNoPnl: true }), true);
+  assert.equal(f({ categoryId: "fincat_ga", subAccountCode: "6428", accountOverride: "334" }), true);
 });

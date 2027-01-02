@@ -625,3 +625,43 @@ test("OGS-446: file SQL chỉ thêm Sub-category tiền gửi + 4 câu UPDATE c�
     assert.ok(previewOnlyConversionOf(t, c)?.ticket === "OGS-446");
   }
 });
+
+test("OGS-448: file SQL chỉ bỏ cờ «không lên P&L» của khoản chi Payroll (1 câu UPDATE, có chặn làm lại, ghi audit trước / sau, không xoá); mục xem trước cùng điều kiện, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs448");
+  const sheet04 = await import("@/lib/finance/expense-sheet04-model");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS448_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+  const flat = norm(code);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE|DELETE)\b/i);
+  // Đúng 1 câu UPDATE, chỉ bảng fin_expense, chỉ cột exclude_from_pnl (+ updatedAt).
+  assert.deepEqual([...code.matchAll(/\bUPDATE\s+("?\w+"?)/g)].map((x) => x[1]), ['"fin_expense"']);
+  assert.match(flat, /SET "exclude_from_pnl" = false, "updatedAt" = CURRENT_TIMESTAMP FROM old WHERE e\."id" = old\."id" AND e\."exclude_from_pnl" = true/);
+  // Điều kiện chọn dòng = đúng chuỗi của mục xem trước; chỉ Category Payroll, có chặn làm lại.
+  assert.ok(flat.includes(norm(`WHERE ${m.OGS448_WHERE}`)));
+  assert.ok(m.OGS448_WHERE.startsWith(`e."category_id" = 'fincat_payroll' AND e."exclude_from_pnl" = true`));
+  // Cùng luật bộ nhập: override được bỏ cờ = 334 / 3383; thuế nộp thay + tiền gửi giữ cờ.
+  assert.ok(m.OGS448_WHERE.includes(`IN ('', ${sheet04.PAYROLL_PNL_OVERRIDE_ACCOUNTS.map((a) => `'${a}'`).join(", ")})`));
+  assert.ok(m.OGS448_WHERE.includes(`IN (${[...sheet04.WITHHOLDING_TAX_ACCOUNTS, "1281"].map((a) => `'${a}'`).join(", ")})`));
+  // Audit: trước (cờ = true, mã, ngày, số tiền, CC, duyệt) / sau (cờ = false).
+  assert.ok(code.includes(`'fin.expense.exclude_from_pnl'`));
+  assert.match(flat, /'exclude_from_pnl', true\)/);
+  assert.match(flat, /'ticket', 'OGS-448', 'exclude_from_pnl', false/);
+  // Mục xem trước.
+  assert.deepEqual(m.OGS448_CONVERSIONS.map((c) => c.key), ["ogs448-payroll-bo-co", "ogs448-payroll-thang-cc", "ogs448-con-ngoai-pnl"]);
+  for (const c of m.OGS448_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === m.OGS448_SQL_FILE && c.ticket === "OGS-448");
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+    for (const col of ["id", "code", "old", "new", "note"]) assert.ok(c.proposalSql.includes(`AS "${col}"`), `${c.key} thiếu cột ${col}`);
+    assert.ok(c.proposalSql.includes(m.OGS448_WHERE), c.key);
+  }
+  const [rows, grid] = m.OGS448_CONVERSIONS;
+  assert.ok(norm(rows.proposalSql).includes(norm(`WHERE ${m.OGS448_WHERE}`)));
+  // Bảng tháng × CC: đủ CC01–CC04, thiếu CC, chưa duyệt, ô FO sheet 08 / Chênh lệch để trống.
+  for (const s of ["('CC01'), ('CC02'), ('CC03'), ('CC04')", "Thiếu CC", "Chưa duyệt", "'FO sheet 08: ____'", "'Chênh lệch: ____'", "Cả năm 2026"]) assert.ok(grid.proposalSql.includes(s), s);
+  assert.equal(fieldOf("fin_expense", "exclude_from_pnl"), undefined);
+  assert.equal(previewOnlyConversionOf("fin_expense", "exclude_from_pnl"), rows);
+});

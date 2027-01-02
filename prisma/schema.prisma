@@ -7028,7 +7028,8 @@ model FinExpense {
   rejectReason      String?                  @map("reject_reason") @db.VarChar(1000)
   /// OGS-432 (nhập sheet 04 FO) — cột chỉ thêm, rỗng được; khoản chi cũ để trống nên ra số y như trước.
   ///  - accountOverride: "Account override" của FO (vd 242, 1281). Có giá trị → không tính P&L (excludeFromPnl = true lúc nhập).
-  ///  - excludeFromPnl: FO ghi "Không ghi P&L" hoặc có accountOverride → không vào P&L (PNL_EXPENSE_WHERE).
+  ///  - excludeFromPnl: FO ghi "Không ghi P&L" hoặc có accountOverride → không vào P&L (PNL_EXPENSE_WHERE). OGS-448: trừ khoản chi Category
+  ///    Payroll (override trống / 334 / 3383) — lương lên P&L; tiền gửi 1281, thuế 3335 / 3331 luôn gắn (expense-sheet04-model.ts sheet04ExcludeFromPnl).
   ///  - pitWithheld: thuế TNCN khấu trừ (Anna chốt 01/01/2027): Tổng phải trả = gồm VAT − pitWithheld. P&L vẫn ghi số trước thuế.
   ///  - fxFeePct / fxFeeAmount: phí ngoại tệ (FX Fee %) — Tổng phải trả = gồm VAT + fxFeeAmount; phí tính vào chi phí P&L của chính khoản.
   ///  - projectId: Project_ID của FO. foApprovalStatus: chữ cột Approval Status của FO ("Approved" / trống) — chỉ để CEO duyệt một lượt,

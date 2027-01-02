@@ -240,6 +240,11 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   Sub-category Payroll → Ghi P&L = Có (trừ 3335 / 3331 / 242 / 1281); 2 dòng «Chứng chỉ tiền gửi Bảo Lộc» (16/12 + 29/12/2026) → Sub-category
   «Tiền gửi / Đầu tư»; INV-2026-041 Loại thu cọc / thu hộ → Dịch vụ (ghi chú có nguồn tạo, người tạo, lần sửa cuối, nhật ký); dự án id
   xcvptvb0jwnlbrkrzz3p3y6g PRJ021 → PRJ016 (đã có dự án khác mang PRJ016 → "CHẶN"). File đã chạy → 0 dòng. Chọn bằng `--only OGS-446`.
+- `ogs448-*` (OGS-448, **chỉ xem trước**, `data-fix-ogs448.ts`): `prisma/sql/2027-01-02-ogs448-payroll-len-pnl.sql` bỏ cờ «không lên P&L» của
+  khoản chi Payroll (override trống / 334 / 3383; giữ thuế 3335 / 3331, tiền gửi 1281). Mục `ogs448-payroll-bo-co` = từng khoản sẽ bỏ cờ (file đã
+  chạy → 0 dòng); `ogs448-payroll-thang-cc` = bảng Payroll 2026 theo tháng × CC01–CC04 / thiếu CC (số đang lên P&L → sau khi sửa, chưa duyệt,
+  ô «FO sheet 08» / «Chênh lệch» để trống); `ogs448-con-ngoai-pnl` = khoản 2026 vẫn không lên P&L theo Category / Sub-category / override.
+  Chọn bằng `--only OGS-448`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -274,6 +279,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs429.ts` | Mục chỉ xem trước của OGS-429 — mã bản code cho phiên bản mẫu đã nạp (thuần) |
 | `data-fix-ogs431.ts` | Mục chỉ xem trước của OGS-431 — bật cột URL / Created date Working link khách, thêm cột Brand Working File Tài chính (thuần) |
 | `data-fix-ogs439.ts` | Mục chỉ xem trước của OGS-439 — đổi mã khách thử «Abc» CUS001 → TEST-ABC (thuần) |
+| `data-fix-ogs448.ts` | Mục chỉ xem trước của OGS-448 — bỏ cờ «không lên P&L» khoản chi Payroll + bảng Payroll 2026 tháng × CC (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

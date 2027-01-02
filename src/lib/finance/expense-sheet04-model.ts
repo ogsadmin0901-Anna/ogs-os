@@ -1,5 +1,5 @@
 import { withVat } from "@/lib/finance/finance-formulas";
-import { INVESTMENT_ACCOUNT_CODE, INVESTMENT_SUB_CATEGORY_ID } from "@/lib/finance/finance-catalog";
+import { INVESTMENT_ACCOUNT_CODE, INVESTMENT_SUB_CATEGORY_ID, PAYROLL_CATEGORY_ID } from "@/lib/finance/finance-catalog";
 import { headerKey, parseSheetDate, parseSheetMoney, parseSheetVat } from "@/lib/finance/invoice-sheet03-model";
 import { expensePayableOf, fxFeeAmountOf, FO_EXPENSE_COLUMNS, PAY_TOLERANCE, SHEET04_NAME, type FoExpenseColumn } from "@/lib/finance/expense-tab-model";
 
@@ -14,7 +14,8 @@ import { expensePayableOf, fxFeeAmountOf, FO_EXPENSE_COLUMNS, PAY_TOLERANCE, SHE
 //    VAT × PIT % (G6). Phí ngoại tệ = cột FX Fee Amount (auto), trống thì gồm VAT × FX Fee %. Total Payable (auto) của file lệch > 1 ₫ →
 //    Cảnh báo (không chặn).
 //  - Không đọc Paid Amount / Paid Date: đợt chi chỉ tạo khi nhập ngân hàng (sheet 05, 06) — tránh tính hai lần.
-//  - Account override có giá trị hoặc FO ghi "Không ghi P&L" → excludeFromPnl (không vào P&L).
+//  - Account override có giá trị hoặc FO ghi "Không ghi P&L" → excludeFromPnl (không vào P&L). OGS-448: trừ dòng Category Payroll (không
+//    override / override 334, 3383) — lương lên P&L; tiền gửi 1281 và thuế 3335 / 3331 luôn không lên P&L (sheet04ExcludeFromPnl).
 //  - OGS-446: tiền gửi / đầu tư (Mô tả chứa "chứng chỉ tiền gửi" / "tiền gửi có kỳ hạn", hoặc Account override 1281) → Sub-category
 //    "Tiền gửi / Đầu tư" (TK 1281) + Cảnh báo, dù file ghi G&A / Others. Khoản chi đã có (mã EXP trùng) vẫn Bỏ qua — nhập lại không đưa dòng
 //    cũ về G&A.
@@ -132,6 +133,34 @@ export function isDepositExpense(description: string | undefined, accountOverrid
   if (codeKey(accountOverride ?? "") === INVESTMENT_ACCOUNT_CODE) return true;
   const k = foldKey(description ?? "");
   return !!k && DEPOSIT_KEYS.some((x) => k.includes(x));
+}
+
+/** OGS-448: thuế nộp thay (PIT 3335, GTGT 3331) — không bao giờ lên P&L (lương đã tính trước thuế, không đếm 2 lần). */
+export const WITHHOLDING_TAX_ACCOUNTS: readonly string[] = ["3335", "3331"];
+/** OGS-448: Account override của dòng Payroll mà vẫn lên P&L — TK lương / freelancer 334, BHXH 3383. */
+export const PAYROLL_PNL_OVERRIDE_ACCOUNTS: readonly string[] = ["334", "3383"];
+
+/**
+ * OGS-448: dòng sheet 04 có gắn cờ "không lên P&L" (excludeFromPnl) không — Anna chốt 02/01/2027: lương lên P&L lấy từ khoản chi Payroll.
+ *  - Tiền gửi / đầu tư (TK 1281) → luôn gắn.
+ *  - Thuế nộp thay 3335 / 3331 (TK của Sub-category hoặc Account override) → luôn gắn.
+ *  - Category Payroll: KHÔNG gắn, dù FO ghi "Không ghi P&L" hay Account override 334 / 3383 (FO lấy lương sheet 08 từ file HR nên đánh dấu
+ *    dòng lương sheet 04 là không ghi P&L). Override khác (vd 242 chi phí trả trước) → luật cũ.
+ *  - Dòng khác: luật cũ — có Account override hoặc FO ghi "Không ghi P&L".
+ */
+export function sheet04ExcludeFromPnl(r: {
+  categoryId: string;
+  /** Account_Code của Sub-category (sau khi đã chuyển tiền gửi). */
+  subAccountCode: string;
+  accountOverride: string | null;
+  deposit: boolean;
+  foNoPnl: boolean;
+}): boolean {
+  const override = codeKey(r.accountOverride ?? "");
+  if (r.deposit || override === INVESTMENT_ACCOUNT_CODE || codeKey(r.subAccountCode) === INVESTMENT_ACCOUNT_CODE) return true;
+  if (WITHHOLDING_TAX_ACCOUNTS.includes(override) || WITHHOLDING_TAX_ACCOUNTS.includes(codeKey(r.subAccountCode))) return true;
+  if (r.categoryId === PAYROLL_CATEGORY_ID && (!override || PAYROLL_PNL_OVERRIDE_ACCOUNTS.includes(override))) return false;
+  return !!override || r.foNoPnl;
 }
 
 /** Approval Status của FO → "Approved" / null (trống) / chữ gốc (cắt 20 ký tự). */
@@ -452,6 +481,7 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
     // Ghi P&L = Không) + Cảnh báo; không vào P&L, không vào Thực chi Ngân sách. Chưa có Sub-category đó → giữ danh mục file, đánh dấu không lên P&L.
     let categoryId = cat.id;
     let subCategoryId = sub.id;
+    let subAccountCode = sub.accountCode;
     const deposit = isDepositExpense(description, accountRaw);
     if (deposit) {
       const inv =
@@ -460,6 +490,7 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
         if (inv.id !== sub.id) warnings.push({ code: "depositMoved", col: "Sub-category", value: `${cat.name} / ${sub.name} → ${inv.name}` });
         categoryId = inv.categoryId;
         subCategoryId = inv.id;
+        subAccountCode = inv.accountCode;
       } else warnings.push({ code: "depositNoPnl", col: "Mô tả", value: description.slice(0, 120) });
     }
     creates.push({
@@ -481,7 +512,7 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       fxFeePct,
       fxFeeAmount,
       accountOverride,
-      excludeFromPnl: !!accountOverride || deposit || foSaysNoPnl(c["P&L Line (auto)"], c["Ghi chú"]),
+      excludeFromPnl: sheet04ExcludeFromPnl({ categoryId, subAccountCode, accountOverride, deposit, foNoPnl: foSaysNoPnl(c["P&L Line (auto)"], c["Ghi chú"]) }),
       foApprovalStatus: foApproval,
       docUrl: linkOk ? link : null,
       invoiceFileName,
