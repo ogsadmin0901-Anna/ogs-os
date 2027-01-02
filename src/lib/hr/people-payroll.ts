@@ -34,7 +34,7 @@ export async function loadPeoplePayroll(session: AuthSession, month: string): Pr
     db.finInvoice.findMany({ where: revenueDateWhere(range), select: { amountExVat: true, revenueType: true } }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE),
-      select: { amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true },
+      select: { amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
   ]);
   return payrollBlockOf(
@@ -43,7 +43,8 @@ export async function loadPeoplePayroll(session: AuthSession, month: string): Pr
     expenses.map((e) => ({
       amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
       hasContract: !!e.contractId,
-      ccCode: null,
+      // OGS-446: Payroll của CC01 (delivery) nằm ở Chi phí trực tiếp, không ở Chi phí nhân sự — như tab P&L.
+      ccCode: e.costCenter?.code ?? null,
       categoryId: e.categoryId,
     })),
   );

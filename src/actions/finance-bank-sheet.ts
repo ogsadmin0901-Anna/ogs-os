@@ -280,14 +280,17 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
         // 2. Cập nhật sheet 05 đã chọn (trước bảng A — dòng khớp đọc ngày NH mới).
         for (const u of chosen) if (u.table === "05") await updateBank(tx, u.code, u.patch);
         const refs = matches.length > 0 || chosen.some((u) => u.table === "06A") ? await loadRefs(tx) : null;
-        // 3. Dòng khớp mới (bảng A) — giữ Match_ID của file.
+        // 3. Dòng khớp mới (bảng A) — giữ Match_ID của file. OGS-446: đẩy bộ đếm MAT tới số lớn nhất của MỌI dòng bảng A trong file (kể cả dòng
+        // Lỗi bị bỏ qua) để OS không tự cấp trùng Match_ID FO sẽ nhập lại; dòng renumber (Match_ID đã bị dòng khớp khác dùng) → OS cấp mã mới.
+        const reserve = Math.max(plan.reserveMatchSeq, ...matches.filter((m) => !m.renumber).map((m) => matSeqOf(m.code) ?? 0).filter((n) => n < 1_000_000_000));
+        if (reserve > 0) await raiseFinanceCounter(tx, "MAT", reserve);
         if (matches.length > 0 && refs) {
-          const maxSeq = Math.max(0, ...matches.map((m) => matSeqOf(m.code) ?? 0).filter((n) => n < 1_000_000_000));
-          if (maxSeq > 0) await raiseFinanceCounter(tx, "MAT", maxSeq);
+          const codes = new Map<number, string>();
+          for (const m of matches) if (m.renumber) codes.set(m.line, await nextFinanceCode(tx, "MAT"));
           const rows = matches.map((m) => {
             const ref = resolveMatchRefs(refs, m);
             const data = {
-              code: m.code,
+              code: codes.get(m.line) ?? m.code,
               bankTransactionId: ref.bank.id,
               docType: m.docType,
               docCode: ref.docCode,

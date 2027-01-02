@@ -6,6 +6,7 @@ import {
   foApprovalOf,
   INVOICE_FILE_NAME_MAX,
   isInvoiceLink,
+  isDepositExpense,
   foSaysNoPnl,
   locateSheet04,
   planSheet04Import,
@@ -321,4 +322,63 @@ test("OGS-439: link trống → không cảnh báo; tên file dài quá giới h
   assert.equal(isInvoiceLink("http://a.vn/x"), true);
   assert.equal(isInvoiceLink("ftp://a.vn/x"), false);
   assert.equal(isInvoiceLink(`https://a.vn/${"x".repeat(1000)}`), false);
+});
+
+// ---------- OGS-446: tiền gửi / đầu tư không phải chi phí ----------
+
+const LK_DEPOSIT: Sheet04Lookups = {
+  ...LK,
+  subCategories: [
+    ...LK.subCategories,
+    { id: "s_other", categoryId: "fincat_ga", name: "Others", accountCode: "6428" },
+    { id: "finsub_ga_10", categoryId: "fincat_ga", name: "Tiền gửi / Đầu tư", accountCode: "1281" },
+  ],
+};
+
+test("OGS-446: nhận diện tiền gửi — Mô tả có «chứng chỉ tiền gửi» / «tiền gửi có kỳ hạn» (không dấu, hoa thường tuỳ ý) hoặc Account override 1281", () => {
+  assert.equal(isDepositExpense("Chứng chỉ tiền gửi Bảo Lộc", ""), true);
+  assert.equal(isDepositExpense("CHUNG CHI TIEN GUI kỳ 6 tháng", undefined), true);
+  assert.equal(isDepositExpense("Gửi tiền gửi có kỳ hạn 3 tháng", ""), true);
+  assert.equal(isDepositExpense("Phí chuyển tiền", "1281"), true);
+  assert.equal(isDepositExpense("Phí chuyển tiền", "242"), false);
+  assert.equal(isDepositExpense("Lãi tiền gửi", ""), false);
+  assert.equal(isDepositExpense(undefined, undefined), false);
+});
+
+test("OGS-446 (G2): dòng Chứng chỉ tiền gửi file ghi G&A / Others → Sub-category Tiền gửi / Đầu tư + Cảnh báo, không lên P&L; dòng khác giữ nguyên", () => {
+  const p = plan(
+    [
+      base({ Transaction_ID: "EXP-2026-0500", "Expense Category": "G&A", "Sub-category": "Others", "Mô tả": "Chứng chỉ tiền gửi Bảo Lộc", "Expense Date": "2026-12-29", "Amount before VAT (gồm PIT)": "101649000" }),
+      base({ Transaction_ID: "EXP-2026-0501", "Expense Category": "G&A", "Sub-category": "Others", "Mô tả": "Văn phòng phẩm" }),
+    ],
+    LK_DEPOSIT,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => [r.label, r.warnings.map((w) => w.code)]),
+    [
+      ["WARN", ["depositMoved"]],
+      ["NEW", []],
+    ],
+  );
+  assert.equal(p.rows[0].warnings[0].value, "G&A / Others → Tiền gửi / Đầu tư");
+  assert.deepEqual(
+    p.creates.map((c) => [c.code, c.categoryId, c.subCategoryId, c.excludeFromPnl]),
+    [
+      ["EXP-2026-0500", "fincat_ga", "finsub_ga_10", true],
+      ["EXP-2026-0501", "fincat_ga", "s_other", false],
+    ],
+  );
+  // Nhập lại khi dòng đã có trên OS (đã chuyển sang Tiền gửi / Đầu tư) → Bỏ qua, không đưa về G&A / Others.
+  const again = plan([base({ Transaction_ID: "EXP-2026-0500", "Expense Category": "G&A", "Sub-category": "Others", "Mô tả": "Chứng chỉ tiền gửi Bảo Lộc" })], {
+    ...LK_DEPOSIT,
+    expenseCodes: new Set(["EXP-2026-0500"]),
+  });
+  assert.equal(again.rows[0].label, "SKIP");
+  assert.deepEqual(again.creates, []);
+});
+
+test("OGS-446: chưa có Sub-category Tiền gửi / Đầu tư → giữ danh mục file, không lên P&L, Cảnh báo depositNoPnl", () => {
+  const p = plan([base({ Transaction_ID: "EXP-2026-0502", "Expense Category": "G&A", "Sub-category": "Software Subscription", "Mô tả": "Chứng chỉ tiền gửi" })]);
+  assert.deepEqual(p.rows[0].warnings.map((w) => w.code), ["depositNoPnl"]);
+  assert.deepEqual([p.creates[0].subCategoryId, p.creates[0].excludeFromPnl], ["s_soft", true]);
 });

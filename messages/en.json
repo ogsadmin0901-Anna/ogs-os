@@ -5537,6 +5537,9 @@
           "customerNotFoundFinancial": "{col} {value} not found: financial income, invoice created with no customer",
           "contractNotLinked": "{col} {value} not found in Ogs OS: invoice created with no contract, original code kept for later",
           "contractNotFound": "{col} {value} not found in Ogs OS: compared only, invoice not changed",
+          "projectNotLinked": "{col} {value} not found: invoice created with no project, original code kept for later",
+          "projectNotFoundExisting": "{col} {value} not found in Ogs OS: compare only, invoice not changed",
+          "revenueTypeKept": "Revenue type in Ogs OS differs from the file (OS → file: {value}): not overwritten, edit the invoice by hand if the file is right",
           "dueBeforeIssue": "Due Date is earlier than Invoice Date, still created as in the file",
           "collectedNoDate": "Collected Amount without Collected Date, no collection created",
           "collectionNotLinked": "Collection not linked to a bank transaction yet",
@@ -5626,7 +5629,9 @@
           "costCenterBlank": "Missing {col} — the expense goes to Unclassified in reports",
           "totalPayableDiff": "{col} in the file {file} differs from Ogs OS {os}",
           "foApprovalOther": "FO Approval Status is \"{value}\" — not included in the CEO batch approval",
-          "invoiceFileName": "Invoice link is not a link, file name kept: {value}"
+          "invoiceFileName": "Invoice link is not a link, file name kept: {value}",
+          "depositMoved": "Deposit / investment, not an expense: moved to sub-category {value}, kept off the P&L",
+          "depositNoPnl": "Deposit / investment ({value}): no Deposit / Investment sub-category yet, file category kept, off the P&L"
         },
         "batch": {
           "nut": "Approve FO-approved expenses",
@@ -5920,6 +5925,7 @@
           "retry": "Retry",
           "codes": "Linked codes",
           "con": "CON code",
+          "prjNotLinked": "not in Ogs OS yet, no project linked",
           "conNotLinked": "not in Ogs OS yet, no contract linked",
           "cus": "CUS code",
           "prj": "PRJ code",

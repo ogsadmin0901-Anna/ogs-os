@@ -5537,6 +5537,9 @@
           "customerNotFoundFinancial": "Không tìm thấy {col} {value}: Thu nhập tài chính, tạo hóa đơn không gắn khách",
           "contractNotLinked": "Không tìm thấy {col} {value} trên Ogs OS: tạo hóa đơn không gắn hợp đồng, giữ mã gốc để gắn sau",
           "contractNotFound": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa",
+          "projectNotLinked": "Không tìm thấy {col} {value}: tạo hóa đơn không gắn dự án, giữ mã gốc để gắn sau",
+          "projectNotFoundExisting": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa",
+          "revenueTypeKept": "Loại thu trên Ogs OS khác file (OS → file: {value}): không ghi đè, sửa tay trong hóa đơn nếu file đúng",
           "dueBeforeIssue": "Due Date sớm hơn Invoice Date, vẫn tạo theo file",
           "collectedNoDate": "Có Collected Amount nhưng thiếu Collected Date, không tạo lần thu",
           "collectionNotLinked": "Lần thu chưa nối được giao dịch ngân hàng",
@@ -5626,7 +5629,9 @@
           "costCenterBlank": "Thiếu {col} — khoản chi vào nhóm Chưa phân loại ở báo cáo",
           "totalPayableDiff": "{col} của file {file} khác Ogs OS tính {os}",
           "foApprovalOther": "Approval Status bên FO là \"{value}\" — không nằm trong lượt CEO duyệt một lượt",
-          "invoiceFileName": "Link hóa đơn không phải link, đã giữ tên file: {value}"
+          "invoiceFileName": "Link hóa đơn không phải link, đã giữ tên file: {value}",
+          "depositMoved": "Tiền gửi / đầu tư, không phải chi phí: xếp vào Sub-category {value}, không lên P&L",
+          "depositNoPnl": "Tiền gửi / đầu tư ({value}): chưa có Sub-category Tiền gửi / Đầu tư, giữ danh mục của file, không lên P&L"
         },
         "batch": {
           "nut": "Duyệt các khoản FO đã Approved",
@@ -5920,6 +5925,7 @@
           "retry": "Thử lại",
           "codes": "Mã liên kết",
           "con": "Mã CON",
+          "prjNotLinked": "chưa có trên Ogs OS, chưa gắn dự án",
           "conNotLinked": "chưa có trên Ogs OS, chưa gắn hợp đồng",
           "cus": "Mã CUS",
           "prj": "Mã PRJ",

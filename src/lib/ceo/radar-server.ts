@@ -423,8 +423,8 @@ export async function loadRadarDashboard(session: AuthSession, period: RadarPeri
 /**
  * Actual của khối D — ĐÚNG luật lọc báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày tính doanh thu
  * trong kỳ (OGS-401 D1: ngày ghi nhận, trống thì ngày hoá đơn — revenueDateWhere / revenueDateOf);
- * khoản chi ngày trong kỳ, bỏ Sub-category "Ghi P&L = Không" (PNL_EXPENSE_WHERE — 334, 3383…). Nhóm Lương / Bảo hiểm theo cột Nhóm CEO của
- * Sub-category Payroll. Tiền quy về GỒM VAT như Budget (Lương / Bảo hiểm không chịu VAT — xem planActualsOf). Chỉ đọc.
+ * khoản chi ngày trong kỳ, bỏ khoản không Ghi P&L (PNL_EXPENSE_WHERE — thuế 3335 / 3331, 242, tiền gửi 1281…; OGS-446: Payroll 334 / 3383
+ * nay Ghi P&L nên Lương / Bảo hiểm có số). Nhóm Lương / Bảo hiểm theo cột Nhóm CEO của Sub-category Payroll. Tiền quy về GỒM VAT như Budget (Lương / Bảo hiểm không chịu VAT — xem planActualsOf). Chỉ đọc.
  */
 async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
   const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
@@ -444,6 +444,7 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
         vatRate: true,
         contractId: true,
         categoryId: true,
+        costCenter: { select: { code: true } },
         subCategory: { select: { ceoGroup: true, categoryId: true } },
       },
       take: ROW_CAP,
@@ -472,6 +473,7 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
       vatRate: num(e.vatRate),
       categoryId: e.categoryId,
       hasContract: !!e.contractId,
+      ccCode: e.costCenter?.code ?? null,
       ceoGroup: ceoGroupOf(e.subCategory?.ceoGroup),
       subCategoryCategoryId: e.subCategory?.categoryId ?? null,
     })),
