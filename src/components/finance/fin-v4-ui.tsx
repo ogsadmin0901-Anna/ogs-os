@@ -11,8 +11,8 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
-import { groupValueEm } from "@/lib/finance/kpi-fit-model";
-import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/finance/use-kpi-fit";
+import { groupValueEm } from "@/lib/kpi-fit-model";
+import { KPI_FIT_GRID_CLASS, kpiValueFontSize, useKpiFit } from "@/components/os/use-kpi-fit";
 
 // ---------- Drawer ----------
 

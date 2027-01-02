@@ -55,6 +55,8 @@ import { countChangedFilters } from "@/components/my-tasks/work-table-model";
 import { MT_BUTTON_PRIMARY } from "@/components/my-tasks/work-v3-style";
 import { getInitials } from "@/lib/initials";
 import { entryKey } from "@/components/my-tasks/my-work-cards-model";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
+import { KeepTogether } from "@/components/os/keep-together";
 import { cn } from "@/lib/utils";
 
 // OGS-418 — People Studio V1 · tab 2 "Công việc" (/hr/work). Dựng theo mẫu tab Công việc của FIN (fin-work-tab.tsx, OGS-396) — cùng khung
@@ -480,7 +482,7 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
         </aside>
 
         <div className="pwmain">
-          <div className="stats" role="group" aria-label={tWork("cardsAria")} aria-busy={busy || undefined}>
+          <KpiFitGroup className="stats" role="group" aria-label={tWork("cardsAria")} aria-busy={busy || undefined}>
             {FIN_WORK_CARDS.map((card) => {
               const on = filter.card === card;
               return (
@@ -493,12 +495,14 @@ export function PeopleWorkTab({ initial, prefs: initialPrefs, canEdit }: { initi
                   onClick={() => patch({ card: on ? "all" : card })}
                 >
                   <span>{tFin(`card.${card}`)}</span>
-                  <strong>{data.counts[card]}</strong>
-                  <small>{cardHint(card)}</small>
+                  <strong data-kpi-fit="">{data.counts[card]}</strong>
+                  <small>
+                    <KeepTogether>{cardHint(card)}</KeepTogether>
+                  </small>
                 </button>
               );
             })}
-          </div>
+          </KpiFitGroup>
 
           <div className="panel">
             <div className="panelhead">

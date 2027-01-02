@@ -30,6 +30,9 @@ import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 // người thiếu Xem Dự án thì thanh còn 4 mục.
 // OGS-384: mục "General" (space GEN, loại Đơn giản) ngay dưới Công việc / Chấm công, chỉ thành viên GEN thấy (layout truyền link space GEN;
 // không có link = không là thành viên → ẩn). Không thêm vào thanh dưới (đã đủ 5 mục).
+// OGS-443 (Anna 02/01): General dời khỏi nhóm Công việc — menu có Vận hành thương mại → ngay dưới mục đó; không có → cuối nhóm nghiệp vụ
+// (sau Khách hàng / Tài chính / Nhân sự), trước Company Hub. Người có vai CEO (kể cả giữ thêm vai khác) không thấy mục "Trang chủ"
+// (/overview/home vẫn mở được bằng đường dẫn, không đổi quyền; nút "Trang chủ" ở thanh dưới là nút mở menu — giữ nguyên).
 
 export type V63NavKey =
   | "ceo-overview"
@@ -125,8 +128,8 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   feedback: { key: "feedback", href: null, anyOf: [], action: "feedback" },
 };
 
-// OGS-294: bỏ "calendar" — Lịch là tab trong Công việc. OGS-384: General ngay dưới Công việc / Chấm công.
-const COMMON_WORK: readonly V63NavKey[] = ["tasks", "attendance", "general"];
+// OGS-294: bỏ "calendar" — Lịch là tab trong Công việc. OGS-443: General không còn ở nhóm này (xem placeGeneral).
+const COMMON_WORK: readonly V63NavKey[] = ["tasks", "attendance"];
 // OGS-214: "Gửi góp ý" chuyển vào menu Account (mục Trợ giúp và Gửi góp ý → /feedback) — không còn ở menu trái.
 const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications"];
 
@@ -136,15 +139,21 @@ const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications
  * Menu Finance riêng / People riêng giữ nguyên.
  * OGS-272 (Anna 26/12): bỏ vai Sales & Operation (menu riêng của OGS-226 v2) — Quản lý kinh doanh thêm Vận hành thương mại sau Khách
  * hàng (mục chỉ hiện khi có commerce.view / commerce.manage). Mã cũ salesops đọc thành mgr (parseV63Role).
+ * OGS-443: General cuối nhóm nghiệp vụ (với Quản lý kinh doanh = ngay dưới Vận hành thương mại).
  */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
   // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
-  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
-  mgr: [["home"], COMMON_WORK, ["clients", "commerce"], COMMON_TAIL],
-  staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
-  fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
-  ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
-  finppl: [COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people", "general"], COMMON_TAIL],
+  mgr: [["home"], COMMON_WORK, ["clients", "commerce", "general"], COMMON_TAIL],
+  staff: [["home"], COMMON_WORK, ["clients", "general"], COMMON_TAIL],
+  fin: [["finance-home"], COMMON_WORK, ["finance", "clients", "general"], COMMON_TAIL],
+  ppl: [["people-home"], COMMON_WORK, ["people", "general"], COMMON_TAIL],
+  finppl: [COMMON_WORK, ["clients", "finance", "people", "general"], COMMON_TAIL],
+};
+
+/** OGS-443: mục ẩn khỏi menu trái khi tài khoản giữ vai này (kể cả giữ thêm vai khác) — CEO không thấy "Trang chủ". */
+const V63_HIDDEN_FOR_ROLE: Readonly<Partial<Record<V63Role, readonly V63NavKey[]>>> = {
+  ceo: ["home"],
 };
 
 /** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp không có (null). */
@@ -189,26 +198,44 @@ export function v63ItemAllowed(
   return def.anyOf.length === 0 || def.anyOf.some(has);
 }
 
-/** Nhóm mục giữa (sau Công việc, trước nhóm chung cuối) của 1 vai — gồm mọi mục không phải tổng quan / chung. */
+/** Nhóm mục giữa (sau Công việc, trước nhóm chung cuối) của 1 vai — gồm mọi mục không phải tổng quan / chung / General. */
 function middleKeys(role: V63Role): V63NavKey[] {
-  const fixed = new Set<V63NavKey>([...COMMON_WORK, ...COMMON_TAIL]);
+  const fixed = new Set<V63NavKey>([...COMMON_WORK, ...COMMON_TAIL, "general"]);
   const overview = V63_OVERVIEW[role];
   return V63_ROLE_MENU[role].flat().filter((k) => !fixed.has(k) && k !== overview);
 }
 
+/** OGS-443: General ngay dưới Vận hành thương mại (khi mục đó hiện), không thì cuối nhóm nghiệp vụ. */
+function placeGeneral(middle: readonly V63NavKey[], commerceShown: boolean): V63NavKey[] {
+  const at = commerceShown ? middle.indexOf("commerce") : -1;
+  return at < 0 ? [...middle, "general"] : [...middle.slice(0, at + 1), "general", ...middle.slice(at + 1)];
+}
+
+export interface V63LayoutOptions {
+  /** OGS-443: mục Vận hành thương mại có hiện với người xem không (quyền commerce.*). Không truyền = có. */
+  commerceShown?: boolean;
+}
+
 /**
- * Bố cục menu (các nhóm key) + tập key tổng quan. 1 vai → đúng bố cục cũ (AC6 — không đổi gì). OGS-329 nhiều vai → gộp: nhóm tổng quan
- * (trang tổng quan của từng vai, theo thứ tự vai) · Công việc · các mục giữa của mọi vai (bỏ trùng, theo thứ tự vai) · nhóm chung.
+ * Bố cục menu (các nhóm key) + tập key tổng quan. 1 vai → đúng bố cục của vai (V63_ROLE_MENU). OGS-329 nhiều vai → gộp: nhóm tổng quan
+ * (trang tổng quan của từng vai, theo thứ tự vai) · Công việc · các mục giữa của mọi vai (bỏ trùng, theo thứ tự vai) + General · nhóm chung.
+ * OGS-443: bỏ mục ẩn theo vai (CEO → không có "Trang chủ", kể cả khi giữ thêm vai khác).
  */
-export function v63MenuLayout(roles: readonly V63Role[]): { groups: (readonly V63NavKey[])[]; overviews: ReadonlySet<V63NavKey> } {
+export function v63MenuLayout(
+  roles: readonly V63Role[],
+  opts: V63LayoutOptions = {},
+): { groups: (readonly V63NavKey[])[]; overviews: ReadonlySet<V63NavKey> } {
   if (roles.length === 0) return { groups: [], overviews: new Set() };
+  const hidden = new Set(roles.flatMap((r) => V63_HIDDEN_FOR_ROLE[r] ?? []));
+  const visible = (k: V63NavKey | null): k is V63NavKey => k !== null && !hidden.has(k);
   if (roles.length === 1) {
     const overview = V63_OVERVIEW[roles[0]];
-    return { groups: [...V63_ROLE_MENU[roles[0]]], overviews: new Set(overview ? [overview] : []) };
+    const groups = V63_ROLE_MENU[roles[0]].map((keys) => keys.filter(visible)).filter((keys) => keys.length > 0);
+    return { groups, overviews: new Set(visible(overview) ? [overview] : []) };
   }
-  const overviews = [...new Set(roles.map((r) => V63_OVERVIEW[r]).filter((k): k is V63NavKey => k !== null))];
-  const middle = [...new Set(roles.flatMap(middleKeys))];
-  const groups = [...(overviews.length ? [overviews] : []), COMMON_WORK, ...(middle.length ? [middle] : []), COMMON_TAIL];
+  const overviews = [...new Set(roles.map((r) => V63_OVERVIEW[r]).filter(visible))];
+  const middle = placeGeneral([...new Set(roles.flatMap(middleKeys))].filter(visible), opts.commerceShown ?? true);
+  const groups = [...(overviews.length ? [overviews] : []), COMMON_WORK, middle, COMMON_TAIL];
   return { groups, overviews: new Set(overviews) };
 }
 
@@ -224,7 +251,9 @@ export function v63Menu(
   ctx: V63MenuContext = {},
 ): V63MenuItem[] {
   const out: V63MenuItem[] = [];
-  const layout = v63MenuLayout(typeof role === "string" ? [role] : role);
+  const layout = v63MenuLayout(typeof role === "string" ? [role] : role, {
+    commerceShown: v63ItemAllowed(V63_NAV.commerce, has, ctx),
+  });
   layout.groups.forEach((keys, group) => {
     for (const key of keys) {
       const def = V63_NAV[key];

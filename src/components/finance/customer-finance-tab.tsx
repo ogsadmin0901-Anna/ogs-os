@@ -7,7 +7,7 @@ import type { CustomerFinance, CustomerFinanceContract, CustomerFinanceInvoice }
 import { PaymentChip, UnverifiedChip } from "@/components/finance/finance-ui";
 import { useFinValueLabels } from "@/components/finance/fin-labels";
 import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
-import { groupValueEm, kpiFallbackFontSize } from "@/lib/finance/kpi-fit-model";
+import { groupValueEm, kpiFallbackFontSize } from "@/lib/kpi-fit-model";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 

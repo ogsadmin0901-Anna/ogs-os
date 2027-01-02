@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/os/os-ui";
+import { KeepTogether } from "@/components/os/keep-together";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
+import { kpiFitFontSize } from "@/lib/kpi-fit-model";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
@@ -88,12 +91,40 @@ function Banner({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr
 
 // ---------- KPI ----------
 
-function Kpi({ label, value, small, progress, warning, attrs }: { label: string; value: ReactNode; small: ReactNode; progress?: number; warning?: boolean; attrs?: Record<string, string> }) {
+/** OGS-442: cỡ số thiết kế 24px; số dài thì khung 4 thẻ (KpiFitGroup) co chữ cả nhóm cho vừa 1 dòng. */
+const KPI_VALUE_FONT = { fontSize: kpiFitFontSize("24px") };
+
+/** `fit` = ô là con số (đo + không xuống dòng); chuỗi tự tính là số, chữ xám «Chưa có dữ liệu» thì không. */
+function Kpi({
+  label,
+  value,
+  small,
+  progress,
+  warning,
+  fit = typeof value === "string",
+  attrs,
+}: {
+  label: string;
+  value: ReactNode;
+  small: ReactNode;
+  progress?: number;
+  warning?: boolean;
+  fit?: boolean;
+  attrs?: Record<string, string>;
+}) {
   return (
     <div className={card} {...attrs}>
       <div className="text-[12px] font-medium text-os-muted">{label}</div>
-      <div className={cn("mt-2 text-[24px] font-semibold leading-tight tabular-nums", warning ? "text-[#b7791f]" : "text-os-ink")}>{value}</div>
-      <small className="mt-1 block text-[12px] text-os-muted">{small}</small>
+      <div
+        className={cn("mt-2 text-[24px] font-semibold leading-tight tabular-nums", fit && "whitespace-nowrap", warning ? "text-[#b7791f]" : "text-os-ink")}
+        style={fit ? KPI_VALUE_FONT : undefined}
+        data-kpi-fit={fit ? "" : undefined}
+      >
+        {value}
+      </div>
+      <small className="mt-1 block text-[12px] text-os-muted">
+        <KeepTogether>{small}</KeepTogether>
+      </small>
       {progress !== undefined && <Progress ratio={progress} />}
     </div>
   );
@@ -104,7 +135,7 @@ function Kpis({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr }
   const total = p.status.total.count;
   const lead = p.charts.pipeline.find((x) => x.phase === "LEAD")?.count ?? 0;
   const qualified = p.charts.pipeline.find((x) => x.phase === "QUALIFIED")?.count ?? 0;
-  const pipelineValue = k.pipeline.value === null ? <Muted big>{t("canQuyenTien")}</Muted> : <MoneyText value={money(k.pipeline.value, locale)} unitClassName="text-[15px]" />;
+  const pipelineValue = k.pipeline.value === null ? <Muted big>{t("canQuyenTien")}</Muted> : <MoneyText value={money(k.pipeline.value, locale)} unitClassName="text-[0.625em]" />;
   const top5 =
     p.money === "noPermission" ? (
       <Muted big>{t("canQuyenTien")}</Muted>
@@ -116,7 +147,7 @@ function Kpis({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr }
   const noData = <Muted big>{t("chuaCoDuLieu")}</Muted>;
   return (
     <section aria-label={t("kpi.aria")} className="space-y-3" data-ceo-clients-kpis>
-      <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4">
+      <KpiFitGroup className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4">
         <Kpi
           label={t("kpi.active")}
           value={t("kpi.activeValue", { active: num(k.active, locale), total: num(total, locale) })}
@@ -127,6 +158,7 @@ function Kpis({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr }
         <Kpi
           label={t("kpi.pipeline")}
           value={pipelineValue}
+          fit={k.pipeline.value !== null}
           small={t("kpi.pipelineHint", { count: num(k.pipeline.count, locale), lead: num(lead, locale), qualified: num(qualified, locale) })}
         />
         <Kpi
@@ -135,8 +167,9 @@ function Kpis({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr }
           small={t("kpi.top5Hint")}
           progress={p.money === "ok" && k.top5Share !== null ? k.top5Share : undefined}
           warning={p.money === "ok" && k.top5Share !== null && k.top5Share > TOP5_WARNING}
+          fit={p.money === "ok"}
         />
-      </div>
+      </KpiFitGroup>
       <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2" data-ceo-clients-kpi-nodata>
         {(["renewal", "churn"] as const).map((key) => (
           <div key={key} className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-os-line bg-os-surface px-5 py-3">

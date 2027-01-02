@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { MoneyText } from "@/components/os/os-ui";
+import { KeepTogether } from "@/components/os/keep-together";
+import { kpiFitFontSize } from "@/lib/kpi-fit-model";
 import { cn } from "@/lib/utils";
 
 // Mảnh giao diện của tab «Dòng tiền & Công nợ» dựng theo CSS mockup Anna 28/12 (OGS-361 — giá trị nguyên văn ở spec «Yêu cầu gốc»): thẻ,
@@ -86,7 +88,14 @@ export function MockMissing({ children, big }: { children: ReactNode; big?: bool
   return <span className={cn("font-medium text-[#667a70]", big ? "text-[17px]" : "text-[13px]")}>{children}</span>;
 }
 
-/** Thẻ số của mockup: nền trắng, viền #dce5dc, bo 14px, padding 16px (≤700px: 13px); nhãn 13px đậm 650; số 23–31px đậm 760; dòng nhỏ 12px. */
+/** OGS-442: cỡ số thiết kế 31px; lưới thẻ bọc trong KpiFitGroup co chữ cả nhóm khi số dài (giữ số cột). */
+const MOCK_STAT_FONT = { fontSize: kpiFitFontSize("31px") };
+
+/**
+ * Thẻ số của mockup: nền trắng, viền #dce5dc, bo 14px, padding 16px (≤700px: 13px); nhãn 13px đậm 650; số đậm 760; dòng nhỏ 12px.
+ * OGS-442: số tiền luôn 1 dòng (data-kpi-fit) — lưới chứa thẻ PHẢI là <KpiFitGroup> để số dài co chữ cho vừa ô; dòng nhỏ giữ cụm
+ * "số + đơn vị" liền nhau.
+ */
 export function MockStat({
   label,
   value,
@@ -96,7 +105,7 @@ export function MockStat({
   attrs,
 }: {
   label: string;
-  /** Chuỗi tiền → FitMoney; node → hiện nguyên (vd «Chưa có dữ liệu»). */
+  /** Chuỗi tiền → số 1 dòng, co chữ theo nhóm; node → hiện nguyên (vd «Chưa có dữ liệu»). */
   value: string | ReactNode;
   small?: ReactNode;
   color?: string;
@@ -110,9 +119,19 @@ export function MockStat({
         {chip && <span className="shrink-0 rounded-full bg-[#f6f8f5] px-2 py-0.5 text-[11px] font-semibold text-[#697c71]">{chip}</span>}
       </div>
       <div className="mt-1.5 font-[760] leading-tight" style={color ? { color } : undefined}>
-        {typeof value === "string" ? <FitMoney value={value} max={31} min={15} /> : value}
+        {typeof value === "string" ? (
+          <div className="whitespace-nowrap tabular-nums" style={MOCK_STAT_FONT} data-kpi-fit="">
+            <MoneyText value={value} />
+          </div>
+        ) : (
+          value
+        )}
       </div>
-      {small && <small className="mt-1 block text-[12px] text-[#667a70]">{small}</small>}
+      {small && (
+        <small className="mt-1 block text-[12px] text-[#667a70]">
+          <KeepTogether>{small}</KeepTogether>
+        </small>
+      )}
     </div>
   );
 }

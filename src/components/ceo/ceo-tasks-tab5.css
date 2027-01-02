@@ -211,12 +211,14 @@
 }
 
 .ceo-dp .dp-kpi .dp-value {
-  font-size: clamp(23px, 2.1vw, 31px);
+  /* OGS-442: số luôn 1 dòng — cỡ thiết kế, khung .dp-kpis (KpiFitGroup) hạ --kpi-fs khi số không vừa; không bẻ giữa chữ số. */
+  --kpi-design: clamp(23px, 2.1vw, 31px);
+  font-size: min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design));
   font-weight: 760;
   letter-spacing: -1px;
   font-variant-numeric: tabular-nums;
   margin: 9px 0 3px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .ceo-dp .dp-kpi small {
@@ -541,7 +543,7 @@
     padding: 13px;
   }
   .ceo-dp .dp-kpi .dp-value {
-    font-size: 23px;
+    --kpi-design: 23px;
   }
   .ceo-dp .dp-card {
     padding: 15px;

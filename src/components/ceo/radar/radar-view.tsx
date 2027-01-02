@@ -12,7 +12,9 @@ import type { RadarCell, RadarDashboard } from "@/lib/ceo/radar-dashboard-model"
 import type { RadarTodo } from "@/lib/ceo/radar-todo-model";
 import type { CeoGroup } from "@/lib/finance/finance-catalog";
 import { RadarSignal } from "@/components/ceo/radar/radar-header";
-import { FitMoney, useRadarFormat } from "@/components/ceo/radar/radar-ui";
+import { useRadarFormat } from "@/components/ceo/radar/radar-ui";
+import { KeepTogether } from "@/components/os/keep-together";
+import { useKpiFitFixed } from "@/components/os/use-kpi-fit";
 import { RadarCollectionCard, RadarRevenueCard, RadarRiskCard, RadarTierCard } from "@/components/ceo/radar/radar-blocks";
 import { progressWidth, radarGrowth } from "@/components/ceo/radar/radar-tab2-model";
 import { cn } from "@/lib/utils";
@@ -111,7 +113,6 @@ function RadarKpi({
   id,
   label,
   value,
-  money,
   sub,
   progress,
   up,
@@ -121,8 +122,6 @@ function RadarKpi({
   label: string;
   /** null → «Chưa có dữ liệu» (chữ xám). */
   value: string | null;
-  /** Tiền: số đủ chữ số tự giảm cỡ chữ theo bề ngang thẻ (FitMoney). */
-  money?: boolean;
   sub: string;
   /** % độ dài thanh; null → thanh để trống (không hiện 0%). */
   progress: number | null;
@@ -135,10 +134,13 @@ function RadarKpi({
   return (
     <div className="cp-kpi" data-radar-kpi={id}>
       <div className="cp-label">{label}</div>
-      <div className={cn("cp-value", value === null && "cp-empty", tone)}>
-        {value === null ? x.noData : money ? <FitMoney value={value} maxPx={27} className="font-[760] tracking-[-0.65px]" /> : value}
+      {/* OGS-442: mọi số (tiền, %, số khách) 1 dòng — khung .cp-kpis co chữ cả 4 thẻ khi số không vừa (useKpiFitFixed). */}
+      <div className={cn("cp-value", value === null && "cp-empty", tone)} data-kpi-fit={value === null ? undefined : ""}>
+        {value === null ? x.noData : value}
       </div>
-      <small>{sub}</small>
+      <small>
+        <KeepTogether>{sub}</KeepTogether>
+      </small>
       <div className={cn("cp-progress", warning && "cp-warning")} aria-hidden data-radar-progress={width === null ? "empty" : Math.round(width)}>
         {width !== null && <b style={{ width: `${width}%` }} />}
       </div>
@@ -154,13 +156,13 @@ function RadarKpis({ data }: { data: RadarDashboard }) {
   const hasTarget = rev.target !== null && rev.target > 0;
   const clientsPct = k.clients.actualTotal !== null && k.clients.targetTotal > 0 ? (k.clients.actualTotal / k.clients.targetTotal) * 100 : null;
   const staffMissing = k.staff.cost.kind !== "value";
+  const fit = useKpiFitFixed<HTMLElement>();
   return (
-    <section className="cp-kpis" aria-label={t("aria")} data-radar-kpis>
+    <section ref={fit.ref} style={fit.style} className="cp-kpis" aria-label={t("aria")} data-radar-kpis>
       <RadarKpi
         id="revenue"
         label={t("revenue")}
         value={rev.actual.kind === "value" ? x.money(rev.actual.value) : null}
-        money
         sub={hasTarget ? t("revenueSub", { pct: x.pct(rev.pct), target: x.money(rev.target) }) : t("revenueNoTarget")}
         progress={hasTarget ? rev.pct : null}
       />
