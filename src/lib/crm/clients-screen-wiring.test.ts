@@ -172,7 +172,9 @@ test("OGS-357 khối Tổng quan danh mục: máy chủ chỉ tính / gửi ti�
   // Cùng hàm tài chính của Client 360, mỗi PRJ 1 lần.
   assert.match(fin, /uniqueProjectOwners\(/);
   assert.match(fin, /buildClientsOverview\(/);
-  assert.match(fin, /return clientFinance\(overview\.totals\);/);
+  // OGS-447: Giá trị HĐ theo dự án như cũ; Đã thu / Còn phải thu theo mọi hóa đơn của các khách đang xem.
+  assert.match(fin, /loadCustomerInvoiceMoney\(customerIds\)/);
+  assert.match(fin, /return clientFinance\(overview\.totals\.contractValue, totalCustomerInvoiceMoney\(invoiceMoney\.values\(\)\)\);/);
   assert.match(read("src/components/clients/clients-list-tab.tsx"), /\{finance && \(/);
 });
 

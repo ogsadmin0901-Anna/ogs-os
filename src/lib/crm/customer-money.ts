@@ -13,6 +13,8 @@ import {
   type OverviewMoney,
 } from "@/lib/crm/customer-overview-model";
 import { heldMoneyKind } from "@/lib/crm/clients-overview-model";
+import { invoiceClientsWhere } from "@/lib/finance/finance-scope";
+import { sumCustomerInvoiceMoney, type CustomerInvoiceMoney, type ProjectClients } from "@/lib/crm/customer-invoice-money-model";
 
 // OGS-170 — số tiền của khách / dự án (server-only, KHÔNG tự kiểm quyền xem khách — nơi gọi đã lọc khách theo customerViewWhere).
 // Giá trị HĐ, Đã thu, Còn phải thu, Ngân sách theo dự án gắn khách (bảng nối crm_customer_project — OGS-61). Đã thu / Còn phải thu cộng theo
@@ -87,6 +89,62 @@ export async function loadProjectMoney(projectIds: readonly string[]): Promise<M
     out.set(c.projectId, m);
   }
   return out;
+}
+
+/** Khách suy ra từ 1 dự án (như projectClientIs của finance-scope.ts): khách gắn dự án + khách của phụ lục cấp ra dự án. */
+const PROJECT_CLIENTS_SELECT = {
+  crmCustomerLinks: { select: { customerId: true }, orderBy: [{ createdAt: "asc" }, { customerId: "asc" }] },
+  annex: { select: { clientId: true } },
+  issuedAnnex: { select: { clientId: true } },
+} satisfies Prisma.SpaceProjectSelect;
+
+type ProjectClientsRow = Prisma.SpaceProjectGetPayload<{ select: typeof PROJECT_CLIENTS_SELECT }>;
+
+const projectClients = (p: ProjectClientsRow | null | undefined): ProjectClients | null =>
+  p
+    ? {
+        customerIds: [
+          ...p.crmCustomerLinks.map((l) => l.customerId),
+          ...(p.annex?.clientId ? [p.annex.clientId] : []),
+          ...(p.issuedAnnex?.clientId ? [p.issuedAnnex.clientId] : []),
+        ],
+      }
+    : null;
+
+/**
+ * OGS-447 — Đã thu / Còn phải thu (+ phần Đặt cọc / Thu hộ) theo MỌI hóa đơn của từng khách, kể cả hóa đơn chưa gắn hợp đồng: tập hóa đơn =
+ * điều kiện lọc Client của tab Tài chính (invoiceClientsWhere), mỗi hóa đơn tính 1 lần (customer-invoice-money-model.ts). Không kiểm quyền —
+ * nơi gọi đã lọc khách theo phạm vi xem và chỉ gọi cho người được xem tiền.
+ */
+export async function loadCustomerInvoiceMoney(customerIds: readonly string[]): Promise<Map<string, CustomerInvoiceMoney>> {
+  if (customerIds.length === 0) return new Map();
+  const rows = await db.finInvoice.findMany({
+    where: invoiceClientsWhere(customerIds),
+    select: {
+      customerId: true,
+      revenueType: true,
+      amountExVat: true,
+      vatRate: true,
+      dueDate: true,
+      legs: { select: { route: true, amount: true, bankTransaction: { select: { direction: true } } } },
+      project: { select: PROJECT_CLIENTS_SELECT },
+      contract: { select: { project: { select: PROJECT_CLIENTS_SELECT } } },
+    },
+  });
+  return sumCustomerInvoiceMoney(
+    rows.map((inv) => ({
+      customerId: inv.customerId,
+      revenueType: inv.revenueType,
+      amountExVat: num(inv.amountExVat),
+      vatRate: num(inv.vatRate),
+      dueDate: inv.dueDate,
+      legs: inv.legs.map((l) => ({ route: l.route, amount: num(l.amount), bankDirection: l.bankTransaction?.direction ?? null })),
+      project: projectClients(inv.project),
+      contractProject: projectClients(inv.contract?.project),
+    })),
+    customerIds,
+    vnDateOnly(),
+  );
 }
 
 /**

@@ -289,6 +289,10 @@ function Bar({ percent, label }: { percent: number; label: string }) {
 
 function FinancePanel({ finance }: { finance: ClientFinance }) {
   const t = useTranslations("components.clients.c360");
+  // OGS-447: chưa có Giá trị HĐ → % = null, hiện "—" (không chia cho 0).
+  const pct = finance.percent;
+  const ofContract = pct === null ? t("phanTramGiaTriHdTrong") : t("phanTramGiaTriHd", { n: pct });
+  const collected = pct === null ? t("phanTramDaThuTrong") : t("phanTramDaThu", { n: pct });
   return (
     <section className="panel" aria-labelledby="c360-finance" data-c360-finance>
       <div className="panelhead">
@@ -312,7 +316,7 @@ function FinancePanel({ finance }: { finance: ClientFinance }) {
             <Money value={finance.received} />
           </strong>
           <small>
-            <KeepTogether>{t("phanTramGiaTriHd", { n: finance.percent })}</KeepTogether>
+            <KeepTogether>{ofContract}</KeepTogether>
           </small>
         </div>
         <div className="stat">
@@ -324,8 +328,8 @@ function FinancePanel({ finance }: { finance: ClientFinance }) {
         </div>
       </KpiFitGroup>
       <div className="sectionbody financeprogress">
-        <span>{t("phanTramDaThu", { n: finance.percent })}</span>
-        <Bar percent={finance.percent} label={t("phanTramDaThu", { n: finance.percent })} />
+        <span>{collected}</span>
+        <Bar percent={pct ?? 0} label={collected} />
       </div>
       {/* OGS-378 — cách A: tiền cọc / thu hộ không nằm trong Đã thu, hiện riêng bên dưới (đủ chữ số, canh phải). */}
       <dl className="sectionbody heldmoney" data-c360-held-money>

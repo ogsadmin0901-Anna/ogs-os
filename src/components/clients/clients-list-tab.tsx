@@ -449,7 +449,8 @@ export function ClientsListTab({
               <span>{t("tien.daThu")}</span>
               <strong data-kpi-fit="">{fmt.money(finance.received)}</strong>
               <small>
-                <KeepTogether>{t("tien.daThuGoiY", { p: finance.percent })}</KeepTogether>
+                {/* OGS-447: chưa có Giá trị HĐ → "—". */}
+                <KeepTogether>{finance.percent === null ? t("tien.daThuGoiYTrong") : t("tien.daThuGoiY", { p: finance.percent })}</KeepTogether>
               </small>
             </div>
             <div className="stat" data-money="outstanding">

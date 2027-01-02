@@ -18,6 +18,17 @@ test("quickCreateContextFromPath: hồ sơ khách, dự án, space, ngoài space
   assert.deepEqual(quickCreateContextFromPath(null), { spaceId: null, customerId: null, projectId: null });
 });
 
+test("OGS-447: Client 360 / màn Khách hàng đang chọn khách (?customer=) → ngữ cảnh khách để điền sẵn Thêm thương vụ", () => {
+  assert.deepEqual(quickCreateContextFromPath("/spaces/crm1/customers", "cus6"), { spaceId: "crm1", customerId: "cus6", projectId: null });
+  assert.deepEqual(quickCreateContextFromPath("/spaces/crm1/customers/", "cus6"), { spaceId: "crm1", customerId: "cus6", projectId: null });
+  // Tất cả khách hàng / giá trị lạ → không có khách.
+  assert.deepEqual(quickCreateContextFromPath("/spaces/crm1/customers", null), { spaceId: "crm1", customerId: null, projectId: null });
+  assert.deepEqual(quickCreateContextFromPath("/spaces/crm1/customers", "a/b"), { spaceId: "crm1", customerId: null, projectId: null });
+  // ?customer= ở trang khác (vd bảng việc) không phải khách đang chọn.
+  assert.deepEqual(quickCreateContextFromPath("/spaces/s1/backlog", "cus6"), { spaceId: "s1", customerId: null, projectId: null });
+  assert.equal(quickCreateContextKey(quickCreateContextFromPath("/spaces/crm1/customers", "cus6")), "customer:crm1:cus6");
+});
+
 test("quickCreateContextKey: chỉ hồ sơ khách / dự án có khoá", () => {
   assert.equal(quickCreateContextKey({ spaceId: "s", customerId: "c", projectId: null }), "customer:s:c");
   assert.equal(quickCreateContextKey({ spaceId: "s", customerId: null, projectId: "p" }), "project:s:p");
