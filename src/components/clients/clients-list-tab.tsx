@@ -41,6 +41,8 @@ import {
   type ClientListV3Filter,
 } from "@/lib/crm/clients-list-model";
 import { withStatusOverrides } from "@/lib/crm/clients-status-board-model";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
+import { KeepTogether } from "@/components/os/keep-together";
 import { cn } from "@/lib/utils";
 import { ProjectCreateStudio } from "@/components/create-studio/project-create-studio";
 
@@ -330,7 +332,7 @@ export function ClientsListTab({
 
   return (
     <div className="cslist" data-clients-list>
-      <div className="grid stats" role="group" aria-label={t("theSo")} data-clients-stats>
+      <KpiFitGroup className="grid stats" role="group" aria-label={t("theSo")} data-clients-stats>
         {CLIENT_STAT_CARDS.map((card) => (
           <button
             key={card.key}
@@ -341,11 +343,11 @@ export function ClientsListTab({
             onClick={() => setFilter((f) => ({ ...f, status: card.status ?? "" }))}
           >
             <span>{t(`stats.${card.key}.label`)}</span>
-            <strong>{fmt.number(counts[card.key], 0)}</strong>
+            <strong data-kpi-fit="">{fmt.number(counts[card.key], 0)}</strong>
             <small>{t(`stats.${card.key}.hint`)}</small>
           </button>
         ))}
-      </div>
+      </KpiFitGroup>
 
       <section className="panel" aria-labelledby="clients-list-title">
         <div className="panelhead">
@@ -436,23 +438,26 @@ export function ClientsListTab({
               <p className="sub">{t("tongQuanSub")}</p>
             </div>
           </div>
-          <div className="money grid">
+          {/* OGS-442: 3 ô tiền giữ số cột, số 1 dòng — số dài thì co chữ cả 3 ô (KpiFitGroup). */}
+          <KpiFitGroup className="money grid">
             <div className="stat" data-money="contract">
               <span>{t("tien.giaTriHd")}</span>
-              <strong>{fmt.money(finance.contractValue)}</strong>
+              <strong data-kpi-fit="">{fmt.money(finance.contractValue)}</strong>
               <small>{t("tien.giaTriHdGoiY")}</small>
             </div>
             <div className="stat" data-money="received">
               <span>{t("tien.daThu")}</span>
-              <strong>{fmt.money(finance.received)}</strong>
-              <small>{t("tien.daThuGoiY", { p: finance.percent })}</small>
+              <strong data-kpi-fit="">{fmt.money(finance.received)}</strong>
+              <small>
+                <KeepTogether>{t("tien.daThuGoiY", { p: finance.percent })}</KeepTogether>
+              </small>
             </div>
             <div className="stat" data-money="outstanding">
               <span>{t("tien.conPhaiThu")}</span>
-              <strong>{fmt.money(finance.outstanding)}</strong>
+              <strong data-kpi-fit="">{fmt.money(finance.outstanding)}</strong>
               <small>{t("tien.conPhaiThuGoiY")}</small>
             </div>
-          </div>
+          </KpiFitGroup>
           {/* OGS-378 — cách A: tiền cọc / thu hộ không nằm trong Đã thu, hiện riêng bên dưới (đủ chữ số, canh phải). */}
           <dl className="heldmoney" data-clients-held-money>
             <div data-money="deposit">

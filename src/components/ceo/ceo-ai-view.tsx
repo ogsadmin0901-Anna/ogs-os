@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { THROUGHPUT_COLORS, type CeoAgentStatus, type CeoAgentsView, type CeoRiskRow, type ThroughputSeries } from "@/lib/ceo/ceo-ai-model";
 import type { ThroughputPoint } from "@/components/ceo/ceo-ai-chart";
+import { KeepTogether } from "@/components/os/keep-together";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
 
 // Tab 7 «Quản trị bằng AI» (OGS-344) — phần số theo mockup Anna 28/12 (lớp `dp-*` trong khung `.ceo-dp.ceo-ai7`): banner → 4 thẻ KPI →
 // Agent throughput (cột đôi Thành công / Lỗi theo bot) + Risk alerts (tối đa 5, mức cao nhất) → bảng Agent registry (+ Nguồn dữ liệu).
@@ -45,31 +47,35 @@ export function CeoAiView({ data, risks, alertsAnchor }: { data: CeoAgentsView; 
         </div>
       </div>
 
-      <div className="dp-kpis" data-ceo-ai-kpis>
+      <KpiFitGroup className="dp-kpis" data-ceo-ai-kpis>
         <div className="dp-kpi" data-ceo-ai-kpi="agents">
           <div className="dp-label">{t("kpi.agents")}</div>
-          <div className="dp-value">{kpis.total}</div>
-          <small>{t("kpi.agentsHint", { active: kpis.active, idle: kpis.idle, error: kpis.error })}</small>
+          <div className="dp-value" data-kpi-fit="">{kpis.total}</div>
+          <small>
+            <KeepTogether>{t("kpi.agentsHint", { active: kpis.active, idle: kpis.idle, error: kpis.error })}</KeepTogether>
+          </small>
         </div>
         <div className="dp-kpi" data-ceo-ai-kpi="success" data-ceo-ai-rate={kpis.successRate ?? ""}>
           <div className="dp-label">{t("kpi.success")}</div>
-          <div className="dp-value">{kpis.success}</div>
-          <small>{rate === null ? t("kpi.rateNone") : t("kpi.rate", { pct: rate })}</small>
+          <div className="dp-value" data-kpi-fit="">{kpis.success}</div>
+          <small>
+            <KeepTogether>{rate === null ? t("kpi.rateNone") : t("kpi.rate", { pct: rate })}</KeepTogether>
+          </small>
           <div className="dp-progress" aria-hidden>
             <b style={{ width: `${Math.min(100, Math.max(0, kpis.successRate ?? 0))}%` }} />
           </div>
         </div>
         <div className="dp-kpi" data-ceo-ai-kpi="failed">
           <div className="dp-label">{t("kpi.failed")}</div>
-          <div className={kpis.failed > 0 ? "dp-value dp-bad" : "dp-value"}>{kpis.failed}</div>
+          <div className={kpis.failed > 0 ? "dp-value dp-bad" : "dp-value"} data-kpi-fit="">{kpis.failed}</div>
           <small>{t("kpi.failedHint")}</small>
         </div>
         <div className="dp-kpi" data-ceo-ai-kpi="review">
           <div className="dp-label">{t("kpi.review")}</div>
-          <div className={kpis.review > 0 ? "dp-value dp-warning" : "dp-value"}>{kpis.review}</div>
+          <div className={kpis.review > 0 ? "dp-value dp-warning" : "dp-value"} data-kpi-fit="">{kpis.review}</div>
           <small>{t("kpi.reviewHint")}</small>
         </div>
-      </div>
+      </KpiFitGroup>
 
       <div className="dp-grid">
         <section className="dp-card" data-ceo-ai-throughput>

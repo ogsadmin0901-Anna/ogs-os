@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estimateValueEm, groupValueEm, kpiColSteps, kpiFallbackFontSize, KPI_MIN_PX, pickKpiFit } from "./kpi-fit-model";
+import {
+  estimateValueEm,
+  groupValueEm,
+  KPI_HARD_MIN_PX,
+  kpiColSteps,
+  kpiFallbackFontSize,
+  kpiFitFontSize,
+  KPI_MIN_PX,
+  pickKpiFit,
+  pickKpiFontPx,
+  splitKeepTogether,
+} from "./kpi-fit-model";
 
 // Số dài nhất PO yêu cầu chịu được: hàng chục tỷ, có dấu âm. ~9.3px bề rộng / 1px cỡ chữ (đậm, chữ số đều).
 const WORST = 9.3;
@@ -74,4 +85,65 @@ test("ước tính bề rộng: số dài / số âm rộng hơn, dấu chấm h
 
 test("cỡ chữ lần vẽ đầu: kẹp trong [14px, tối đa]", () => {
   assert.equal(kpiFallbackFontSize(9.5, "var(--kpi-max)"), "clamp(14px, calc(100cqi / 9.5), var(--kpi-max))");
+});
+
+// ---------- OGS-442: giữ số cột, chỉ co chữ ----------
+
+// "17.000.000.000 ₫" ≈ 8.1px / 1px cỡ chữ (đậm, chữ số đều); "123.456.789.000.000 ₫" (15 chữ số) ≈ 10.9px / 1px.
+const TARGET = 8.1;
+const LONG15 = 10.9;
+
+test("OGS-442 AC1: laptop 1280–1440px, thẻ Target Revenue ~200px → số 17 tỷ vừa 1 dòng ở cỡ ≥ 14px", () => {
+  for (const avail of [190, 205, 225]) {
+    const fs = pickKpiFontPx([{ avail, perPx: TARGET }]);
+    assert.ok(fs !== null && fs >= KPI_MIN_PX, String(fs));
+    assert.ok(fs * TARGET <= avail - 1, `${avail}: ${fs}`);
+  }
+});
+
+test("OGS-442 AC3: số 15 chữ số trong thẻ 2 cột điện thoại (~143px) → co dưới 14px cho vừa, không dưới 10px", () => {
+  const fs = pickKpiFontPx([{ avail: 143, perPx: LONG15 }]);
+  assert.ok(fs !== null && fs < KPI_MIN_PX && fs >= KPI_HARD_MIN_PX, String(fs));
+  assert.ok(fs * LONG15 <= 143 - 1);
+});
+
+test("OGS-442: cả nhóm 1 cỡ chữ theo số dài nhất; ô ẩn (bề rộng 0) / chưa có số bị bỏ qua", () => {
+  const boxes = [
+    { avail: 200, perPx: 3 },
+    { avail: 200, perPx: TARGET },
+    { avail: 0, perPx: TARGET },
+    { avail: 200, perPx: 0 },
+  ];
+  assert.equal(pickKpiFontPx(boxes), Math.floor(((200 - 1) / TARGET) * 2) / 2);
+  assert.equal(pickKpiFontPx([]), null);
+  assert.equal(pickKpiFontPx([{ avail: 0, perPx: 8 }]), null);
+});
+
+test("OGS-442: khung hẹp bất thường → giữ sàn 10px (không nhỏ hơn)", () => {
+  assert.equal(pickKpiFontPx([{ avail: 60, perPx: LONG15 }]), KPI_HARD_MIN_PX);
+});
+
+test("OGS-442: cỡ CSS ô số = min(cỡ đo, cỡ thiết kế) — số ngắn giữ đúng cỡ thiết kế", () => {
+  assert.equal(kpiFitFontSize("24px"), "min(var(--kpi-fs, 24px), 24px)");
+});
+
+const kept = (text: string) => splitKeepTogether(text).filter((s) => s.keep).map((s) => s.text);
+
+test("OGS-442 AC5: dòng phụ giữ cụm «số + đ/tháng» liền nhau, phần chữ khác vẫn xuống dòng được", () => {
+  const text = "Kế hoạch / năm · 1.416.666.667 ₫/tháng";
+  const segs = splitKeepTogether(text);
+  assert.equal(segs.map((s) => s.text).join(""), text);
+  assert.deepEqual(segs, [
+    { text: "Kế hoạch / năm · ", keep: false },
+    { text: "1.416.666.667 ₫/tháng", keep: true },
+  ]);
+  assert.deepEqual(kept("Plan / year · VND 1,416,666,667/month"), ["VND 1,416,666,667/month"]);
+  assert.deepEqual(kept("Tổng 12.720.000.000 đ · trần 35%"), ["12.720.000.000 đ", "35%"]);
+  assert.deepEqual(kept("-1.250.000 ₫ · 71,2% target"), ["-1.250.000 ₫", "71,2%"]);
+});
+
+test("OGS-442: «đ» đầu chữ (vd «12 đơn») không bị tính là đơn vị; câu không có số giữ nguyên", () => {
+  assert.deepEqual(kept("12 đơn"), ["12"]);
+  assert.deepEqual(splitKeepTogether("Chưa có target"), [{ text: "Chưa có target", keep: false }]);
+  assert.deepEqual(splitKeepTogether(""), []);
 });

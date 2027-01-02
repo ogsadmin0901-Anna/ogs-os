@@ -69,7 +69,10 @@
 }
 
 .cslist .stat strong {
-  font-size: 29px;
+  /* OGS-442: số luôn 1 dòng — cỡ thiết kế (--kpi-design), khung nhóm thẻ (KpiFitGroup) hạ --kpi-fs khi số không vừa. */
+  --kpi-design: 29px;
+  font-size: min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design));
+  white-space: nowrap;
   letter-spacing: -1px;
   line-height: 1.15;
   display: block;
@@ -433,9 +436,8 @@
 }
 
 .cslist .money .stat strong {
-  font-size: 22px;
+  --kpi-design: 22px;
   text-align: right;
-  overflow-wrap: anywhere;
 }
 
 /* OGS-378: 2 dòng Tiền cọc / Thu hộ dưới 3 ô tiền — tên trái, số phải. */
@@ -536,7 +538,7 @@
   }
 
   .cslist .money .stat strong {
-    font-size: 18px;
+    --kpi-design: 18px;
   }
 }
 
@@ -554,7 +556,7 @@
   }
 
   .cslist .stat strong {
-    font-size: 24px;
+    --kpi-design: 24px;
     margin: 4px 0;
   }
 
@@ -620,8 +622,7 @@
   }
 
   .cslist .money .stat strong {
-    font-size: 17px;
-    overflow-wrap: anywhere;
+    --kpi-design: 17px;
   }
 
   .cslist .money .stat:last-child {

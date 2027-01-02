@@ -24,6 +24,7 @@ import {
 import { newRequestId } from "@/lib/finance/request-id";
 import { RadarEmptyTextContext, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 import { PlanBanner, PlanDetails, PlanEditing, PlanKpi } from "@/components/ceo/radar/plan-ui";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
 import { usePeriodLabel } from "@/components/ceo/radar/radar-view";
 import { PlanCommissionBlock, PlanHeadcountBlock, PlanRevenueBlock } from "@/components/ceo/radar/plan-blocks";
 import { PlanPnlTable } from "@/components/ceo/radar/plan-pnl";
@@ -183,7 +184,8 @@ export function PlanScreen({ initial, userId }: { initial: PlanView; userId: str
       <div data-screen="ceo-goals-plan" className="min-w-0">
         <PlanBanner year={year} userId={userId} />
 
-        <section className="cp-kpis" aria-label={t("kpi.aria")} id="planSummary">
+        {/* OGS-442: giữ 4 / 2 / 1 cột như cũ, số dài thì co chữ cả 4 thẻ cho vừa 1 dòng (KpiFitGroup). */}
+        <KpiFitGroup as="section" className="cp-kpis" aria-label={t("kpi.aria")} id="planSummary">
           <PlanKpi
             id="target"
             label={t("kpi.targetYear")}
@@ -226,7 +228,7 @@ export function PlanScreen({ initial, userId }: { initial: PlanView; userId: str
             progress={summary.headcountPct === null || cap <= 0 ? null : (summary.headcountPct / cap) * 100}
             warning={overCap}
           />
-        </section>
+        </KpiFitGroup>
 
         <div role="note" className="cp-critical" data-plan-critical>
           <b>{t("critical.label")}</b> {t("critical.text")}

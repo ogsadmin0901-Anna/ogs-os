@@ -87,7 +87,10 @@
 }
 
 .cswork .stat strong {
-  font-size: 29px;
+  /* OGS-442: số luôn 1 dòng — cỡ thiết kế (--kpi-design), khung nhóm thẻ (KpiFitGroup) hạ --kpi-fs khi số không vừa. */
+  --kpi-design: 29px;
+  font-size: min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design));
+  white-space: nowrap;
   letter-spacing: -1px;
   line-height: 1.15;
   display: block;
@@ -604,7 +607,7 @@
   }
 
   .cswork .stat strong {
-    font-size: 24px;
+    --kpi-design: 24px;
     margin: 4px 0;
   }
 

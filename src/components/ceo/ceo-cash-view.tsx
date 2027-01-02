@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/os/os-ui";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
@@ -59,7 +60,7 @@ export function CeoCashBanner({ view, locale }: { view: CashView; locale: BizLoc
 function balanceSmall(b: CashBalance, t: Tr, tc: Tr, locale: BizLocale): ReactNode {
   return b.kind === "value" ? (
     <>
-      {t("kpi.soDuDauKy")} <MoneyText value={money(b.amount, locale)} />
+      {t("kpi.soDuDauKy")} <MoneyText value={money(b.amount, locale)} className="whitespace-nowrap" />
     </>
   ) : (
     <>
@@ -77,7 +78,7 @@ export function CeoCashKpis({ view, locale }: { view: CashView; locale: BizLocal
   const balance = k?.balance;
   return (
     <section aria-label={t("kpi.aria")} className="space-y-2" data-ceo-cash-kpis>
-      <div className="grid grid-cols-2 gap-3 min-[1101px]:grid-cols-4">
+      <KpiFitGroup className="grid grid-cols-2 gap-3 min-[1101px]:grid-cols-4">
         <MockStat
           label={t("kpi.thucThu")}
           value={k ? money(k.inflow, locale) : err}
@@ -104,7 +105,7 @@ export function CeoCashKpis({ view, locale }: { view: CashView; locale: BizLocal
           small={k ? balanceSmall(k.opening, t, t, locale) : t("loiKhoi")}
           attrs={{ "data-kpi": "balance" }}
         />
-      </div>
+      </KpiFitGroup>
       <p className="text-[12px] text-[#667a70]" data-ceo-cash-service>
         {t("gomVat")}
         {d ? ` · ${t("kpi.denHomNay", { date: fmtYmd(d.asOf) })}` : ""}

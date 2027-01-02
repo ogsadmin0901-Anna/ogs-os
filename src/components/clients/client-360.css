@@ -156,12 +156,14 @@
 }
 
 .c360 .stat strong {
+  /* OGS-442: số luôn 1 dòng — cỡ thiết kế (--kpi-design), khung nhóm thẻ (KpiFitGroup) hạ --kpi-fs khi số không vừa. */
+  --kpi-design: 22px;
   display: block;
   margin: 4px 0 2px;
-  font-size: 22px;
+  font-size: min(var(--kpi-fs, var(--kpi-design)), var(--kpi-design));
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .c360 .stat small {

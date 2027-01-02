@@ -14,6 +14,8 @@ import { ClientStatusStrip } from "@/components/clients/client-status-strip";
 import type { ClientFinance } from "@/lib/crm/clients-overview-model";
 import type { ClientInfo } from "@/lib/crm/clients-info-model";
 import type { ClientStatusValue } from "@/lib/crm/client-status-model";
+import { KpiFitGroup } from "@/components/os/kpi-fit-group";
+import { KeepTogether } from "@/components/os/keep-together";
 import { cn } from "@/lib/utils";
 
 // OGS-358 — tab Client 360 (Client Studio V3 · US2) dựng đúng mockup Tab 2 Anna gửi 28/12 (HTML + CSS Thiên An dán ở OGS-358, CSS:
@@ -295,29 +297,32 @@ function FinancePanel({ finance }: { finance: ClientFinance }) {
           <p className="sub">{t("taiChinhSub")}</p>
         </div>
       </div>
-      <div className="money grid">
+      {/* OGS-442: 3 ô tiền giữ số cột, số 1 dòng — số dài thì co chữ cả 3 ô (KpiFitGroup). */}
+      <KpiFitGroup className="money grid">
         <div className="stat">
           <span>{t("giaTriHd")}</span>
-          <strong>
+          <strong data-kpi-fit="">
             <Money value={finance.contractValue} />
           </strong>
           <small>{t("tuHopDong")}</small>
         </div>
         <div className="stat">
           <span>{t("daThu")}</span>
-          <strong>
+          <strong data-kpi-fit="">
             <Money value={finance.received} />
           </strong>
-          <small>{t("phanTramGiaTriHd", { n: finance.percent })}</small>
+          <small>
+            <KeepTogether>{t("phanTramGiaTriHd", { n: finance.percent })}</KeepTogether>
+          </small>
         </div>
         <div className="stat">
           <span>{t("conPhaiThu")}</span>
-          <strong>
+          <strong data-kpi-fit="">
             <Money value={finance.outstanding} />
           </strong>
           <small>{t("conPhaiThuGoiY")}</small>
         </div>
-      </div>
+      </KpiFitGroup>
       <div className="sectionbody financeprogress">
         <span>{t("phanTramDaThu", { n: finance.percent })}</span>
         <Bar percent={finance.percent} label={t("phanTramDaThu", { n: finance.percent })} />
