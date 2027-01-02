@@ -18,6 +18,7 @@ import {
   type SyncTxn,
   type UnmatchedCloseTxn,
 } from "@/lib/finance/deposit-model";
+import { isCapitalTxn, type CapitalTxn } from "@/lib/finance/capital-model";
 
 // OGS-449 — đọc / ghi DB cho sổ Tiền gửi & CCTG (luật: deposit-model.ts). server-only, KHÔNG tự kiểm quyền — nơi gọi đã kiểm (finance.view
 // để đọc; finance.manage / finance.bank.sheet để ghi). Không ghi số tiền / nội dung giao dịch vào log.
@@ -176,6 +177,16 @@ export async function loadDepositFlowTxns(from: string, to: string): Promise<Dep
   return rows.map((t) => ({ date: ymd(t.date)!, direction: t.direction, amount: num(t.amount), cashflowCategory: t.cashflowCategory })).filter((t) => depositFlowOfTxn(t) !== null);
 }
 
+/** OGS-449: các đợt góp vốn (giao dịch NH "Góp vốn", chiều Vào) có ngày ≤ `to` (bỏ trống = mọi ngày), ngày tăng dần. */
+export async function loadCapitalTxns(to?: string): Promise<CapitalTxn[]> {
+  const rows = await db.finBankTransaction.findMany({
+    where: { AND: [CATEGORY_HINT, { direction: "IN" }, to ? { date: { lte: dbDay(to) } } : {}] },
+    select: { id: true, code: true, date: true, amount: true, direction: true, cashflowCategory: true, counterparty: true, content: true },
+    orderBy: [{ date: "asc" }, { code: "asc" }],
+  });
+  return rows.map((t) => ({ ...t, date: ymd(t.date)!, amount: num(t.amount) })).filter(isCapitalTxn);
+}
+
 /** Giao dịch chọn được ở form Thêm / Sửa khoản: mở = "Gửi tiền có kỳ hạn" chiều Ra; tất toán = "Tất toán tiền gửi" chiều Vào. */
 export async function loadDepositTxnOptions(): Promise<{ open: DepositTxnOption[]; close: DepositTxnOption[] }> {
   const rows = await db.finBankTransaction.findMany({
@@ -207,12 +218,19 @@ export async function loadDepositTxnOptions(): Promise<{ open: DepositTxnOption[
 /** OGS-449: dữ liệu sub-tab Tiền gửi & CCTG. Tự kiểm finance.view; lựa chọn giao dịch của form chỉ nạp khi được sửa (finance.manage). */
 export interface DepositTabData {
   rows: DepositRow[];
+  /** Các đợt góp vốn (mọi ngày) — ô Vốn góp của tab (lũy kế / trong kỳ tính ở màn theo kỳ đang chọn). */
+  capital: CapitalTxn[];
   unmatched: UnmatchedCloseTxn[];
   options: { open: DepositTxnOption[]; close: DepositTxnOption[] } | null;
 }
 
 export async function loadDepositTabData(withOptions: boolean): Promise<DepositTabData> {
   await requireFinanceView();
-  const [rows, unmatched, options] = await Promise.all([loadDepositRows(), loadUnmatchedCloseTxns(), withOptions ? loadDepositTxnOptions() : Promise.resolve(null)]);
-  return { rows, unmatched, options };
+  const [rows, unmatched, options, capital] = await Promise.all([
+    loadDepositRows(),
+    loadUnmatchedCloseTxns(),
+    withOptions ? loadDepositTxnOptions() : Promise.resolve(null),
+    loadCapitalTxns(),
+  ]);
+  return { rows, unmatched, options, capital };
 }

@@ -411,6 +411,18 @@ export function periodEndOf(period: string): string {
   return `${period}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 }
 
+/** Ngày trước ngày "YYYY-MM-DD" (ngày của Số dư đầu kỳ — OGS-449). */
+export function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Ngày đầu kỳ của tab Ngân hàng: "YYYY" → 01/01; "YYYY-MM" → ngày 01 của tháng. */
+export function periodStartOf(period: string): string {
+  return /^\d{4}$/.test(period) ? `${period}-01-01` : `${period}-01`;
+}
+
 /** Ngày đáo hạn gợi ý = ngày mở + kỳ hạn (tháng); ngày không có trong tháng đích → ngày cuối tháng. */
 export function maturityOf(openDate: string | null, termMonths: number | null): string | null {
   if (!openDate || !termMonths || termMonths <= 0) return null;

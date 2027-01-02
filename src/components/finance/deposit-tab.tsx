@@ -3,6 +3,8 @@
 // OGS-449 — sub-tab "Tiền gửi & CCTG" của tab Ngân hàng & Đối soát (/finance?tab=bank&sub=deposits). Luật: deposit-model.ts.
 //  - 4 ô tại ngày cuối kỳ đang chọn (như app ngân hàng): Tài khoản thanh toán (Cuối kỳ của tab — chỉ khi chọn Tất cả tài khoản) · Tiền gửi
 //    có kỳ hạn (gốc) · CCTG (mệnh giá, chưa có → giá mua + "Chưa có mệnh giá") · Tổng tiền.
+//  - OGS-449 (bổ sung 02/01 19:13): hàng "Số dư đầu kỳ" (4 ô tại ngày trước ngày đầu kỳ; TK thanh toán = Đầu kỳ của tab = cuối kỳ trước
+//    trên OS, kỳ đầu tiên lấy Opening FO) + ô Vốn góp (lũy kế tới cuối kỳ, phát sinh trong kỳ; bấm → các đợt).
 //  - Danh sách mọi khoản, lọc Đang giữ / Đã tất toán / Tất cả; bấm dòng → chi tiết (CCTG: Giá mua, Mệnh giá, Chênh lệch) + Sửa.
 //  - Giao dịch "Tất toán tiền gửi" chưa ghép → nhãn "Chưa ghép" + chọn khoản Đang giữ để ghép.
 //  - Thêm / Sửa / Ghép: finance.manage (ai sửa được giao dịch NH). Trống → "Chưa có khoản tiền gửi". Không ghi số tiền vào log.
@@ -15,17 +17,21 @@ import { CustomSelect } from "@/components/custom-select";
 import { FormGrid, OS_ACTION_CLASS, StatusChip } from "@/components/os/os-ui";
 import { BTN_GHOST, FinModal, ModalFooter, MoneyField, ReadonlyField, SelectField, TextAreaField, TextField, useFinanceAction, useFinFmt } from "@/components/finance/finance-ui";
 import { DrawerBlock, DrawerFields, FinDrawer, V4KpiCards, V4Panel, V4Table, type V4Column } from "@/components/finance/fin-v4-ui";
+import { CapitalCard } from "@/components/finance/capital-card";
+import { capitalSummaryOf, type CapitalTxn } from "@/lib/finance/capital-model";
 import { linkFinDepositClose, saveFinDeposit } from "@/actions/finance-deposit";
 import {
   cashAssetsAt,
   cdMissingFace,
   cdPremiumOf,
+  dayBefore,
   DEPOSIT_FILTERS,
   DEPOSIT_KINDS,
   DEPOSIT_STATUSES,
   depositListOf,
   maturityOf,
   periodEndOf,
+  periodStartOf,
   txnOptionsFor,
   type DepositFilter,
   type DepositKind,
@@ -64,25 +70,50 @@ function TxnRef({ txn }: { txn: DepositTxnRef | null }) {
 
 // ---------- 4 ô ----------
 
-function DepositKpis({ bank, rows, accountSelected }: { bank: BankTabView; rows: readonly DepositRow[]; accountSelected: boolean }) {
+function DepositKpis({ bank, rows, capital, accountSelected }: { bank: BankTabView; rows: readonly DepositRow[]; capital: readonly CapitalTxn[]; accountSelected: boolean }) {
   const t = useTranslations("components.finance.deposits.kpi");
   const f = useFinFmt();
+  const from = periodStartOf(bank.month);
   const asOf = periodEndOf(bank.month);
+  const openAsOf = dayBefore(from);
   const checking = accountSelected ? null : bank.summary.closing;
+  const openingChecking = accountSelected ? null : bank.summary.opening;
   const a = cashAssetsAt(checking, rows, asOf);
+  const o = cashAssetsAt(openingChecking, rows, openAsOf);
+  const cap = capitalSummaryOf(capital, from, asOf);
   const date = f.ymd(asOf);
+  const openDate = f.ymd(openAsOf);
+  const title = (text: string) => <p className="mb-1.5 text-[12px] font-semibold text-slate-600">{text}</p>;
   return (
-    <V4KpiCards
-      ariaLabel={t("aria", { date })}
-      items={[
-        checking === null
-          ? { label: t("checking"), value: accountSelected ? t("allOnly") : t("noOpening"), hint: t("checkingHint", { date }), note: true }
-          : { label: t("checking"), value: f.vnd(checking), hint: t("checkingHint", { date }) },
-        { label: t("savings"), value: f.vnd(a.savings), hint: t("savingsHint", { count: a.savingsCount, date }) },
-        { label: t("cd"), value: f.vnd(a.cd), hint: a.cdMissingFace > 0 ? t("cdMissing", { count: a.cdMissingFace }) : t("cdHint", { count: a.cdCount }) },
-        a.total === null ? { label: t("total"), value: t("totalMissing"), hint: t("totalHint"), note: true } : { label: t("total"), value: f.vnd(a.total), hint: t("totalHint") },
-      ]}
-    />
+    <div className="min-w-0" data-fin-deposit-kpis>
+      {title(t("openingTitle", { date: openDate }))}
+      <V4KpiCards
+        ariaLabel={t("openingTitle", { date: openDate })}
+        items={[
+          openingChecking === null
+            ? { label: t("checking"), value: accountSelected ? t("allOnly") : t("noOpening"), hint: t("checkingHint", { date: openDate }), note: true }
+            : { label: t("checking"), value: f.vnd(openingChecking), hint: t("openingCheckingHint", { date: openDate }) },
+          { label: t("savings"), value: f.vnd(o.savings), hint: t("savingsHint", { count: o.savingsCount, date: openDate }) },
+          { label: t("cd"), value: f.vnd(o.cd), hint: o.cdMissingFace > 0 ? t("cdMissing", { count: o.cdMissingFace }) : t("cdHint", { count: o.cdCount }) },
+          o.total === null ? { label: t("total"), value: t("totalMissing"), hint: t("totalHint"), note: true } : { label: t("total"), value: f.vnd(o.total), hint: t("totalHint") },
+        ]}
+      />
+      {title(t("closingTitle", { date }))}
+      <V4KpiCards
+        ariaLabel={t("aria", { date })}
+        items={[
+          checking === null
+            ? { label: t("checking"), value: accountSelected ? t("allOnly") : t("noOpening"), hint: t("checkingHint", { date }), note: true }
+            : { label: t("checking"), value: f.vnd(checking), hint: t("checkingHint", { date }) },
+          { label: t("savings"), value: f.vnd(a.savings), hint: t("savingsHint", { count: a.savingsCount, date }) },
+          { label: t("cd"), value: f.vnd(a.cd), hint: a.cdMissingFace > 0 ? t("cdMissing", { count: a.cdMissingFace }) : t("cdHint", { count: a.cdCount }) },
+          a.total === null ? { label: t("total"), value: t("totalMissing"), hint: t("totalHint"), note: true } : { label: t("total"), value: f.vnd(a.total), hint: t("totalHint") },
+        ]}
+      />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <CapitalCard summary={cap} from={from} />
+      </div>
+    </div>
   );
 }
 
@@ -154,7 +185,7 @@ export function DepositsTab({ bank, data, accountSelected, canManage }: { bank: 
 
   return (
     <div className="min-w-0 space-y-[var(--os-block-gap)]">
-      <DepositKpis bank={bank} rows={data.rows} accountSelected={accountSelected} />
+      <DepositKpis bank={bank} rows={data.rows} capital={data.capital} accountSelected={accountSelected} />
       {data.unmatched.length > 0 && <UnmatchedPanel rows={data.unmatched} deposits={data.rows} canManage={canManage} />}
       <V4Panel title={t("title")} subtitle={t("rows", { shown: shown.length, total: data.rows.length })} search={data.rows.length > 0 ? filters : undefined}>
         {data.rows.length === 0 ? (

@@ -79,11 +79,11 @@ test("AC6: bảng Giao dịch ĐÚNG 6 cột, Mã BNK cuối; drawer đủ 25 c�
   assert.equal(drawer.length, 25);
 });
 
-test("AC2: KPI theo kỳ — Đầu kỳ = Opening tháng đó từ FO, Ra gồm phí + VAT phí, Cuối = Đầu + Vào − Ra, chênh lệch với Closing sao kê", () => {
+test("AC2 + OGS-449: KPI theo kỳ — Đầu kỳ = cuối kỳ trước trên OS (kỳ đầu tiên = Opening FO), Ra gồm phí + VAT phí, Cuối = Đầu + Vào − Ra, chênh lệch với Closing sao kê", () => {
   const months = buildSheet06B(
     [
       { month: "2026-11", opening: 100_000_000, totalCredit: null, totalDebit: null, closing: 150_000_000 },
-      // 12/2026: Opening từ FO KHÔNG bằng cuối tháng 11 tính lại — vẫn lấy đúng Opening của FO.
+      // 12/2026: Opening từ FO KHÔNG bằng cuối tháng 11 tính lại — OGS-449: bỏ qua, lấy cuối tháng 11 trên OS.
       { month: "2026-12", opening: 200_000_000, totalCredit: null, totalDebit: null, closing: 279_000_000 },
     ],
     [
@@ -92,22 +92,26 @@ test("AC2: KPI theo kỳ — Đầu kỳ = Opening tháng đó từ FO, Ra gồm
       { date: "2026-12-20", moneyIn: 0, moneyOut: 20_000_000, fee: 10_000, feeVat: 1_000 },
     ],
   );
+  const nov = bankPeriodSummary(months, "2026-11");
+  assert.equal(nov.opening, 100_000_000);
+  assert.equal(nov.closing, 160_000_000);
   const dec = bankPeriodSummary(months, "2026-12");
-  assert.equal(dec.opening, 200_000_000);
+  assert.equal(dec.opening, 160_000_000);
   assert.equal(dec.moneyIn, 100_000_000);
   assert.equal(dec.moneyOut, 20_000_000);
   assert.equal(dec.fees, 11_000);
   assert.equal(dec.totalOut, 20_011_000);
-  assert.equal(dec.closing, 200_000_000 + 100_000_000 - 20_011_000);
-  assert.equal(dec.closing, months.find((m) => m.month === "2026-12")!.record["Closing tính lại"], "cùng số với Closing tính lại của Bảng B");
+  assert.equal(dec.closing, 160_000_000 + 100_000_000 - 20_011_000);
   assert.equal(dec.statementClosing, 279_000_000);
   // Chênh lệch = Cuối kỳ − Closing sao kê (chỉ báo, không sửa số nào).
-  assert.equal(dec.diff, 279_989_000 - 279_000_000);
+  assert.equal(dec.diff, 239_989_000 - 279_000_000);
   // Net cash flow (Vào − Ra) KHÔNG phải số dư.
   assert.notEqual(dec.closing, dec.moneyIn - dec.totalOut);
+  // Bảng đối chiếu sao kê từng tháng vẫn theo Opening FO của chính tháng (không đổi).
+  assert.equal(balanceCheckRows(months).find((r) => r.month === "2026-12")!.opening, 200_000_000);
 });
 
-test("AC2: tháng chưa có Opening từ FO → Đầu kỳ / Cuối kỳ trống (null), không cộng dồn từ tháng trước", () => {
+test("OGS-449 (AC6): tháng chưa có Opening từ FO → Đầu kỳ = cuối tháng trước; tháng chưa có dòng Bảng B vẫn ra số dư, không báo thiếu", () => {
   const months = buildSheet06B(
     [{ month: "2026-11", opening: 100_000_000, totalCredit: null, totalDebit: null, closing: 160_000_000 }],
     [
@@ -116,22 +120,24 @@ test("AC2: tháng chưa có Opening từ FO → Đầu kỳ / Cuối kỳ trốn
     ],
   );
   const dec = bankPeriodSummary(months, "2026-12");
-  assert.equal(dec.opening, null);
-  assert.equal(dec.closing, null);
+  assert.equal(dec.opening, 160_000_000);
+  assert.equal(dec.closing, 165_000_000);
   assert.equal(dec.diff, null);
   assert.equal(dec.moneyIn, 5_000_000);
-  // Tháng không có dòng nào trong Bảng B.
+  // Tháng không có dòng nào trong Bảng B (vd 01/2027).
   assert.deepEqual(bankPeriodSummary(months, "2027-01"), {
     month: "2027-01",
-    opening: null,
+    opening: 165_000_000,
     moneyIn: 0,
     moneyOut: 0,
     fees: 0,
     totalOut: 0,
-    closing: null,
+    closing: 165_000_000,
     statementClosing: null,
     diff: null,
   });
+  // Tháng trước kỳ đầu tiên → chưa có.
+  assert.equal(bankPeriodSummary(months, "2026-10").opening, null);
 });
 
 test("Đối chiếu số dư: mỗi tháng Bảng B 1 dòng (mới trước); thẻ Chênh lệch số dư đếm số kỳ có chênh lệch ≠ 0", () => {

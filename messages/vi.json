@@ -5138,14 +5138,14 @@
         "soDuNganHang": "Số dư ngân hàng",
         "soDuGoiY": "Đầu kỳ {opening} + vào {in} − ra {out}",
         "chuaCoDauKy": "Chưa có số dư đầu kỳ từ FO",
-        "chuaCoDauKyGoiY": "Cần Opening tháng {month} (nhập từ file FO ở tab Đối soát)",
+        "chuaCoDauKyGoiY": "Chưa có Opening kỳ đầu tiên (nhập từ file FO ở tab Đối soát) — các kỳ sau tự lấy số dư cuối kỳ trước",
         "khongTheoBoLoc": "Không theo bộ lọc Khách hàng / Nhãn",
         "phaiThu": "Phải thu",
         "phaiTra": "Phải trả",
         "quaHan": "{value} quá hạn",
         "tinhToi": "Gồm VAT · tính tới {date}",
         "thuThucTe": "Thu thực tế",
-        "thuGoiY": "Tiền vào sổ ngân hàng trong kỳ (có cả cọc, thu hộ), không tính tất toán tiền gửi",
+        "thuGoiY": "Tiền vào sổ ngân hàng trong kỳ (có cả cọc, thu hộ), không tính tất toán tiền gửi và góp vốn",
         "nhomTaiSan": "Tiền của công ty ngày {date}",
         "tkThanhToan": "Tài khoản thanh toán",
         "tkThanhToanGoiY": "Số dư ngân hàng ngày {date}",
@@ -5209,7 +5209,15 @@
         },
         "doiChieu": "Đối chiếu cùng kỳ: số dư đầu kỳ {opening} + tiền vào {in} − tiền ra {out} = số dư cuối kỳ {closing}.",
         "tachCoc": "Tiền đặt cọc / thu hộ {value} được tách khỏi doanh thu.",
-        "doiChieuThieu": "Chưa có số dư đầu kỳ từ FO (tháng {month}) — chưa đối chiếu được số dư cuối kỳ."
+        "doiChieuThieu": "Chưa có Opening kỳ đầu tiên từ file FO — chưa đối chiếu được số dư cuối kỳ.",
+        "nhomDauKy": "Số dư đầu kỳ (cuối ngày {date})",
+        "nhomCuoiKy": "Số dư cuối kỳ (ngày {date})",
+        "dauKyTuFo": "Kỳ đầu tiên — Opening lấy từ file FO",
+        "dauKyCuoiKyTruoc": "Số dư cuối kỳ trước trên Ogs OS (ngày {date})",
+        "vonGop": "Vốn góp",
+        "vonGopDauKyGoiY": "Vốn góp lũy kế tới ngày {date}",
+        "gopVon": "Góp vốn",
+        "gopVonGoiY": "{count} đợt góp vốn trong kỳ · dòng tiền tài chính, không tính vào Thu thực tế"
       },
       "tasks": {
         "aria": "Công việc Tài chính",
@@ -5366,8 +5374,8 @@
           "soDuNganHang": "Số dư ngân hàng cuối kỳ ({date})",
           "phaiThu": "Phải thu tới {date}",
           "phaiTra": "Phải trả tới {date}",
-          "soDuDauKy": "Số dư ngân hàng đầu kỳ (Opening {month}, từ FO)",
-          "thuThucTe": "Thu thực tế",
+          "soDuDauKy": "Số dư ngân hàng đầu kỳ ({month} — cuối kỳ trước trên Ogs OS; kỳ đầu tiên lấy Opening từ FO)",
+          "thuThucTe": "Thu thực tế (không gồm tất toán tiền gửi, góp vốn)",
           "chiThucTe": "Chi thực tế (gồm phí + VAT phí)",
           "dongTienRong": "Dòng tiền ròng",
           "chuyenVaoTienGui": "Chuyển vào tiền gửi (không tính vào Chi thực tế)",
@@ -5378,7 +5386,13 @@
           "cctgTamGiaMua": "CCTG — theo mệnh giá, {count} CCTG chưa có mệnh giá lấy tạm giá mua ({date})",
           "tongTien": "Tổng tiền ({date})",
           "phaiThuQuaHan": "Phải thu quá hạn",
-          "phaiTraQuaHan": "Phải trả quá hạn"
+          "phaiTraQuaHan": "Phải trả quá hạn",
+          "gopVon": "Góp vốn trong kỳ (không tính vào Thu thực tế)",
+          "vonGop": "Vốn góp lũy kế ({date})",
+          "dauKyTkThanhToan": "Đầu kỳ — Tài khoản thanh toán ({date})",
+          "dauKyTienGui": "Đầu kỳ — Tiền gửi có kỳ hạn ({date})",
+          "dauKyCctg": "Đầu kỳ — CCTG ({date})",
+          "dauKyTongTien": "Đầu kỳ — Tổng tiền ({date})"
         },
         "deposit": {
           "loai": "Loại",
@@ -6080,7 +6094,10 @@
           "cdMissing": "{count} CCTG chưa có mệnh giá — đang lấy tạm giá mua",
           "total": "Tổng tiền",
           "totalHint": "Tài khoản thanh toán + Tiền gửi có kỳ hạn + CCTG",
-          "totalMissing": "Chưa có số dư tài khoản thanh toán"
+          "totalMissing": "Chưa có số dư tài khoản thanh toán",
+          "openingTitle": "Số dư đầu kỳ (cuối ngày {date})",
+          "closingTitle": "Số dư cuối kỳ (ngày {date})",
+          "openingCheckingHint": "Số dư cuối kỳ trước trên Ogs OS (ngày {date}); kỳ đầu tiên lấy Opening từ file FO"
         },
         "drawer": {
           "eyebrow": "Tiền gửi & CCTG",
@@ -6161,7 +6178,7 @@
         "kpi": {
           "aria": "Chỉ số ngân hàng theo kỳ",
           "opening": "Số dư đầu kỳ",
-          "openingHint": "Opening của tháng, lấy từ file FO (Bảng B sheet 06)",
+          "openingHint": "Số dư cuối kỳ trước trên Ogs OS · kỳ đầu tiên lấy Opening từ file FO",
           "moneyIn": "Tiền vào",
           "moneyInHint": "Tổng tiền vào của kỳ",
           "totalOut": "Tiền ra",
@@ -6170,10 +6187,10 @@
           "closingDiff": "Closing sao kê {closing} · chênh lệch {diff}",
           "closingNoStatement": "Đầu kỳ + Vào − Ra · chưa có Closing sao kê để đối chiếu",
           "noOpening": "Chưa có số dư đầu kỳ từ FO",
-          "noOpeningHint": "Dùng nút Nhập từ Sheet (file FO) để nạp Opening của tháng",
+          "noOpeningHint": "Chưa có Opening kỳ đầu tiên — dùng nút Nhập từ Sheet (file FO) để nạp",
           "noOpeningShort": "Chưa có",
-          "openingYearHint": "Opening tháng 01/{year}, lấy từ file FO (Bảng B sheet 06)",
-          "noOpeningYearHint": "Chưa có Opening tháng 01/{year} từ file FO — không tự bù",
+          "openingYearHint": "Số dư cuối năm trước trên Ogs OS · kỳ đầu tiên lấy Opening từ file FO",
+          "noOpeningYearHint": "Chưa có Opening kỳ đầu tiên từ file FO",
           "moneyInYearHint": "Tổng tiền vào 12 tháng",
           "yearDiff": "Closing sao kê 12/{year} {closing} · chênh lệch cả năm {diff}",
           "yearStatementOnly": "Closing sao kê 12/{year} {closing} · chênh lệch cả năm: Chưa có",
@@ -6490,6 +6507,26 @@
           "docError": "Không tải được chứng từ. Thử lại.",
           "openInvoice": "Mở trang hóa đơn",
           "openExpense": "Mở khoản chi"
+        }
+      },
+      "capital": {
+        "label": "Vốn góp",
+        "hint": "Lũy kế tới {date} · {count} đợt",
+        "inPeriod": "Trong kỳ: {value} ({count} đợt)",
+        "view": "Xem các đợt",
+        "dialogTitle": "Các đợt góp vốn tới ngày {date}",
+        "close": "Đóng",
+        "empty": "Chưa có đợt góp vốn",
+        "total": "Tổng {count} đợt: {value}",
+        "inPeriodChip": "Trong kỳ",
+        "note": "Lấy từ giao dịch ngân hàng có Phân loại dòng tiền «Góp vốn» (chiều Vào). Góp vốn là dòng tiền tài chính, không tính vào Thu thực tế.",
+        "col": {
+          "code": "Mã GD",
+          "date": "Ngày",
+          "amount": "Số tiền",
+          "counterparty": "Bên góp",
+          "content": "Nội dung",
+          "period": "Kỳ"
         }
       }
     },

@@ -5138,14 +5138,14 @@
         "soDuNganHang": "Bank balance",
         "soDuGoiY": "Opening {opening} + in {in} − out {out}",
         "chuaCoDauKy": "No opening balance from FO yet",
-        "chuaCoDauKyGoiY": "Needs the {month} opening (imported from the FO file in the Reconciliation tab)",
+        "chuaCoDauKyGoiY": "No opening for the first period yet (import the FO file in the Reconciliation tab) — later periods carry the previous closing",
         "khongTheoBoLoc": "Not filtered by Client / Brand",
         "phaiThu": "Receivables",
         "phaiTra": "Payables",
         "quaHan": "{value} overdue",
         "tinhToi": "Incl. VAT · as of {date}",
         "thuThucTe": "Actual cash in",
-        "thuGoiY": "Money in on the bank ledger in the period (incl. deposits, collections), excluding term deposit settlements",
+        "thuGoiY": "Money in on the bank ledger in the period (incl. deposits, collections), excluding term deposit settlements and capital contributions",
         "nhomTaiSan": "Company cash on {date}",
         "tkThanhToan": "Current account",
         "tkThanhToanGoiY": "Bank balance on {date}",
@@ -5209,7 +5209,15 @@
         },
         "doiChieu": "Same-period check: opening balance {opening} + money in {in} − money out {out} = closing balance {closing}.",
         "tachCoc": "Deposits / collections on behalf {value} are kept out of revenue.",
-        "doiChieuThieu": "No opening balance from FO yet ({month}) — the closing balance cannot be checked."
+        "doiChieuThieu": "No first-period opening from the FO file yet — the closing balance cannot be checked.",
+        "nhomDauKy": "Opening balance (end of {date})",
+        "nhomCuoiKy": "Closing balance ({date})",
+        "dauKyTuFo": "First period — opening from the FO file (sheet 06 table B)",
+        "dauKyCuoiKyTruoc": "Previous period closing on Ogs OS ({date})",
+        "vonGop": "Capital contributed",
+        "vonGopDauKyGoiY": "Cumulative capital up to {date}",
+        "gopVon": "Capital contributions",
+        "gopVonGoiY": "{count} contributions in the period · financing cash flow, not counted in Actual income"
       },
       "tasks": {
         "aria": "Finance tasks",
@@ -5366,8 +5374,8 @@
           "soDuNganHang": "Closing bank balance ({date})",
           "phaiThu": "Receivables as of {date}",
           "phaiTra": "Payables as of {date}",
-          "soDuDauKy": "Opening bank balance ({month} opening, from FO)",
-          "thuThucTe": "Actual cash in",
+          "soDuDauKy": "Opening bank balance ({month} — previous closing on Ogs OS; the first period uses the FO opening)",
+          "thuThucTe": "Actual income (excl. deposit settlements, capital)",
           "chiThucTe": "Actual cash out (incl. fees + fee VAT)",
           "dongTienRong": "Net cash flow",
           "chuyenVaoTienGui": "Moved to deposits (not in Actual out)",
@@ -5378,7 +5386,13 @@
           "cctgTamGiaMua": "CDs — at face value, {count} CDs without face value use purchase price ({date})",
           "tongTien": "Total cash ({date})",
           "phaiThuQuaHan": "Overdue receivables",
-          "phaiTraQuaHan": "Overdue payables"
+          "phaiTraQuaHan": "Overdue payables",
+          "gopVon": "Capital contributed in the period (not counted in Actual income)",
+          "vonGop": "Cumulative capital ({date})",
+          "dauKyTkThanhToan": "Opening — Payment account ({date})",
+          "dauKyTienGui": "Opening — Term deposits ({date})",
+          "dauKyCctg": "Opening — CDs ({date})",
+          "dauKyTongTien": "Opening — Total cash ({date})"
         },
         "deposit": {
           "loai": "Type",
@@ -6080,7 +6094,10 @@
           "cdMissing": "{count} CDs without face value — using purchase price",
           "total": "Total cash",
           "totalHint": "Current account + Term deposits + CDs",
-          "totalMissing": "No current account balance yet"
+          "totalMissing": "No current account balance yet",
+          "openingTitle": "Opening balance (end of {date})",
+          "closingTitle": "Closing balance ({date})",
+          "openingCheckingHint": "Previous period closing on Ogs OS ({date}); the first period uses the FO opening"
         },
         "drawer": {
           "eyebrow": "Deposits & CDs",
@@ -6161,7 +6178,7 @@
         "kpi": {
           "aria": "Bank metrics for the period",
           "opening": "Opening balance",
-          "openingHint": "Month opening from the FO file (sheet 06 table B)",
+          "openingHint": "Previous period closing on Ogs OS · the first period uses the FO opening",
           "moneyIn": "Money in",
           "moneyInHint": "Total money in for the period",
           "totalOut": "Money out",
@@ -6170,10 +6187,10 @@
           "closingDiff": "Statement closing {closing} · difference {diff}",
           "closingNoStatement": "Opening + In − Out · no statement closing to compare yet",
           "noOpening": "No opening balance from FO yet",
-          "noOpeningHint": "Use Import from Sheet (FO file) to load this month's opening",
+          "noOpeningHint": "No opening for the first period yet — use Import from Sheet (FO file)",
           "noOpeningShort": "Not yet",
-          "openingYearHint": "Opening of 01/{year} from the FO file (sheet 06 table B)",
-          "noOpeningYearHint": "No 01/{year} opening from the FO file yet — not filled in automatically",
+          "openingYearHint": "Previous year closing on Ogs OS · the first period uses the FO opening",
+          "noOpeningYearHint": "No opening for the first period from the FO file yet",
           "moneyInYearHint": "Total money in for the 12 months",
           "yearDiff": "Statement closing 12/{year} {closing} · full-year difference {diff}",
           "yearStatementOnly": "Statement closing 12/{year} {closing} · full-year difference: not yet",
@@ -6490,6 +6507,26 @@
           "docError": "Could not load the document. Try again.",
           "openInvoice": "Open invoice page",
           "openExpense": "Open expense"
+        }
+      },
+      "capital": {
+        "label": "Capital contributed",
+        "hint": "Cumulative up to {date} · {count} contributions",
+        "inPeriod": "In period: {value} ({count} contributions)",
+        "view": "View contributions",
+        "dialogTitle": "Capital contributions up to {date}",
+        "close": "Close",
+        "empty": "No capital contributions yet",
+        "total": "Total of {count} contributions: {value}",
+        "inPeriodChip": "In period",
+        "note": "From bank transactions with cash-flow category “Capital contribution” (money in). Capital is a financing cash flow and is not counted in Actual income.",
+        "col": {
+          "code": "Txn ID",
+          "date": "Date",
+          "amount": "Amount",
+          "counterparty": "Contributor",
+          "content": "Description",
+          "period": "Period"
         }
       }
     },
