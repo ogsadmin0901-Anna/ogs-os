@@ -7039,6 +7039,9 @@ model FinExpense {
   project           SpaceProject?            @relation("FinExpenseProject", fields: [projectId], references: [id], onDelete: SetNull)
   foApprovalStatus  String?                  @map("fo_approval_status") @db.VarChar(20)
   dataSource        String?                  @map("data_source") @db.VarChar(30)
+  /// OGS-439: "Tên file hóa đơn" — chữ gốc cột "Link hóa đơn" của sheet 04 FO khi không phải link (ô docUrl để trống). Hiện ở chi tiết khoản
+  /// chi, không vào Xuất Excel. Khoản chi khác NULL. DB: prisma/sql/2027-01-02-ogs439-expense-invoice-file-name.sql.
+  invoiceFileName   String?                  @map("invoice_file_name") @db.VarChar(1000)
   createdById       String?                @db.VarChar(30)
   createdBy         User?                  @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt         DateTime               @default(now()) @db.Timestamptz()

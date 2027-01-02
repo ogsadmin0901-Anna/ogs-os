@@ -386,15 +386,70 @@ test("OGS-381: space FIN → mục Báo cáo & Tài chính; space CRM trung tín
   assert.equal(isClientsPath("/spaces/clients/customers", spaces), true);
 });
 
-test("OGS-384: General ngay dưới Công việc / Chấm công ở mọi vai, chỉ hiện khi có link space GEN; không có ở thanh dưới", () => {
+test("OGS-384 + OGS-443: General dưới Vận hành thương mại / cuối nhóm nghiệp vụ ở mọi vai, chỉ hiện khi có link space GEN; không có ở thanh dưới", () => {
   for (const role of V63_ROLES) {
     const has = (p: PermissionKey) => hasPermission(grantsOf(role), p);
     const keys = v63Menu(role, has, { general: "/spaces/gen" }).map((i) => i.key);
-    assert.equal(keys[keys.indexOf("attendance") + 1], "general", role);
+    assert.notEqual(keys[keys.indexOf("attendance") + 1], "general", role);
+    assert.equal(keys[keys.indexOf("company-hub") - 1], "general", role);
+    if (keys.includes("commerce")) assert.equal(keys[keys.indexOf("commerce") + 1], "general", role);
     assert.equal(v63Menu(role, has, { general: "/spaces/gen" }).find((i) => i.key === "general")?.href, "/spaces/gen", role);
     assert.ok(!v63Menu(role, has).some((i) => i.key === "general"), role);
     assert.ok(!(V63_ROLE_TABS[role] as readonly string[]).includes("general"), role);
   }
+});
+
+// ---------- OGS-443: CEO không thấy "Trang chủ"; General dưới Vận hành thương mại ----------
+
+const GEN_LINK = { general: "/spaces/gen" };
+const hasRoles = (roles: readonly V63Role[]) => (p: PermissionKey) => roles.some((r) => hasOf(r)(p));
+
+test("OGS-443 AC1: tài khoản có vai CEO không có mục Trang chủ — kể cả khi giữ thêm vai khác (vd Quản lý kinh doanh)", () => {
+  for (const other of V63_ROLES) {
+    for (const roles of [["ceo", other], [other, "ceo"]] as V63Role[][]) {
+      const menu = v63Menu(roles, hasRoles(roles), GEN_LINK, { ceoRadarViewer: true });
+      assert.ok(!menu.some((i) => i.key === "home"), roles.join("+"));
+    }
+  }
+  // CEO + Quản lý kinh doanh: vẫn có Vận hành thương mại, General ngay dưới; Tổng quan CEO là dòng tổng quan duy nhất.
+  const keys = v63Menu(["ceo", "mgr"], hasRoles(["ceo", "mgr"]), GEN_LINK, { ceoRadarViewer: true }).map((i) => i.key);
+  assert.equal(keys[0], "ceo-overview");
+  assert.equal(keys[keys.indexOf("commerce") + 1], "general");
+  assert.ok(!v63Menu("ceo", () => true, GEN_LINK, { ceoRadarViewer: true }).some((i) => i.key === "home"));
+});
+
+test("OGS-443 AC2: tài khoản không có vai CEO vẫn thấy Trang chủ như cũ (1 vai và nhiều vai)", () => {
+  for (const roles of [["mgr"], ["staff"], ["mgr", "fin"], ["finppl", "mgr"], ["staff", "ppl"]] as V63Role[][]) {
+    const menu = v63Menu(roles, hasRoles(roles), GEN_LINK);
+    const home = menu.find((i) => i.key === "home");
+    assert.ok(home, roles.join("+"));
+    assert.equal(home.href, "/overview/home");
+    assert.equal(home.overview, true);
+  }
+});
+
+test("OGS-443 AC3 / AC4: có Vận hành thương mại → General ngay dưới; không có (kể cả bị thu quyền) → cuối nhóm nghiệp vụ, trước Company Hub", () => {
+  const mgr = v63Menu("mgr", hasOf("mgr"), GEN_LINK).map((i) => i.key);
+  assert.deepEqual(mgr, ["home", "tasks", "attendance", "clients", "commerce", "general", "company-hub", "chat", "notifications"]);
+  // Nhiều vai, Vận hành thương mại nằm giữa nhóm: General vẫn ngay dưới, cùng nhóm.
+  const menu = v63Menu(["mgr", "fin"], hasRoles(["mgr", "fin"]), GEN_LINK);
+  const keys = menu.map((i) => i.key);
+  assert.deepEqual(keys.slice(keys.indexOf("clients"), keys.indexOf("company-hub")), ["clients", "commerce", "general", "finance"]);
+  assert.equal(menu[keys.indexOf("general")].group, menu[keys.indexOf("commerce")].group);
+  // Bị thu quyền Vận hành thương mại → General về cuối nhóm nghiệp vụ.
+  const noCommerce = (p: PermissionKey) => hasRoles(["mgr", "fin"])(p) && !p.startsWith("commerce.");
+  const without = v63Menu(["mgr", "fin"], noCommerce, GEN_LINK).map((i) => i.key);
+  assert.ok(!without.includes("commerce"));
+  assert.equal(without[without.indexOf("company-hub") - 1], "general");
+  // Vai không có Vận hành thương mại: General sau Khách hàng / Tài chính / Nhân sự.
+  assert.deepEqual(
+    v63Menu("ceo", hasOf("ceo"), GEN_LINK, { ceoRadarViewer: true }).map((i) => i.key),
+    ["ceo-overview", "tasks", "attendance", "clients", "finance", "people", "general", "company-hub", "chat", "notifications"],
+  );
+});
+
+test("OGS-443 AC5: /overview/home không thêm luật chặn mới — CEO gõ thẳng đường dẫn vẫn như trước", () => {
+  assert.equal(v63RouteGate("/overview/home"), null);
 });
 
 test("OGS-384: trang của space General sáng mục General (Bảng, Danh sách, chi tiết việc); thanh dưới không sáng Dự án", () => {

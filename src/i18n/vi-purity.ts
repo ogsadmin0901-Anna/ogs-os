@@ -130,6 +130,11 @@ export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
   // OGS-249: sheet 03 của file FO (Nhập Excel hóa đơn) + cột mã hóa đơn
   "sheet 03 Revenue & Invoice",
   "Invoice_ID",
+  // OGS-439: cột ngày / tiền thu của sheet 03 (cảnh báo Nhập Excel hóa đơn — chữ đúng như file FO)
+  "Collected Amount",
+  "Collected Date",
+  "Invoice Date",
+  "Due Date",
   // Cột file FO (Nhập Thu / Nhập Chi / Xuất Excel; bảng MAT của đối soát ngân hàng)
   "Account_Code",
   "Sub-category",

@@ -341,6 +341,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     excludeFromPnl: e.excludeFromPnl,
     foApprovalStatus: e.foApprovalStatus,
     dataSource: e.dataSource,
+    invoiceFileName: e.invoiceFileName,
   };
 }
 

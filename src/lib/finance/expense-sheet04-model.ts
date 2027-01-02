@@ -15,6 +15,8 @@ import { expensePayableOf, fxFeeAmountOf, FO_EXPENSE_COLUMNS, PAY_TOLERANCE, SHE
 //  - Không đọc Paid Amount / Paid Date: đợt chi chỉ tạo khi nhập ngân hàng (sheet 05, 06) — tránh tính hai lần.
 //  - Account override có giá trị hoặc FO ghi "Không ghi P&L" → excludeFromPnl (không vào P&L).
 //  - Approval Status của FO chỉ lưu lại (foApprovalStatus) để CEO duyệt một lượt các khoản "Approved"; khoản nhập vào luôn Chờ duyệt.
+//  - OGS-439: "Link hóa đơn" không phải link http(s) hợp lệ (vd tên file "Copy of C26TDH2.pdf") → Cảnh báo invoiceFileName, vẫn tạo: ô link để
+//    trống, chữ gốc lưu vào "Tên file hóa đơn" (fin_expense.invoice_file_name — hiện ở chi tiết khoản chi, không vào Xuất Excel).
 
 export { SHEET04_NAME };
 
@@ -165,11 +167,10 @@ export type Sheet04IssueCode =
   | "projectAmbiguous"
   | "vendorNameMissing"
   | "periodLocked"
-  | "textTooLong"
-  | "badLink";
+  | "textTooLong";
 
 /** Mã lý do Cảnh báo (vẫn tạo) — chữ: messages components.finance.expenseImport.warn.<code>. */
-export type Sheet04WarningCode = "vendorNew" | "vendorCodeOtherName" | "costCenterBlank" | "totalPayableDiff" | "foApprovalOther";
+export type Sheet04WarningCode = "vendorNew" | "vendorCodeOtherName" | "costCenterBlank" | "totalPayableDiff" | "foApprovalOther" | "invoiceFileName";
 
 export interface Sheet04Issue {
   code: Sheet04IssueCode;
@@ -230,6 +231,8 @@ export interface NewExpensePlan {
   excludeFromPnl: boolean;
   foApprovalStatus: string | null;
   docUrl: string | null;
+  /** OGS-439: chữ gốc của "Link hóa đơn" khi không phải link hợp lệ (docUrl khi đó = null). */
+  invoiceFileName: string | null;
 }
 
 export interface Sheet04Lookups {
@@ -256,6 +259,8 @@ export interface Sheet04Plan {
 const CODE_MAX = 20;
 const DESCRIPTION_MAX = 4000;
 const DOC_URL_MAX = 1000;
+/** OGS-439: độ dài tối đa "Tên file hóa đơn" (cột fin_expense.invoice_file_name). */
+export const INVOICE_FILE_NAME_MAX = 1000;
 const VENDOR_NAME_MAX = 200;
 const ACCOUNT_MAX = 20;
 
@@ -269,6 +274,11 @@ function findCostCenter(raw: string, list: Sheet04Lookups["costCenters"]) {
   const head = codeKey(raw.split(/[\s·\-–—:]+/)[0] ?? "");
   const name = nameKey(raw);
   return list.find((c) => codeKey(c.code) === code) ?? list.find((c) => nameKey(c.name) === name) ?? list.find((c) => codeKey(c.code) === head) ?? null;
+}
+
+/** OGS-439: "Link hóa đơn" lưu được vào ô link: http(s)://…, không khoảng trắng, ≤ 1000 ký tự (như form khoản chi). */
+export function isInvoiceLink(link: string): boolean {
+  return /^https?:\/\/\S+$/i.test(link) && link.length <= DOC_URL_MAX;
 }
 
 function findCategory(raw: string, list: Sheet04Lookups["categories"]) {
@@ -381,7 +391,11 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
     const description = text(c["Mô tả"]);
     if (description.length > DESCRIPTION_MAX) issues.push({ code: "textTooLong", col: "Mô tả", value: String(DESCRIPTION_MAX) });
     const link = text(c["Link hóa đơn"]);
-    if (link && (!/^https?:\/\//i.test(link) || link.length > DOC_URL_MAX || /\s/.test(link))) issues.push({ code: "badLink", col: "Link hóa đơn", value: link.slice(0, 80) });
+    // OGS-439: không phải link hợp lệ → Cảnh báo, giữ chữ gốc làm Tên file hóa đơn (trước: Lỗi badLink, không tạo khoản chi).
+    const linkOk = isInvoiceLink(link);
+    const invoiceFileName = link && !linkOk ? link : null;
+    if (invoiceFileName && invoiceFileName.length > INVOICE_FILE_NAME_MAX) issues.push({ code: "textTooLong", col: "Link hóa đơn", value: String(INVOICE_FILE_NAME_MAX) });
+    else if (invoiceFileName) warnings.push({ code: "invoiceFileName", col: "Link hóa đơn", value: invoiceFileName.slice(0, 120) });
 
     const ymd = date.ok ? date.value : null;
     if (ymd && lk.lockedMonths.has(ymd.slice(0, 7))) issues.push({ code: "periodLocked", col: "Expense Date", value: ymd.slice(0, 7) });
@@ -432,7 +446,8 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       accountOverride,
       excludeFromPnl: !!accountOverride || foSaysNoPnl(c["P&L Line (auto)"], c["Ghi chú"]),
       foApprovalStatus: foApproval,
-      docUrl: link || null,
+      docUrl: linkOk ? link : null,
+      invoiceFileName,
     });
     rows.push({ ...base, date: ymd, payable, label: warnings.length > 0 ? "WARN" : "NEW", issues, warnings });
   }
